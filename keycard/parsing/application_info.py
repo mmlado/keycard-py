@@ -10,6 +10,24 @@ STATUS_LEE_MODE = 0x20
 STATUS_PIN_RETRIES_MASK = 0x0F
 
 
+def _widen_short_template(data: bytes) -> bytes:
+    # The applet tagged 4.0 declares the A4 template one byte short, which
+    # cuts the Identity Certificate; restate the length to cover that byte.
+    if len(data) < 3 or data[0] != 0xA4:
+        return data
+    if data[1] < 0x80:
+        header = 2
+    elif data[1] == 0x81:
+        header = 3
+    else:
+        return data
+    actual = len(data) - header
+    if actual != data[header - 1] + 1 or actual > 0xFF:
+        return data
+    length = [actual] if actual < 0x80 else [0x81, actual]
+    return bytes([0xA4, *length]) + bytes(data[header:])
+
+
 @dataclass
 class ApplicationInfo:
     """
@@ -95,7 +113,7 @@ class ApplicationInfo:
                 version_minor=0,
             )
 
-        tlv = parse_tlv(data)
+        tlv = parse_tlv(_widen_short_template(data))
         if 0xA4 not in tlv:
             raise InvalidResponseError(
                 "Invalid top-level tag, expected 0xA4")
