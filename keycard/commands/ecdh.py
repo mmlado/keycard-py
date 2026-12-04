@@ -1,6 +1,7 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..constants import DerivationOption, DerivationSource
+from ..crypto.ecdh import uncompressed_public_key
 from ..exceptions import InvalidResponseError
 from ..parsing.keypath import KeyPath
 from ..preconditions import require_pin_verified
@@ -16,7 +17,9 @@ def ecdh(card: CardInterface, public_key: bytes, path: str) -> bytes:
 
     Args:
         card: The card interface.
-        public_key (bytes): The peer's uncompressed public key, 65 bytes.
+        public_key (bytes): The peer's public key: a 65-byte uncompressed
+            point, a 33-byte compressed point or a 32-byte x-only key as
+            Nostr uses. The card is sent the uncompressed point.
         path (str): Derivation path under "m/44'/1237'" (NIP-44) or
             "m/43'/60'/1581'" (EIP-1581), at least 5 levels deep. The card
             rejects any other path.
@@ -25,13 +28,12 @@ def ecdh(card: CardInterface, public_key: bytes, path: str) -> bytes:
         bytes: The 32-byte X coordinate of the shared point.
 
     Raises:
-        ValueError: If the public key is not 65 bytes starting with 0x04, or
-            the path does not start at the master key.
+        ValueError: If the public key is not a curve point in one of those
+            encodings, or the path does not start at the master key.
         InvalidResponseError: If the card returns a different length.
         APDUError: If the card returns a failure status word.
     '''
-    if len(public_key) != 65 or public_key[0] != 0x04:
-        raise ValueError('public_key must be a 65-byte uncompressed point')
+    peer = uncompressed_public_key(public_key)
 
     key_path = KeyPath(path)
     if key_path.source != DerivationSource.MASTER:
@@ -40,7 +42,7 @@ def ecdh(card: CardInterface, public_key: bytes, path: str) -> bytes:
     response = card.send_secure_apdu(
         ins=constants.INS_ECDH,
         p1=DerivationOption.DERIVE,
-        data=bytes(public_key) + key_path.data
+        data=peer + key_path.data
     )
 
     if len(response) != 32:
