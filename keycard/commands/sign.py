@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
-from ..exceptions import InvalidStateError
+from ..exceptions import InvalidResponseError, InvalidStateError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
@@ -65,7 +65,10 @@ def sign(
     Raises:
         ValueError: If the digest or tweak is not 32 bytes, a tweak is
             given for ECDSA, or the path is invalid.
-        InvalidStateError: If preconditions (PIN, SC) are not met.
+        InvalidStateError: If preconditions (PIN, SC) are not met, or a
+            Schnorr signature is asked of an applet before 4.0.
+        InvalidResponseError: If the card answers a Schnorr request with
+            another kind of signature.
         APDUError: If the card returns an error (e.g., SW=0x6985).
     """
     if p2 not in (
@@ -84,6 +87,10 @@ def sign(
             tweak = bytes(32)
         if len(tweak) != 32:
             raise ValueError("Tweak must be exactly 32 bytes")
+        # An older applet reads the tweak as path and signs with ECDSA.
+        if channel_version(card.version) != SecureChannelVersion.V2:
+            raise InvalidStateError(
+                "Schnorr signatures need applet 4.0 or later")
     elif tweak is not None:
         raise ValueError("A tweak is only used with Schnorr signatures")
 
@@ -121,6 +128,9 @@ def sign(
         inner = tlv.parse_tlv(outer[0xA0][0])
         pub = inner.get(0x80, [None])[0]
 
+        if p2 == SigningAlgorithm.SCHNORR_BIP340 and 0x88 not in inner:
+            raise InvalidResponseError(
+                "Card answered a Schnorr request without a Schnorr signature")
         if 0x88 in inner:
             raw = inner[0x88][0]
             if len(raw) != 64:

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard.commands.sign import sign
 from keycard import constants
-from keycard.exceptions import InvalidStateError
+from keycard.exceptions import InvalidResponseError, InvalidStateError
 from keycard.parsing.keypath import KeyPath
 
 SCHNORR = constants.SigningAlgorithm.SCHNORR_BIP340
@@ -177,6 +177,7 @@ def test_sign_ecdsa_v2_template(card):
 
 @pytest.mark.parametrize('tweak', [None, b'\x07' * 32])
 def test_sign_schnorr_sends_tweak_before_path(card, tweak):
+    card.version = (4, 0)
     digest = b'\xAA' * 32
     path = KeyPath("m/86'/0'/0'/0/0")
     signature = b'\x00' + b'\x22' * 31 + b'\x33' * 32
@@ -205,6 +206,7 @@ def test_sign_schnorr_sends_tweak_before_path(card, tweak):
 
 
 def test_sign_schnorr_short_signature(card):
+    card.version = (4, 0)
     card.send_secure_apdu.return_value = signature_template(
         b'\x80\x41' + PUBLIC_KEY, b'\x88\x3F' + bytes(63))
 
@@ -223,3 +225,23 @@ def test_sign_ecdsa_rejects_tweak(card):
     with pytest.raises(ValueError, match="only used with Schnorr"):
         sign(card, bytes(32), tweak=bytes(32))
     card.send_secure_apdu.assert_not_called()
+
+
+def test_sign_schnorr_needs_applet_4(card):
+    card.version = (3, 2)
+
+    with pytest.raises(InvalidStateError, match='applet 4.0'):
+        sign(card, bytes(32), p1=constants.DerivationOption.DERIVE,
+             p2=SCHNORR, derivation_path='m')
+
+    card.send_secure_apdu.assert_not_called()
+
+
+def test_sign_schnorr_rejects_ecdsa_answer(card):
+    card.version = (4, 0)
+    card.send_secure_apdu.return_value = signature_template(
+        b'\x80\x41' + PUBLIC_KEY, b'\x30\x06\x02\x01\x01\x02\x01\x01')
+
+    with pytest.raises(InvalidResponseError, match='Schnorr'):
+        sign(card, bytes(32), p1=constants.DerivationOption.DERIVE,
+             p2=SCHNORR, derivation_path='m')
