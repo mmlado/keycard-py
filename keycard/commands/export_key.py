@@ -7,6 +7,7 @@ from ..parsing import tlv
 from ..parsing.exported_key import ExportedKey
 from ..parsing.keypath import KeyPath
 from ..preconditions import require_pin_verified
+from ..secure_channel import SecureChannelVersion, channel_version
 
 
 @require_pin_verified
@@ -27,12 +28,21 @@ def export_key(
         card: The card object
         derivation_option: e.g. DERIVE, CURRENT, DERIVE_AND_MAKE_CURRENT
         public_only: If True, export only public key
-        keypath: BIP32-style string or packed bytes, or None if CURRENT
+        keypath: BIP32-style string or packed bytes, or None if CURRENT.
+            A string says where it starts: "m/0" at the master key, "../0"
+            at the parent of the current key, "./0" or "0" at the current
+            key
         make_current: Whether to update the card's current path
-        source: MASTER (0x00), PARENT (0x40), CURRENT (0x80)
+        source: Where a path in bytes starts: MASTER (0x00), PARENT (0x40),
+            CURRENT (0x80)
 
     Returns:
         dict with optional 'public_key', 'private_key', 'chain_code'
+
+    Raises:
+        ValueError: If `source` names another start than the path string
+            does, or the path does not start at the master key on applet
+            4.0 and later, which exports from the master key only.
     """
     if keypath is None:
         if derivation_option != constants.DerivationOption.CURRENT:
@@ -40,13 +50,26 @@ def export_key(
                 "Keypath required unless using CURRENT derivation")
         data = b""
     elif isinstance(keypath, str):
-        data = KeyPath(keypath).data
+        key_path = KeyPath(keypath)
+        if source not in (DerivationSource.MASTER, key_path.source):
+            raise ValueError(
+                f"Path {keypath!r} starts at {key_path.source.name}, "
+                f"not at {source.name}")
+        data = key_path.data
+        source = key_path.source
     elif isinstance(keypath, (bytes, bytearray)):
         if len(keypath) % 4 != 0:
             raise ValueError("Byte keypath must be a multiple of 4")
         data = bytes(keypath)
     else:
         raise TypeError("Keypath must be a string or bytes")
+
+    if (
+        source != DerivationSource.MASTER
+        and channel_version(card.version) == SecureChannelVersion.V2
+    ):
+        raise ValueError(
+            "Applet 4.0 exports from the master key only; start at m")
 
     p1: int
     if make_current:
