@@ -11,6 +11,7 @@ from ..exceptions import InvalidStateError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
+from ..preconditions import NOT_INITIALIZED
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
@@ -90,6 +91,8 @@ def sign(
     if p1 != DerivationOption.PINLESS and not card.is_pin_verified:
         raise InvalidStateError(
             "PIN must be verified to sign with this derivation option")
+    if not card.is_initialized:
+        raise InvalidStateError(NOT_INITIALIZED)
 
     data = digest + (tweak or b'')
     source = DerivationSource.MASTER
