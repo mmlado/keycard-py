@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.serialization import (
 from ecdsa import SECP256k1, VerifyingKey
 from ecdsa.ellipticcurve import INFINITY
 
-from keycard.constants import LoadKeyType, SigningAlgorithm
+from keycard.constants import DerivationOption, LoadKeyType, SigningAlgorithm
 from keycard.exceptions import APDUError
 from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelVersion
@@ -41,6 +41,13 @@ LEE_MASTER = LeeKeys(
     vsk_z=bytes.fromhex(
         '6b34179e66906b2f8934388f34e16be4981718aca4155c5957af33be22db342f'),
 )
+# status-keycard leeKeysTest vector; pins the applet 4.0.1 LEE-mode root fix.
+LEE_ROOT_SEED = bytes.fromhex(
+    '763dd5371d293062e597d5df6c7cbcf56ce4fdaba8aca3f9be3caa467df331ae'
+    '2576c48011d31007af1803314f050bf29792229d8305fd537ffce72689fa348a')
+LEE_ROOT_PUBLIC_KEY = bytes.fromhex(
+    '046733511e2024181084f36d900855d5a441041f67200cf1fe7019fe285522d9e1'
+    '4f3a47e230a1cb8602e802c7f33c34a495fb6fceec3fc7bdf4d8a8b4d98c9e05')
 LEE_CHILD_42 = LeeKeys(
     ask=bytes.fromhex(
         'b5b269be1c60ae3e419d8285394009f8d057d3b97cc2b594f3193f232641304a'),
@@ -171,6 +178,14 @@ def test_lee_keys(verified_keycard):
 
     assert keycard.export_lee() == LEE_MASTER
     assert keycard.export_lee('m/42') == LEE_CHILD_42
+
+    keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=LEE_ROOT_SEED)
+    root = keycard.export_key(
+        DerivationOption.DERIVE, public_only=True, keypath='m').public_key
+    assert root == LEE_ROOT_PUBLIC_KEY
+    signed = keycard.sign_with_path(DIGEST, 'm')
+    assert signed.public_key == LEE_ROOT_PUBLIC_KEY
+    verify_ecdsa(signed)
 
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
     reselect(keycard)
