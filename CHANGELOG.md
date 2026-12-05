@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On a Secure Channel V2 card before INIT, `verify_pin` returned `True` and other commands an empty answer, because the applet answers there with an empty success; every command through the secure channel but `init` and `get_challenge` now raises `InvalidStateError`
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
