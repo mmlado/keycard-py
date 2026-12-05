@@ -204,7 +204,8 @@ class KeyCard(CardInterface):
             pin (str): The 6-digit PIN.
             puk (str): The 12-digit PUK.
             pairing_secret: The pairing secret (Secure Channel V1 only).
-            pin_retries (int): PIN attempts, 2 to 10 (default 3).
+            pin_retries (int): PIN attempts, 2 to 10 on Secure Channel V1
+                and 2 to 6 on V2 (default 3).
             puk_retries (int): PUK attempts, 3 to 12 (default 5).
             alt_pin (str): Optional 6-digit Alternate PIN.
 
