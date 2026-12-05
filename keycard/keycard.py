@@ -809,5 +809,11 @@ class KeyCard(CardInterface):
         if session is None or not session.is_open:
             raise RuntimeError('Secure channel not established')
 
-        response = self.send_raw_apdu(session.wrap(ins, p1, p2, data))
+        apdu = session.wrap(ins, p1, p2, data)
+        try:
+            response = self.send_raw_apdu(apdu)
+        except BaseException:
+            # The card may have run the command, so the session is out of step.
+            session.close()
+            raise
         return session.unwrap(response)
