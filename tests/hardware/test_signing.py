@@ -179,6 +179,18 @@ def test_lee_keys(verified_keycard):
     assert keycard.export_lee() == LEE_MASTER
     assert keycard.export_lee('m/42') == LEE_CHILD_42
 
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
+    reselect(keycard)
+    assert not keycard._application_info.is_lee_mode
+    with pytest.raises(APDUError):
+        keycard.export_lee()
+
+
+def test_lee_root_key(verified_keycard):
+    keycard = verified_keycard
+    if not is_v2(keycard):
+        pytest.skip('applet 4.0 only')
+
     keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=LEE_ROOT_SEED)
     root = keycard.export_key(
         DerivationOption.DERIVE, public_only=True, keypath='m').public_key
@@ -186,12 +198,6 @@ def test_lee_keys(verified_keycard):
     signed = keycard.sign_with_path(DIGEST, 'm')
     assert signed.public_key == LEE_ROOT_PUBLIC_KEY
     verify_ecdsa(signed)
-
-    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
-    reselect(keycard)
-    assert not keycard._application_info.is_lee_mode
-    with pytest.raises(APDUError):
-        keycard.export_lee()
 
 
 def reselect(keycard):

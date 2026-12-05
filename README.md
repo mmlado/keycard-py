@@ -247,6 +247,8 @@ The same tests run without a card against the applet in jCardSim, built from its
 python tools/simulator.py
 ```
 
+At 4.0 it leaves out `test_lee_root_key`: that applet gets the master key wrong in LEE mode, which 4.0.1 fixes.
+
 `KEYCARD_SIMULATOR=<host:port>` points `pytest tests/hardware` at a simulator that is already serving; the destructive tests then run without `KEYCARD_DESTRUCTIVE`.
 
 ## License

@@ -20,6 +20,8 @@ SOURCES = BUILD / 'sources'
 
 APPLET = 'https://github.com/keycard-tech/status-keycard'
 TAGS = ['3.2', '4.0', '4.0.1']
+# Applet 4.0 gets the master key wrong in LEE mode, which 4.0.1 fixes.
+DESELECTED = {'4.0': ['tests/hardware/test_signing.py::test_lee_root_key']}
 JCARDSIM = 'https://github.com/status-im/jcardsim'
 # The applet's jcardsim submodule at every tag above.
 JCARDSIM_COMMIT = 'e1e351a5adebf203e36eec57d608ebaa6a9c55fb'
@@ -161,7 +163,8 @@ def test(tag: str) -> bool:
 
         print(f'\nApplet {tag} in jCardSim at {started[1]}', flush=True)
         return subprocess.run(
-            [sys.executable, '-m', 'pytest', 'tests/hardware', '-rs'],
+            [sys.executable, '-m', 'pytest', 'tests/hardware', '-rs',
+             *(f'--deselect={name}' for name in DESELECTED.get(tag, []))],
             cwd=ROOT, env={**os.environ, 'KEYCARD_SIMULATOR': started[1]},
         ).returncode == 0
     finally:
