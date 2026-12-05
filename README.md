@@ -241,6 +241,14 @@ KEYCARD_READER=0 KEYCARD_DESTRUCTIVE=1 pytest tests/hardware
 
 4.x development cards need a Test CA certificate, provisioned with `python tools/load_test_identity.py`.
 
+The same tests run without a card against the applet in jCardSim, built from its source at 3.2, 4.0 and 4.0.1. This needs git and a JDK (11, 17 and 21 work), and CI runs it too:
+
+```bash
+python tools/simulator.py
+```
+
+`KEYCARD_SIMULATOR=<host:port>` points `pytest tests/hardware` at a simulator that is already serving; the destructive tests then run without `KEYCARD_DESTRUCTIVE`.
+
 ## License
 
 MIT

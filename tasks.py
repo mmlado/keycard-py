@@ -49,6 +49,12 @@ def htmlcov(c):
 
 
 @task
+def simulator(c):
+    """Run tests/hardware against the applet in jCardSim (git and a JDK)."""
+    c.run("python tools/simulator.py", pty=True)
+
+
+@task
 def lint(c):
     """Run flake8 linting"""
     c.run("flake8 keycard tests tools example", pty=True)

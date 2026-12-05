@@ -12,7 +12,7 @@ Pushing a `v*` tag on `main` runs [the release workflow](.github/workflows/relea
 
    This sets `__version__`, turns `[Unreleased]` in `CHANGELOG.md` into a dated `[0.5.0]` section with its comparison link, and runs flake8, mypy and the tests. Review the changelog, then open a PR titled "Bump version to 0.5.0".
 
-2. Before merging, run the hardware tests on a 3.x and a 4.x card, since CI has no card:
+2. Before merging, run the hardware tests on a 3.x and a 4.x card, since CI runs them only in jCardSim:
 
    ```bash
    KEYCARD_READER=0 KEYCARD_DESTRUCTIVE=1 pytest tests/hardware

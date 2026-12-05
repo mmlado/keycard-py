@@ -7,6 +7,9 @@ KEYCARD_READER is the index of the PC/SC reader. Tests marked
 ``destructive`` factory-reset and initialize the card, and also need
 KEYCARD_DESTRUCTIVE=1. Development cards must carry a Test CA certificate
 (see tools/load_test_identity.py).
+
+KEYCARD_SIMULATOR=<host:port> runs them all against the applet in jCardSim
+instead (see tools/simulator.py), whatever the other two are set to.
 """
 import os
 
@@ -17,7 +20,10 @@ from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelVersion
 from keycard.transport import Transport
 
+from tests.hardware import simulator
+
 READER = os.environ.get('KEYCARD_READER')
+SIMULATOR = os.environ.get('KEYCARD_SIMULATOR')
 DESTRUCTIVE = os.environ.get('KEYCARD_DESTRUCTIVE')
 
 PIN = '123456'
@@ -26,6 +32,8 @@ PAIRING_SECRET = 'KeycardTest'
 
 
 def pytest_collection_modifyitems(config, items):
+    if SIMULATOR is not None:
+        return
     for item in items:
         if 'card' in item.keywords and READER is None:
             item.add_marker(pytest.mark.skip(
@@ -37,8 +45,11 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def keycard():
-    transport = Transport()
-    transport.connect(int(READER))
+    if SIMULATOR is not None:
+        transport = simulator.connect(SIMULATOR)
+    else:
+        transport = Transport()
+        transport.connect(int(READER))
     card = KeyCard(
         transport,
         ca_public_keys=[

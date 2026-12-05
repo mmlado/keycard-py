@@ -60,14 +60,42 @@ jobs:
     - name: Type check
       run: mypy keycard
 
+  simulator:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+
+    - name: Set up JDK
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Install system dependencies
+      run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
+
+    - name: Install dependencies
+      run: |
+        pip install -e ".[dev]"
+
+    - name: Run the card tests in jCardSim
+      run: python tools/simulator.py
+
   test:
     runs-on: ubuntu-24.04
-    needs: [test-matrix, lint]
+    needs: [test-matrix, lint, simulator]
     if: always()
     steps:
     - name: Check test matrix results
       run: |
-        if [[ "${{ needs.test-matrix.result }}" != "success" || "${{ needs.lint.result }}" != "success" ]]; then
+        if [[ "${{ needs.test-matrix.result }}" != "success" || "${{ needs.lint.result }}" != "success" || "${{ needs.simulator.result }}" != "success" ]]; then
           echo "Tests failed"
           exit 1
         fi
