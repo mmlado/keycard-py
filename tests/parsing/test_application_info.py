@@ -183,6 +183,21 @@ SELECT_4_0_NEW = bytes.fromhex(
     '9c6f3ecd388bf317bd00c6bf5aba9c7a2d4e38432d442a5080c96c1210293883aef28e50'
     '3e78202b7d01'
 )
+# 4.0 as tagged, not initialized, from keycard-qt's tests
+SELECT_4_0_SHORT = bytes.fromhex(
+    'a46f020204008c01008e008d011f8a62023be4f2475e9feee93f5afdb8e1e2f0b83be5e1'
+    '845ac2e5d08ec6f5e7c74d361e99fe9ff3ca18d63e51a27b673cc73c0c22efbb30975e5d'
+    '00e229040291b5c45b4cb9c669dae88f15fbfaaa3d2f63543479673c4d3636f7584996d7'
+    'd2c2e189e100'
+)
+
+both_forms = pytest.mark.parametrize(
+    'answer', [SELECT_4_0, SELECT_4_0_NEW], ids=['long form', 'short form'])
+
+
+def declared_short(answer: bytes, by: int) -> bytes:
+    index = 2 if answer[1] == 0x81 else 1
+    return answer[:index] + bytes([answer[index] - by]) + answer[index + 1:]
 
 
 def test_parse_3_2_select():
@@ -223,6 +238,40 @@ def test_parse_4_0_select_not_initialized():
     assert not info.is_initialized
     assert info.key_uid == b''
     assert len(info.identity_certificate) == 98
+
+
+@both_forms
+@pytest.mark.parametrize('last', [0x00, 0x01])
+def test_parse_4_0_select_template_one_byte_short(answer, last):
+    answer = answer[:-1] + bytes([last])
+
+    info = ApplicationInfo.parse(declared_short(answer, 1))
+
+    assert info.identity_certificate == answer[-98:]
+    assert info == ApplicationInfo.parse(answer)
+
+
+def test_parse_4_0_select_from_card_with_short_template():
+    info = ApplicationInfo.parse(SELECT_4_0_SHORT)
+
+    assert (info.version_major, info.version_minor) == (4, 0)
+    assert not info.is_initialized
+    assert info.identity_certificate == SELECT_4_0_SHORT[-98:]
+
+
+@both_forms
+@pytest.mark.parametrize('tail', [b'\x00\x00', b'\x01\x01'])
+def test_parse_4_0_select_template_two_bytes_short(answer, tail):
+    answer = answer[:-2] + tail
+
+    with pytest.raises(InvalidResponseError):
+        ApplicationInfo.parse(declared_short(answer, 2))
+
+
+@both_forms
+def test_parse_4_0_select_truncated(answer):
+    with pytest.raises(InvalidResponseError):
+        ApplicationInfo.parse(answer[:-1])
 
 
 def test_lee_mode_from_status():
