@@ -236,3 +236,41 @@ def test_get_challenge_before_init():
     assert keycard.get_challenge(16) == bytes(16)
     assert card.inner_apdus[-1] == bytes([0x80, 0x84, 16, 0x00, 0])
     assert not keycard.is_initialized
+
+
+def test_unblock_pin_leaves_the_pin_verified():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    card.pin_blocked = True
+
+    keycard.unblock_pin(PUK, '654321')
+
+    assert keycard.is_pin_verified
+    assert card.pin == b'654321'
+
+
+def test_unblock_pin_refused_while_not_blocked_keeps_verification():
+    keycard = keycard_for(V4Card())
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.unblock_pin(PUK, '654321')
+
+    assert excinfo.value.sw == 0x6985
+    assert keycard.is_pin_verified
+
+
+def test_unblock_pin_refused_for_wrong_puk_clears_verification():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    card.pin_blocked = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.unblock_pin('000000000000', '654321')
+
+    assert excinfo.value.sw == 0x63C4
+    assert not keycard.is_pin_verified
