@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `export_key` dropped the `./` or `../` of a path string and exported from the master key; it now sends where the string starts, as `sign` does, so a bare index such as `0/1` starts at the current key. It raises `ValueError` when `source` names another start than the string, and on applet 4.0 and later for a path that does not start at the master key
+- `set_pinless_path` dropped the `./` or `../` of a path too; it now raises `ValueError` for a path that does not start at the master key
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
