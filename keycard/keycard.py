@@ -714,7 +714,9 @@ class KeyCard(CardInterface):
         4.0. The result is a raw secret; apply the protocol's KDF to it.
 
         Args:
-            public_key (bytes): The peer's uncompressed public key, 65 bytes.
+            public_key (bytes): The peer's public key: a 65-byte
+                uncompressed point, a 33-byte compressed point or a 32-byte
+                x-only key as Nostr uses.
             path (str): Path under "m/44'/1237'" (NIP-44) or
                 "m/43'/60'/1581'" (EIP-1581), at least 5 levels deep.
 

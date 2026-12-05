@@ -1,11 +1,19 @@
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+)
 
 from keycard import constants
 from keycard.commands import ecdh
 from keycard.exceptions import InvalidResponseError, InvalidStateError
 from keycard.parsing.keypath import KeyPath
 
-PUBLIC_KEY = b'\x04' + b'\x11' * 64
+PEER = ec.derive_private_key(1, ec.SECP256K1()).public_key()
+PUBLIC_KEY = PEER.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+COMPRESSED = PEER.public_bytes(Encoding.X962, PublicFormat.CompressedPoint)
+X_ONLY = PUBLIC_KEY[1:33]
 PATH = "m/44'/1237'/0'/0/0"
 SECRET = b'\x22' * 32
 
@@ -28,14 +36,28 @@ def test_ecdh(card):
     )
 
 
+@pytest.mark.parametrize('public_key', [COMPRESSED, X_ONLY])
+def test_ecdh_sends_uncompressed_peer_key(card, public_key):
+    card.send_secure_apdu.return_value = SECRET
+
+    assert ecdh(card, public_key, PATH) == SECRET
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_ECDH,
+        p1=0x01,
+        data=PUBLIC_KEY + KeyPath(PATH).data
+    )
+
+
 @pytest.mark.parametrize('public_key', [
     PUBLIC_KEY[:-1],
     PUBLIC_KEY + b'\x00',
-    b'\x02' + b'\x11' * 32,
-    b'\x02' + b'\x11' * 64,
+    X_ONLY[:-1],
+    b'\x04' + bytes(64),
+    b'\x02' + b'\xff' * 32,
 ])
-def test_ecdh_rejects_public_key_format(card, public_key):
-    with pytest.raises(ValueError, match='65-byte uncompressed'):
+def test_ecdh_rejects_invalid_public_key(card, public_key):
+    with pytest.raises(ValueError):
         ecdh(card, public_key, PATH)
     card.send_secure_apdu.assert_not_called()
 

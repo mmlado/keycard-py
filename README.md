@@ -182,7 +182,15 @@ card.export_bip85("m/83696968'/39'/0'/12'/0'", 16)
 card.ecdh(peer_public_key, "m/44'/1237'/0'/0/0")
 ```
 
-ECDH works only under the NIP-44 (`m/44'/1237'`) and EIP-1581 (`m/43'/60'/1581'`) paths, at least 5 levels deep.
+ECDH works only under the NIP-44 (`m/44'/1237'`) and EIP-1581 (`m/43'/60'/1581'`) paths, at least 5 levels deep. The peer key can be a 65-byte uncompressed point, a 33-byte compressed point or a 32-byte x-only key as Nostr uses; an x-only key is lifted to the even-Y point, which gives the same secret. For example, a NIP-44 conversation key with a Nostr peer:
+
+```python
+import hmac
+from hashlib import sha256
+
+shared_x = card.ecdh(bytes.fromhex(peer_pubkey_hex), "m/44'/1237'/0'/0/0")
+conversation_key = hmac.new(b'nip44-v2', shared_x, sha256).digest()
+```
 
 Loading a seed in LEE mode also derives the [LEE](https://github.com/logos-blockchain/logos-execution-zone) keys:
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ecdh` accepts a 33-byte compressed or 32-byte x-only peer key, lifted to the uncompressed point the card takes; `keycard.crypto.ecdh.uncompressed_public_key` does the conversion
+
 ### Fixed
 
 - `select()` failed on the applet tagged 4.0, whose SELECT answer declares the application info template one byte short
