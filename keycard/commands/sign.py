@@ -1,9 +1,5 @@
 from typing import Optional
 
-from cryptography.hazmat.primitives.asymmetric.utils import (
-    decode_dss_signature,
-)
-
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
@@ -12,6 +8,21 @@ from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
 from ..secure_channel import SecureChannelVersion, channel_version
+
+
+def _ecdsa_integers(sequence: bytes) -> tuple[int, int]:
+    # The applet writes n - S into the 32 bytes S had, so a small one keeps
+    # leading zeros, which DER forbids; read the fields as plain numbers.
+    integers = tlv.parse_tlv(sequence).get(0x02, [])
+    if (
+        len(integers) != 2
+        or sum(len(value) + 2 for value in integers) != len(sequence)
+        or any(not value or value[0] & 0x80 for value in integers)
+    ):
+        raise ValueError(
+            "Expected two non-negative INTEGER fields in an ECDSA signature")
+    r, s = (int.from_bytes(value, "big") for value in integers)
+    return r, s
 
 
 def sign(
@@ -133,12 +144,7 @@ def sign(
                 public_key=pub
             )
 
-        der_bytes = (
-            b'\x30' +
-            len(inner[0x30][0]).to_bytes(1, 'big') +
-            inner[0x30][0]
-        )
-        r, s = decode_dss_signature(der_bytes)
+        r, s = _ecdsa_integers(inner[0x30][0])
         return SignatureResult(
             algo=p2,
             digest=digest,
