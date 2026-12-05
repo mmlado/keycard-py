@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sign` with `SCHNORR_BIP340` on an applet before 4.0 could return an ECDSA signature by another key, labelled Schnorr; it now raises `InvalidStateError` without sending, and an answer to a Schnorr request with no Schnorr signature raises `InvalidResponseError`
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
