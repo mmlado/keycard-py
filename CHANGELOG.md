@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A transport error during a secured command left the secure channel open with state the card no longer shared; the session now closes, and `open_secure_channel()` starts a new one
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
