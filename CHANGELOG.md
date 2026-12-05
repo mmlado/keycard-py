@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sign()` raised `ValueError` for about one ECDSA signature in 512, where the card sends an S that starts with a zero byte
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
