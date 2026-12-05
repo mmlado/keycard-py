@@ -19,6 +19,8 @@ from .secure_channel import (
     channel_version,
 )
 
+SW_PIN_NOT_BLOCKED = 0x6985
+
 
 class KeyCard(CardInterface):
     '''
@@ -424,6 +426,7 @@ class KeyCard(CardInterface):
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
+        The card leaves the new PIN verified.
 
         Args:
             puk_and_pin (str | bytes): Concatenation of PUK (12 digits) +
@@ -438,7 +441,14 @@ class KeyCard(CardInterface):
         if isinstance(new_pin, str):
             new_pin = new_pin.encode("utf-8")
 
-        commands.unblock_pin(self, puk + new_pin)
+        try:
+            commands.unblock_pin(self, puk + new_pin)
+        except APDUError as error:
+            # The card answers this while the PIN is not blocked.
+            if error.sw != SW_PIN_NOT_BLOCKED:
+                self._is_pin_verified = False
+            raise
+        self._is_pin_verified = True
 
     def remove_key(self) -> None:
         '''
