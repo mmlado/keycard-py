@@ -145,6 +145,9 @@ class SecureChannelV1:
     def is_open(self) -> bool:
         return self.authenticated
 
+    def close(self) -> None:
+        self.authenticated = False
+
     def wrap(self, ins: int, p1: int, p2: int, data: bytes) -> bytes:
         """
         Protects a command for sending.

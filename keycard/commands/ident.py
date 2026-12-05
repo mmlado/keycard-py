@@ -3,14 +3,17 @@ from typing import Optional
 
 from .. import constants
 from ..card_interface import CardInterface
+from ..exceptions import InvalidStateError
 from ..parsing.identity import parse
 from ..preconditions import require_selected
+from ..secure_channel import SecureChannelVersion, channel_version
 
 
 @require_selected
 def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
     '''
-    Sends a challenge to the card to receive a signed identity response.
+    Sends a challenge to the card to receive a signed identity response,
+    through the secure channel when one is open.
 
     Args:
         transport: An instance of the Transport class to communicate with
@@ -22,13 +25,29 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
         bytes: The public key extracted from the card's identity response.
 
     Raises:
+        InvalidStateError: If the applet is 4.0 or later, which has no such
+            command.
         APDUError: If the response status word is not successful (0x9000).
     '''
+    if channel_version(card.version) == SecureChannelVersion.V2:
+        raise InvalidStateError(
+            'Applet 4.0 and later have no IDENTIFY CARD: the identity is in '
+            'KeyCard.identity_certificate after select(), and is checked '
+            'when the secure channel opens')
+
     challenge = challenge or os.urandom(32)
 
-    response: bytes = card.send_apdu(
-        ins=constants.INS_IDENT,
-        data=challenge
-    )
+    # With a channel open the applet reads IDENTIFY CARD as a secured command.
+    response: bytes
+    if card.is_secure_channel_open:
+        response = card.send_secure_apdu(
+            ins=constants.INS_IDENT,
+            data=challenge
+        )
+    else:
+        response = card.send_apdu(
+            ins=constants.INS_IDENT,
+            data=challenge
+        )
 
     return parse(challenge, response)

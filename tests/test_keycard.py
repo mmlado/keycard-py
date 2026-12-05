@@ -7,7 +7,7 @@ from keycard.exceptions import APDUError, InvalidStateError
 from keycard.parsing.exported_key import ExportedKey
 from keycard.keycard import KeyCard
 from keycard.pairing import Pairing
-from keycard.secure_channel import SecureChannelVersion
+from keycard.secure_channel import SecureChannelV1, SecureChannelVersion
 from keycard.transport import Transport
 
 
@@ -184,6 +184,24 @@ def test_send_secure_apdu_propagates_channel_error():
     with pytest.raises(APDUError) as exc:
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
     assert exc.value.sw == 0x6A84
+
+
+def test_transport_error_closes_v1_session():
+    transport = MagicMock()
+    transport.send_apdu.side_effect = ConnectionError('reader gone')
+    kc = KeyCard(transport)
+    kc._is_initialized = True
+    kc.session = SecureChannelV1(
+        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
+        authenticated=True)
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        kc.status
+
+    assert not kc.is_secure_channel_open
+    with pytest.raises(InvalidStateError):
+        kc.status
+    transport.send_apdu.assert_called_once()
 
 
 def test_send_secure_apdu_requires_open_channel():

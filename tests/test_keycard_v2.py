@@ -17,6 +17,22 @@ PIN = '123456'
 PUK = '123456789012'
 
 
+class FailingOnce:
+    """A transport that raises its error once in place of sending."""
+
+    def __init__(self, card):
+        self.card = card
+        self.error = None
+        self.sent = 0
+
+    def send_apdu(self, apdu):
+        if self.error is not None:
+            error, self.error = self.error, None
+            raise error
+        self.sent += 1
+        return self.card.send_apdu(apdu)
+
+
 def keycard_for(card, **kwargs):
     kwargs.setdefault('ca_public_keys', [constants.TEST_CA_PUBLIC_KEY])
     keycard = KeyCard(card, **kwargs)
@@ -85,6 +101,35 @@ def test_card_error_comes_back_as_apdu_error():
 
     assert excinfo.value.sw == 0x6D00
     assert keycard.is_secure_channel_open
+
+
+def test_transport_error_closes_the_channel():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        keycard.status
+
+    assert not keycard.is_secure_channel_open
+    sent = transport.sent
+    with pytest.raises(InvalidStateError):
+        keycard.status
+    assert transport.sent == sent
+
+
+def test_open_secure_channel_after_transport_error():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        keycard.status
+
+    keycard.open_secure_channel()
+
+    assert keycard.status['pin_retry_count'] == 3
 
 
 def test_select_closes_the_channel():
