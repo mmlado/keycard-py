@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ident()` sent IDENTIFY CARD in clear while a secure channel was open, which broke the channel; it now goes through the channel on an applet before 4.0, and raises `InvalidStateError` on applet 4.0 and later, which has no such command
 - The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05

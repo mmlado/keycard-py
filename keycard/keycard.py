@@ -225,7 +225,9 @@ class KeyCard(CardInterface):
 
     def ident(self, challenge: Optional[bytes] = None) -> bytes:
         '''
-        Sends an identity challenge to the card.
+        Sends an identity challenge to the card, through the secure channel
+        when one is open. Applet 4.0 and later have no such command: there
+        the identity is in ``identity_certificate`` after ``select()``.
 
         Args:
             challenge (bytes): A challenge (nonce or data) to send to the
@@ -233,6 +235,9 @@ class KeyCard(CardInterface):
 
         Returns:
             bytes: The public key extracted from the card's identity response.
+
+        Raises:
+            InvalidStateError: If the applet is 4.0 or later.
         '''
         return commands.ident(self, challenge)
 
