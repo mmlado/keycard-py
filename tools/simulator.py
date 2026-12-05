@@ -54,6 +54,12 @@ JCARDSIM_PATCHES = {
         '        }\n'
         '        byte[] num = engine.calculateAgreement(ecp)',
     )],
+    # A key generated again keeps the buffer of the one before: a shorter
+    # key reads its stale last byte and a longer one overflows.
+    'crypto/ByteContainer.java': [(
+        'if (data == null) {',
+        'if (data == null || data.length != length) {',
+    )],
 }
 # An answer may not end past byte 258 of the APDU buffer, and the applet
 # sends up to 255 bytes from offset 5, as a card allows. jCardSim weaves the
