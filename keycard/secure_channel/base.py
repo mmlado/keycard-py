@@ -33,6 +33,10 @@ class SecureChannel(Protocol):
     @property
     def is_open(self) -> bool: ...
 
+    def close(self) -> None:
+        """Ends the session; it protects no further command."""
+        ...
+
     def wrap(self, ins: int, p1: int, p2: int, data: bytes) -> bytes:
         """
         Protects a command for sending.

@@ -534,8 +534,13 @@ class KeyCard(CardInterface):
             public_only: If True, only the public key will be returned.
             keypath: BIP32-style string (e.g. "m/44'/60'/0'/0/0") or packed
                 bytes. If derivation_option is CURRENT, this can be omitted.
+                A string says where it starts: "m/0" at the master key,
+                "../0" at the parent of the current key, "./0" or "0" at
+                the current key. Applet 4.0 and later export from the
+                master key only.
             make_current: If True, updates the card’s current derivation path.
-            source: Which node to derive from: MASTER, PARENT, or CURRENT.
+            source: Where a path in bytes starts: MASTER, PARENT, or
+                CURRENT.
 
         Returns:
             ExportedKey: An object containing the public key, and optionally
@@ -736,8 +741,12 @@ class KeyCard(CardInterface):
         current derived key matches this path.
 
         Args:
-            path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0"). An empty
-                        string disables the pinless path.
+            path (str): BIP-32-style path from the master key (e.g.,
+                        "m/44'/60'/0'/0/0"). An empty string disables the
+                        pinless path.
+
+        Raises:
+            ValueError: If the path does not start at the master key.
         """
         commands.set_pinless_path(self, path)
 
@@ -805,5 +814,11 @@ class KeyCard(CardInterface):
         if session is None or not session.is_open:
             raise RuntimeError('Secure channel not established')
 
-        response = self.send_raw_apdu(session.wrap(ins, p1, p2, data))
+        apdu = session.wrap(ins, p1, p2, data)
+        try:
+            response = self.send_raw_apdu(apdu)
+        except BaseException:
+            # The card may have run the command, so the session is out of step.
+            session.close()
+            raise
         return session.unwrap(response)
