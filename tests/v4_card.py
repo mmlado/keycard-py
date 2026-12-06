@@ -16,6 +16,7 @@ from keycard.apdu import APDUResponse
 from tests.identity_helpers import CardIdentity, make_card_identity
 
 LABEL = b'sc_v2_ccm'
+MASTER_PUBLIC_KEY = b'\x04' + bytes(range(64))
 
 
 def tlv(tag: int, value: bytes) -> bytes:
@@ -108,6 +109,8 @@ class V4Card:
             return b'', 0x9000 if data == self.pin else 0x63C2
         if ins == 0x84:
             return bytes(inner[2]), 0x9000
+        if ins == 0xC2 and not data:
+            return tlv(0xA1, tlv(0x80, MASTER_PUBLIC_KEY)), 0x9000
         if ins == 0xF2:
             status = tlv(0x02, b'\x03') + tlv(0x02, b'\x05') + tlv(
                 0x01, b'\x00')

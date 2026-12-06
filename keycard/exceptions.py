@@ -7,9 +7,9 @@ class KeyCardError(Exception):
 class APDUError(KeyCardError):
     """Raised when APDU returns non-success status word."""
 
-    def __init__(self, sw: int):
+    def __init__(self, sw: int, message: str | None = None):
         self.sw = sw
-        super().__init__(f"APDU failed with SW={sw:04X}")
+        super().__init__(message or f"APDU failed with SW={sw:04X}")
 
 
 class InvalidResponseError(KeyCardError):
@@ -49,3 +49,15 @@ class InvalidStateError(KeyCardError):
 class UntrustedCardError(KeyCardError):
     """Raised when a card's identity cannot be verified as trusted."""
     pass
+
+
+class PINBlockedError(APDUError):
+    """Raised when the PIN has no tries left; unblock_pin() frees it."""
+    def __init__(self, sw: int = 0x63C0):
+        super().__init__(sw, 'PIN is blocked')
+
+
+class PUKBlockedError(APDUError):
+    """Raised when the PUK has no tries left; factory_reset() remains."""
+    def __init__(self, sw: int = 0x63C0):
+        super().__init__(sw, 'PUK is blocked')

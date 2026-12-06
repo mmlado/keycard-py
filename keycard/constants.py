@@ -8,6 +8,7 @@ from enum import IntEnum
 
 # Applet AID
 KEYCARD_AID: bytes = bytes.fromhex('A000000804000101')
+IDENT_AID: bytes = bytes.fromhex('A00000080400010401')
 
 CLAISO7816: int = 0x00
 CLA_PROPRIETARY: int = 0x80
@@ -48,6 +49,8 @@ INS_GENERATE_MNEMONIC = 0xD2
 
 # Status words
 SW_SUCCESS: int = 0x9000
+# A wrong PIN or PUK; the last digit is the number of tries left.
+SW_WRONG_SECRET: int = 0x63C0
 
 
 class PinType(IntEnum):

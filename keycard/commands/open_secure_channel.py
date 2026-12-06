@@ -22,6 +22,7 @@ from ..secure_channel.v2 import transcript_digest
 CHALLENGE_SIZE = 32
 PUBLIC_KEY_SIZE = 65
 SALT_SIZE = 32
+IV_SIZE = 16
 
 
 @require_selected
@@ -67,9 +68,13 @@ def _open_v1(card: CardInterface) -> SecureChannelV1:
         p1=pairing.slot,
         data=ephemeral_public_key
     )
+    if len(response) != SALT_SIZE + IV_SIZE:
+        raise InvalidResponseError(
+            'OPEN SECURE CHANNEL response is not 48 bytes')
     shared_secret = ecdh_shared_secret(ephemeral_key, card.card_public_key)
     channel = SecureChannelV1.from_handshake(
-        shared_secret, pairing.key, response[:32], response[32:])
+        shared_secret, pairing.key,
+        response[:SALT_SIZE], response[SALT_SIZE:])
 
     # The channel is not on the card interface yet, so send through it here.
     challenge_response = channel.unwrap(card.send_raw_apdu(channel.wrap(

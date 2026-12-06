@@ -85,6 +85,20 @@ card = KeyCard(ca_public_keys=[
 ])
 ```
 
+A new card has no Identity Certificate, and applet 4.x answers nothing until it has one. The Ident applet on the card takes one, once, with the private key of its Identity Key:
+
+```python
+from keycard.ident_applet import IdentApplet, create_identity
+from keycard.transport import Transport
+
+applet = IdentApplet(Transport())
+if applet.select() is None:  # the certificate, or None
+    certificate, private_key = create_identity(ca_private_key)
+    applet.store(certificate, private_key)
+```
+
+Selecting the Ident applet deselects the Keycard applet, so call `card.select()` again afterwards.
+
 ### Open a secure channel: applet 3.x
 
 3.x cards need a pairing, a shared key stored in one of the card's pairing slots. Pair once with the pairing secret set at `init`, and keep the result for later sessions:
@@ -141,6 +155,13 @@ from keycard.constants import DerivationOption
 exported = card.export_key(
     DerivationOption.DERIVE, public_only=True, keypath="m/44'/60'/0'/0/0")
 exported.public_key  # 65-byte uncompressed point
+```
+
+An extended public key adds the chain code, which derives the public keys of the non-hardened children without the card. The card gives none for the master key:
+
+```python
+exported = card.export_extended_public_key("m/44'/60'/0'")
+exported.public_key, exported.chain_code
 ```
 
 ### Sign
@@ -209,13 +230,16 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 | Current key, `derive_key`, PIN-less signing | Yes | No |
 | Schnorr, LEE, BIP-85, ECDH, GET CHALLENGE | No | Yes |
 
-Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word. The pairing calls raise `InvalidStateError` on 4.x.
+Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `InvalidStateError`.
+
+Calls that 4.x does not have raise `InvalidStateError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, and `sign_with_path` or `export_key` with `make_current=True`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 
 All errors derive from `keycard.exceptions.KeyCardError`:
 
 - `APDUError`: the card returned a failure; the status word is in `.sw`
+- `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; both are an `APDUError`. A wrong PIN makes `verify_pin` return `False`, a wrong PUK makes `unblock_pin` raise `APDUError`, and the tries left are then in `pin_tries_left` and `puk_tries_left`
 - `InvalidStateError`: a precondition isn't met, such as no secure channel or PIN not verified
 - `UntrustedCardError`: the card's Identity Certificate isn't signed by a trusted CA
 - `InvalidResponseError`: the card's response is malformed

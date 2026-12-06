@@ -63,6 +63,17 @@ def keycard():
 
 
 @pytest.fixture
+def new_card():
+    """The transport to a card that has no Identity Certificate yet."""
+    if SIMULATOR is None:
+        pytest.skip('a card takes a certificate once: simulator only')
+    transport = simulator.SimulatorTransport(SIMULATOR)
+    transport.new_card()
+    yield transport
+    transport.disconnect()
+
+
+@pytest.fixture
 def reset_keycard(keycard):
     # An uninitialized 3.x card accepts only INIT, so it is already reset.
     if keycard.is_initialized:
