@@ -99,3 +99,17 @@ def test_reset_init_and_verify_pin(reset_keycard):
         assert keycard._application_info.pin_retries == 5
         keycard.open_secure_channel()
         assert keycard.verify_pin(PIN)
+
+
+@pytest.mark.destructive
+def test_init_with_the_most_pin_retries(reset_keycard):
+    keycard = reset_keycard
+    if keycard.secure_channel_version == SecureChannelVersion.V2:
+        keycard.init(PIN, PUK, pin_retries=6)
+    else:
+        keycard.init(PIN, PUK, PAIRING_SECRET, pin_retries=10)
+
+    keycard.select()
+    assert keycard.is_initialized
+    if keycard.secure_channel_version == SecureChannelVersion.V2:
+        assert keycard._application_info.pin_retries == 6

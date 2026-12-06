@@ -11,6 +11,8 @@ from ..secure_channel.v1 import one_shot_encrypt
 DEFAULT_PIN_RETRIES = 3
 DEFAULT_PUK_RETRIES = 5
 PIN_RETRIES_RANGE = range(2, 11)
+# Applet 4.x takes up to 10 and then fails with 6F00 on more than 6.
+PIN_RETRIES_RANGE_V2 = range(2, 7)
 PUK_RETRIES_RANGE = range(3, 13)
 PIN_LENGTH = 6
 
@@ -38,7 +40,8 @@ def init(
         pin: The 6-digit PIN.
         puk: The 12-digit PUK.
         pairing_secret: A 32-byte secret or a passphrase (V1 only).
-        pin_retries: PIN attempts, 2 to 10 (default 3).
+        pin_retries: PIN attempts, 2 to 10 on Secure Channel V1 and 2 to 6
+            on V2 (default 3).
         puk_retries: PUK attempts, 3 to 12 (default 5).
         alt_pin: Optional 6-digit Alternate PIN.
 
@@ -52,7 +55,8 @@ def init(
             raise ValueError(
                 'Secure Channel V2 cards do not use a pairing secret')
         _init_v2(card, _credentials(
-            pin, puk, b'', pin_retries, puk_retries, alt_pin))
+            pin, puk, b'', pin_retries, puk_retries, alt_pin,
+            PIN_RETRIES_RANGE_V2))
         return
 
     if pairing_secret is None:
@@ -60,7 +64,8 @@ def init(
     if not isinstance(pairing_secret, bytes):
         pairing_secret = generate_pairing_token(pairing_secret)
     _init_v1(card, _credentials(
-        pin, puk, pairing_secret, pin_retries, puk_retries, alt_pin))
+        pin, puk, pairing_secret, pin_retries, puk_retries, alt_pin,
+        PIN_RETRIES_RANGE))
 
 
 def _init_v1(card: CardInterface, credentials: bytes) -> None:
@@ -90,7 +95,8 @@ def _credentials(
     pairing_secret: bytes,
     pin_retries: Optional[int],
     puk_retries: Optional[int],
-    alt_pin: Optional[str | bytes]
+    alt_pin: Optional[str | bytes],
+    pin_retries_range: range
 ) -> bytes:
     data = _to_bytes(pin) + _to_bytes(puk) + pairing_secret
     if pin_retries is None and puk_retries is None and alt_pin is None:
@@ -98,8 +104,10 @@ def _credentials(
 
     pin_retries = pin_retries or DEFAULT_PIN_RETRIES
     puk_retries = puk_retries or DEFAULT_PUK_RETRIES
-    if pin_retries not in PIN_RETRIES_RANGE:
-        raise ValueError('pin_retries must be between 2 and 10')
+    if pin_retries not in pin_retries_range:
+        raise ValueError(
+            f'pin_retries must be between {pin_retries_range.start} and '
+            f'{pin_retries_range.stop - 1}')
     if puk_retries not in PUK_RETRIES_RANGE:
         raise ValueError('puk_retries must be between 3 and 12')
     data += bytes([pin_retries, puk_retries])

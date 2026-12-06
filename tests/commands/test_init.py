@@ -142,6 +142,35 @@ def test_v2_initialize_rejects_pairing_secret(card):
     card.open_secure_channel.assert_not_called()
 
 
+@pytest.mark.parametrize('pin_retries', [7, 10])
+def test_v2_initialize_rejects_more_than_six_pin_retries(card, pin_retries):
+    card.is_secure_channel_open = False
+
+    with pytest.raises(ValueError, match='between 2 and 6'):
+        v2_initialize(card, pin_retries=pin_retries)
+
+    card.open_secure_channel.assert_not_called()
+    card.send_secure_apdu.assert_not_called()
+
+
+def test_v2_initialize_sends_six_pin_retries(card):
+    v2_initialize(card, pin_retries=6)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_INIT, data=PIN + PUK + b'\x06\x05')
+
+
+def test_v1_initialize_sends_ten_pin_retries(card, v1_crypto):
+    card.card_public_key = CARD_PUBLIC_KEY
+
+    with patch.object(v1_module, 'cbc_encrypt') as encrypt:
+        encrypt.return_value = b''
+        v1_initialize(card, pin_retries=10)
+
+    plaintext = encrypt.call_args.args[2]
+    assert plaintext == b'1234' + b'5678' + PAIRING_SECRET + b'\x0a\x05'
+
+
 @pytest.mark.parametrize('limits,message', [
     ({'pin_retries': 11}, 'pin_retries'),
     ({'pin_retries': 1}, 'pin_retries'),
