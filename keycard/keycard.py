@@ -326,7 +326,8 @@ class KeyCard(CardInterface):
             dict: A dictionary with:
                 - pin_retry_count (int)
                 - puk_retry_count (int)
-                - initialized (bool)
+                - has_master_key (bool): whether a key is loaded; whether
+                  the card is initialized is ``is_initialized``
 
         Raises:
             RuntimeError: If the secure session is not open.
