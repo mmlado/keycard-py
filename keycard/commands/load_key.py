@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 KEY_SIZE = 32
 SEED_TYPES = (constants.LoadKeyType.BIP39_SEED, constants.LoadKeyType.LEE_SEED)
@@ -53,7 +53,7 @@ def _key_template(
     return bytes(Tlv.build([(0xA1, elements)]))
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def load_key(
     card: CardInterface,
     key_type: constants.LoadKeyType,
@@ -81,6 +81,8 @@ def load_key(
         UID of the loaded key (SHA-256 of public key).
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If an argument does not fit the key type or has the
             wrong length, or the public key is not the private key's.
     """

@@ -1,6 +1,6 @@
 from ..card_interface import CardInterface
 from ..constants import INS_STORE_DATA, StorageSlot
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
 MAX_DATA_SIZE = 127
@@ -24,7 +24,7 @@ def _store_ndef_chunked(card: CardInterface, data: bytes) -> None:
         )
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def store_data(
     card: CardInterface,
     data: bytes,
@@ -43,9 +43,14 @@ def store_data(
         slot (StorageSlot): Where to store the data (PUBLIC, NDEF, CASH)
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the data is too long.
     """
-    if slot == StorageSlot.NDEF and card.version >= CHUNKED_NDEF_VERSION:
+    if (
+        slot == StorageSlot.NDEF
+        and card.state.version >= CHUNKED_NDEF_VERSION
+    ):
         _store_ndef_chunked(card, data)
         return
 

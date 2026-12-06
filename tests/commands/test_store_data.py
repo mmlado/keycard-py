@@ -5,6 +5,8 @@ import pytest
 from keycard.commands import store_data
 from keycard import constants
 
+from tests.states import card_state
+
 
 def test_store_data_calls_send_secure_apdu_with_correct_args(card):
     store_data(card, b"hello", constants.StorageSlot.PUBLIC)
@@ -33,7 +35,7 @@ def test_store_data_raises_value_error_on_too_long_data(card):
 
 @pytest.mark.parametrize('version', [(3, 2), (3, 5), (4, 0), (4, 1)])
 def test_store_ndef_in_chunks(card, version):
-    card.version = version
+    card.state = card_state(version=version)
     data = bytes(range(256)) * 2
 
     store_data(card, data[:300], constants.StorageSlot.NDEF)
@@ -55,7 +57,7 @@ def test_store_ndef_in_chunks(card, version):
 
 
 def test_store_ndef_single_chunk(card):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
 
     store_data(card, b'\x00\x03abc', constants.StorageSlot.NDEF)
 
@@ -68,7 +70,7 @@ def test_store_ndef_single_chunk(card):
 
 
 def test_store_ndef_too_long_sends_nothing(card):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
 
     with pytest.raises(ValueError, match="NDEF data too long"):
         store_data(card, b'a' * 513, constants.StorageSlot.NDEF)
@@ -77,7 +79,7 @@ def test_store_ndef_too_long_sends_nothing(card):
 
 
 def test_store_ndef_before_3_2_is_single_apdu(card):
-    card.version = (3, 1)
+    card.state = card_state(version=(3, 1))
 
     store_data(card, b'\x00\x03abc', constants.StorageSlot.NDEF)
 

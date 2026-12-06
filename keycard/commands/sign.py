@@ -3,11 +3,11 @@ from typing import Optional
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
-from ..exceptions import InvalidResponseError, InvalidStateError
+from ..exceptions import InvalidResponseError, UnsupportedByAppletError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
-from ..preconditions import NOT_INITIALIZED
+from ..preconditions import Need, check
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
@@ -44,10 +44,12 @@ def sign(
     Schnorr signatures are 64 bytes, R.x || s, with no recovery ID.
 
     Preconditions:
-        - Secure Channel must be opened (unless using PINLESS)
+        - The card must be initialized
         - PIN must be verified (unless using PINLESS)
-        - A valid keypair must be loaded on the card
-        - If P1=PINLESS, a PIN-less path must be configured
+        - PINLESS and DERIVE_AND_MAKE_CURRENT need Secure Channel V1
+        - A Schnorr signature needs applet 4.0 or later
+        - The card checks that a key is loaded and, for PINLESS, that a
+          PIN-less path is set
 
     Args:
         card (CardInterface): Active Keycard transport session.
@@ -77,12 +79,17 @@ def sign(
     Raises:
         ValueError: If the digest or tweak is not 32 bytes, a tweak is
             given for ECDSA, or the path is invalid.
-        InvalidStateError: If preconditions (PIN, SC) are not met, or a
-            Schnorr signature is asked of an applet before 4.0.
+        InvalidStateError: If a precondition above that is checked before
+            sending is not met.
         InvalidResponseError: If the card answers a Schnorr request with
             another kind of signature.
         APDUError: If the card returns an error (e.g., SW=0x6985).
     """
+    if p1 == DerivationOption.PINLESS:
+        check(card.state, Need.SECURE_CHANNEL_V1, 'PIN-less signing')
+    elif p1 == DerivationOption.DERIVE_AND_MAKE_CURRENT:
+        check(card.state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+
     if p2 not in (
         SigningAlgorithm.ECDSA_SECP256K1,
         SigningAlgorithm.SCHNORR_BIP340
@@ -100,17 +107,15 @@ def sign(
         if len(tweak) != 32:
             raise ValueError("Tweak must be exactly 32 bytes")
         # An older applet reads the tweak as path and signs with ECDSA.
-        if channel_version(card.version) != SecureChannelVersion.V2:
-            raise InvalidStateError(
+        if channel_version(card.state.version) != SecureChannelVersion.V2:
+            raise UnsupportedByAppletError(
                 "Schnorr signatures need applet 4.0 or later")
     elif tweak is not None:
         raise ValueError("A tweak is only used with Schnorr signatures")
 
-    if p1 != DerivationOption.PINLESS and not card.is_pin_verified:
-        raise InvalidStateError(
-            "PIN must be verified to sign with this derivation option")
-    if not card.is_initialized:
-        raise InvalidStateError(NOT_INITIALIZED)
+    if p1 != DerivationOption.PINLESS:
+        check(card.state, Need.PIN_VERIFIED)
+    check(card.state, Need.INITIALIZED)
 
     data = digest + (tweak or b'')
     source = DerivationSource.MASTER
@@ -125,7 +130,7 @@ def sign(
         source = key_path.source
     elif (
         p1 == DerivationOption.CURRENT and
-        channel_version(card.version) == SecureChannelVersion.V2
+        channel_version(card.state.version) == SecureChannelVersion.V2
     ):
         # 4.x has no current key; an empty path signs with the master key.
         p1 = DerivationOption.DERIVE

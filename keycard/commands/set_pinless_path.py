@@ -1,10 +1,10 @@
 from ..card_interface import CardInterface
 from ..constants import INS_SET_PINLESS_PATH, DerivationSource
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.SECURE_CHANNEL_V1, Need.PIN_VERIFIED)
 def set_pinless_path(card: CardInterface, path: str) -> None:
     """
     Set a PIN-less path on the card. Allows signing without PIN/auth if the
@@ -17,6 +17,8 @@ def set_pinless_path(card: CardInterface, path: str) -> None:
                     pinless path.
 
     Raises:
+        InvalidStateError: If the card does not use Secure Channel V1, the
+            PIN is not verified, or the card is not initialized.
         ValueError: if the path does not start at the master key
         APDUError: if the card rejects the input (invalid path)
     """

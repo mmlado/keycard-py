@@ -12,6 +12,8 @@ from keycard.constants import (
 from keycard.parsing.exported_key import ExportedKey
 from keycard.parsing.keypath import KeyPath
 
+from tests.states import card_state
+
 KEY_TEMPLATE = b'\xA1\x43\x80\x41\x04' + b'\x01' * 64
 
 
@@ -114,7 +116,7 @@ def test_export_key_missing_keypair_template(card):
 @pytest.mark.parametrize('path, source', [
     ('./0', 0x80), ('../0', 0x40), ('0', 0x80), ('m/0', 0x00)])
 def test_export_key_takes_source_from_path_string(card, path, source):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
     card.send_secure_apdu.return_value = KEY_TEMPLATE
 
     export_key(card, DerivationOption.DERIVE, True, path)
@@ -128,7 +130,7 @@ def test_export_key_takes_source_from_path_string(card, path, source):
 
 
 def test_export_key_source_agrees_with_path_string(card):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
     card.send_secure_apdu.return_value = KEY_TEMPLATE
 
     export_key(
@@ -144,7 +146,7 @@ def test_export_key_source_agrees_with_path_string(card):
     ('../0', DerivationSource.CURRENT),
 ])
 def test_export_key_source_differs_from_path_string(card, path, source):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
 
     with pytest.raises(ValueError, match='starts at'):
         export_key(card, DerivationOption.DERIVE, True, path, source=source)
@@ -159,7 +161,7 @@ def test_export_key_source_differs_from_path_string(card, path, source):
     (bytes(4), DerivationSource.CURRENT),
 ])
 def test_export_key_on_applet_4_starts_at_master(card, path, source):
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
 
     with pytest.raises(ValueError, match='start at m'):
         export_key(card, DerivationOption.DERIVE, True, path, source=source)
@@ -168,7 +170,7 @@ def test_export_key_on_applet_4_starts_at_master(card, path, source):
 
 
 def test_export_key_on_applet_4_from_master(card):
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = KEY_TEMPLATE
 
     export_key(card, DerivationOption.DERIVE, True, 'm/0')
@@ -199,7 +201,7 @@ def test_export_extended_public_key(card, keypath):
 
 
 def test_export_extended_public_key_from_the_current_key(card):
-    card.version = (3, 1)
+    card.state = card_state(version=(3, 1))
     card.send_secure_apdu.return_value = KEY_TEMPLATE
 
     export_extended_public_key(card, './0')

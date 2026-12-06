@@ -35,6 +35,8 @@ class V4Card:
         self.pin: Optional[bytes] = None
         self.puk: Optional[bytes] = None
         self.pin_blocked = False
+        self.wrong_pin_sw = 0x63C2
+        self.wrong_puk_sw = 0x63C4
         self.inner_apdus: list[bytes] = []
         self.sign_transcript = True
 
@@ -102,11 +104,11 @@ class V4Card:
             if not self.pin_blocked:
                 return b'', 0x6985
             if data[:12] != self.puk:
-                return b'', 0x63C4
+                return b'', self.wrong_puk_sw
             self.pin, self.pin_blocked = data[12:], False
             return b'', 0x9000
         if ins == 0x20:
-            return b'', 0x9000 if data == self.pin else 0x63C2
+            return b'', 0x9000 if data == self.pin else self.wrong_pin_sw
         if ins == 0x84:
             return bytes(inner[2]), 0x9000
         if ins == 0xC2 and not data:

@@ -2,8 +2,10 @@ import pytest
 
 from keycard import constants
 from keycard.commands import export_bip85
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import InvalidResponseError, PINNotVerifiedError
 from keycard.parsing.keypath import KeyPath
+
+from tests.states import card_state
 
 PATH = "m/83696968'/0'/0'"
 # BIP-85 test case 1.
@@ -14,7 +16,7 @@ ENTROPY = bytes.fromhex(
 
 @pytest.fixture
 def card(card):
-    card.is_pin_verified = True
+    card.state = card_state(version=(4, 0))
     return card
 
 
@@ -53,7 +55,7 @@ def test_export_bip85_rejects_short_response(card):
 
 
 def test_export_bip85_requires_pin(card):
-    card.is_pin_verified = False
+    card.state = card_state(version=(4, 0), pin=False)
 
-    with pytest.raises(InvalidStateError, match='PIN'):
+    with pytest.raises(PINNotVerifiedError, match='PIN'):
         export_bip85(card, PATH, 32)

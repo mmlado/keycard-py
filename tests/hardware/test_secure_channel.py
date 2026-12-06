@@ -30,7 +30,7 @@ def test_open_secure_channel_v2_and_read_status(keycard):
     if keycard.is_initialized:
         status = keycard.status
         assert status['pin_retry_count'] == (
-            keycard._application_info.pin_retries)
+            keycard.state.application_info.pin_retries)
 
 
 def test_untrusted_ca_rejected(keycard):
@@ -96,7 +96,7 @@ def test_reset_init_and_verify_pin(reset_keycard):
     keycard.select()
     assert keycard.is_initialized
     if v2:
-        assert keycard._application_info.pin_retries == 5
+        assert keycard.state.application_info.pin_retries == 5
         keycard.open_secure_channel()
         assert keycard.verify_pin(PIN)
 
@@ -112,4 +112,4 @@ def test_init_with_the_most_pin_retries(reset_keycard):
     keycard.select()
     assert keycard.is_initialized
     if keycard.secure_channel_version == SecureChannelVersion.V2:
-        assert keycard._application_info.pin_retries == 6
+        assert keycard.state.application_info.pin_retries == 6

@@ -4,7 +4,7 @@ from .. import constants
 from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import NotSelectedError
-from ..preconditions import require_selected
+from ..preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 from ..secure_channel.v1 import one_shot_encrypt
 
@@ -17,7 +17,7 @@ PUK_RETRIES_RANGE = range(3, 13)
 PIN_LENGTH = 6
 
 
-@require_selected
+@requires(Need.SELECTED)
 def init(
     card: CardInterface,
     pin: str | bytes,
@@ -46,11 +46,13 @@ def init(
         alt_pin: Optional 6-digit Alternate PIN.
 
     Raises:
+        NotSelectedError: If the card is not selected, or a Secure Channel
+            V1 card reported no public key.
         ValueError: If the pairing secret is missing on V1, given on V2, or a
             parameter is out of range.
         APDUError: If the card returns a failure status word.
     '''
-    if channel_version(card.version) == SecureChannelVersion.V2:
+    if channel_version(card.state.version) == SecureChannelVersion.V2:
         if pairing_secret is not None:
             raise ValueError(
                 'Secure Channel V2 cards do not use a pairing secret')
@@ -69,10 +71,10 @@ def init(
 
 
 def _init_v1(card: CardInterface, credentials: bytes) -> None:
-    if card.card_public_key is None:
-        raise NotSelectedError('Card not selected. Call select() first.')
+    if card.state.card_public_key is None:
+        raise NotSelectedError('Card not selected or missing public key')
 
-    data = one_shot_encrypt(card.card_public_key, credentials)
+    data = one_shot_encrypt(card.state.card_public_key, credentials)
     if len(data) > 255:
         raise ValueError('Data too long for single APDU')
 
@@ -80,7 +82,7 @@ def _init_v1(card: CardInterface, credentials: bytes) -> None:
 
 
 def _init_v2(card: CardInterface, credentials: bytes) -> None:
-    if not card.is_secure_channel_open:
+    if not card.state.is_secure_channel_open:
         card.open_secure_channel()
     card.send_secure_apdu(ins=constants.INS_INIT, data=credentials)
 

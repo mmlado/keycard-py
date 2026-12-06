@@ -9,7 +9,7 @@ from ..exceptions import (
     NotSelectedError,
 )
 from ..parsing.certificate import IdentityCertificate
-from ..preconditions import require_selected
+from ..preconditions import Need, check, requires
 from ..secure_channel import (
     SecureChannel,
     SecureChannelV1,
@@ -25,7 +25,7 @@ SALT_SIZE = 32
 IV_SIZE = 16
 
 
-@require_selected
+@requires(Need.SELECTED)
 def open_secure_channel(card: CardInterface) -> SecureChannel:
     '''
     Opens a secure channel with the selected card, using the channel version
@@ -42,24 +42,26 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
         SecureChannel: The open channel.
 
     Raises:
+        NotSelectedError: If the card is not selected, or a Secure Channel
+            V1 card reported no public key.
         InvalidStateError: If a V1 card has no pairing or is not initialized.
         UntrustedCardError: If a V2 card is not trusted.
         InvalidResponseError: If the handshake does not verify.
         APDUError: If the card returns a failure status word.
     '''
-    if channel_version(card.version) == SecureChannelVersion.V2:
+    if channel_version(card.state.version) == SecureChannelVersion.V2:
         return _open_v2(card)
     return _open_v1(card)
 
 
 def _open_v1(card: CardInterface) -> SecureChannelV1:
-    if not card.is_initialized:
-        raise InvalidStateError('Card Initialization must be satisfied.')
-    pairing = card.pairing
+    check(card.state, Need.INITIALIZED)
+    pairing = card.state.pairing
     if pairing is None:
         raise InvalidStateError(
             'Secure Channel V1 needs a pairing: call pair() or set pairing')
-    if not card.card_public_key:
+    card_public_key = card.state.card_public_key
+    if not card_public_key:
         raise NotSelectedError('Card not selected or missing public key')
 
     ephemeral_key, ephemeral_public_key = generate_key_pair()
@@ -71,7 +73,7 @@ def _open_v1(card: CardInterface) -> SecureChannelV1:
     if len(response) != SALT_SIZE + IV_SIZE:
         raise InvalidResponseError(
             'OPEN SECURE CHANNEL response is not 48 bytes')
-    shared_secret = ecdh_shared_secret(ephemeral_key, card.card_public_key)
+    shared_secret = ecdh_shared_secret(ephemeral_key, card_public_key)
     channel = SecureChannelV1.from_handshake(
         shared_secret, pairing.key,
         response[:SALT_SIZE], response[SALT_SIZE:])
@@ -87,10 +89,11 @@ def _open_v1(card: CardInterface) -> SecureChannelV1:
 
 
 def _open_v2(card: CardInterface) -> SecureChannelV2:
-    if card.identity_certificate is None:
+    identity_certificate = card.state.identity_certificate
+    if identity_certificate is None:
         raise InvalidResponseError(
             'Card did not report an Identity Certificate')
-    certificate = IdentityCertificate.parse(card.identity_certificate)
+    certificate = IdentityCertificate.parse(identity_certificate)
     certificate.check_trust(card.ca_public_keys, card.trusted_identity_keys)
 
     salt = urandom(SALT_SIZE)

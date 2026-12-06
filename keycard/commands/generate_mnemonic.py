@@ -1,9 +1,9 @@
 from ..card_interface import CardInterface
 from ..constants import INS_GENERATE_MNEMONIC
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def generate_mnemonic(
     card: CardInterface,
     checksum_size: int = 6
@@ -21,6 +21,8 @@ def generate_mnemonic(
             indexes.
 
     Raises:
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
         ValueError: If checksum size is outside the allowed range.
         APDUError: If the card rejects the request.
     """

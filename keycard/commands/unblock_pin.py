@@ -1,15 +1,13 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import APDUError, PUKBlockedError
-from ..preconditions import require_secure_channel
+from ..exceptions import APDUError, PUKBlockedError, WrongPUKError
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
     """
     Unblocks the user PIN using the provided PUK and sets a new PIN.
-
-    A wrong PUK leaves the number of tries left in ``card.puk_tries_left``.
 
     Args:
         card: The card session object.
@@ -17,9 +15,14 @@ def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
             (6 digits)
 
     Raises:
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
         ValueError: If the format is invalid.
-        PUKBlockedError: If the PUK is blocked (no attempts remaining).
-        APDUError: If the card returns an error; 63Cx for a wrong PUK.
+        WrongPUKError: If the PUK is wrong; ``tries_left`` is how many tries
+            the card still allows.
+        PUKBlockedError: If the PUK has no tries left; it is a WrongPUKError.
+        APDUError: If the card returns another error, such as 6985 while the
+            PIN is not blocked.
     """
     if isinstance(puk_and_pin, str):
         if not puk_and_pin.isdigit():
@@ -36,11 +39,8 @@ def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
             data=puk_and_pin
         )
     except APDUError as e:
-        if (e.sw & 0xFFF0) == constants.SW_WRONG_SECRET:
-            card.puk_tries_left = e.sw & 0x000F
-            if card.puk_tries_left == 0:
-                raise PUKBlockedError(e.sw) from e
-        raise
-
-    card.pin_tries_left = None
-    card.puk_tries_left = None
+        if (e.sw & 0xFFF0) != constants.SW_WRONG_SECRET:
+            raise
+        if (e.sw & 0x000F) == 0:
+            raise PUKBlockedError(e.sw) from e
+        raise WrongPUKError(e.sw) from e

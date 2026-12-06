@@ -16,8 +16,14 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard.commands.sign import sign
 from keycard import constants
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import (
+    InvalidResponseError,
+    PINNotVerifiedError,
+    UnsupportedByAppletError,
+)
 from keycard.parsing.keypath import KeyPath
+
+from tests.states import card_state
 
 SCHNORR = constants.SigningAlgorithm.SCHNORR_BIP340
 PUBLIC_KEY = b'\x04' + b'\x11' * 64
@@ -46,7 +52,7 @@ def der_integer(value, length=None):
 
 def sign_small(card, *fields):
     sequence = b''.join(fields)
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = signature_template(
         b'\x80\x41' + SMALL_PUBLIC_KEY,
         b'\x30' + bytes([len(sequence)]) + sequence)
@@ -59,7 +65,7 @@ def test_sign_current_key(card):
     raw = b'\x01' * 64 + b'\x1f'
     encoded = b'\x80' + bytes([len(raw)]) + raw
     card.send_secure_apdu.return_value = encoded
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
     with mock.patch.object(sign_module, "SignatureResult"):
         sign(card, digest)
 
@@ -97,13 +103,10 @@ def test_sign_with_derivation_path(card):
 
 
 def test_sign_requires_pin(card):
-    card.is_pin_verified = False
+    card.state = card_state(pin=False)
     digest = b'\xCC' * 32
 
-    with pytest.raises(
-        InvalidStateError,
-        match="PIN must be verified to sign with this derivation option"
-    ):
+    with pytest.raises(PINNotVerifiedError, match="PIN verification"):
         sign(card, digest)
 
 
@@ -141,8 +144,7 @@ def test_sign_raw_signature_wrong_length(card):
     raw = b'\x01' * 64  # Should be 65 bytes
     encoded = b'\x80' + bytes([len(raw)]) + raw
     card.send_secure_apdu.return_value = encoded
-    card.is_pin_verified = True
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2), pin=True)
     with pytest.raises(ValueError, match="Expected 65-byte raw signature"):
         sign(card, digest)
 
@@ -150,7 +152,7 @@ def test_sign_raw_signature_wrong_length(card):
 def test_sign_current_key_on_v2_uses_master_key(card):
     sign_module = sys.modules['keycard.commands.sign']
     digest = b'\xAA' * 32
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = b'\x80\x41' + bytes(65)
 
     with mock.patch.object(sign_module, "SignatureResult"):
@@ -191,7 +193,7 @@ def test_sign_ecdsa_v2_template(card):
         Encoding.X962, PublicFormat.UncompressedPoint)
     digest = b'\x42' * 32
     der = private_key.sign(digest, ec.ECDSA(Prehashed(hashes.SHA256())))
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = signature_template(
         b'\x80\x41' + public_key, der)
 
@@ -242,7 +244,7 @@ def test_sign_ecdsa_malformed_sequence(card, fields):
 
 @pytest.mark.parametrize('tweak', [None, b'\x07' * 32])
 def test_sign_schnorr_sends_tweak_before_path(card, tweak):
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     digest = b'\xAA' * 32
     path = KeyPath("m/86'/0'/0'/0/0")
     signature = b'\x00' + b'\x22' * 31 + b'\x33' * 32
@@ -271,7 +273,7 @@ def test_sign_schnorr_sends_tweak_before_path(card, tweak):
 
 
 def test_sign_schnorr_short_signature(card):
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = signature_template(
         b'\x80\x41' + PUBLIC_KEY, b'\x88\x3F' + bytes(63))
 
@@ -293,9 +295,9 @@ def test_sign_ecdsa_rejects_tweak(card):
 
 
 def test_sign_schnorr_needs_applet_4(card):
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2))
 
-    with pytest.raises(InvalidStateError, match='applet 4.0'):
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
         sign(card, bytes(32), p1=constants.DerivationOption.DERIVE,
              p2=SCHNORR, derivation_path='m')
 
@@ -303,7 +305,7 @@ def test_sign_schnorr_needs_applet_4(card):
 
 
 def test_sign_schnorr_rejects_ecdsa_answer(card):
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0))
     card.send_secure_apdu.return_value = signature_template(
         b'\x80\x41' + PUBLIC_KEY, b'\x30\x06\x02\x01\x01\x02\x01\x01')
 

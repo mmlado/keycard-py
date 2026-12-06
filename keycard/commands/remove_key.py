@@ -1,11 +1,14 @@
 from ..card_interface import CardInterface
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def remove_key(card: CardInterface) -> None:
     '''
     Removes the key from the card, returning it to an uninitialized state.
 
+    Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
     '''
     card.send_secure_apdu(ins=0xD3)

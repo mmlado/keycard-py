@@ -2,9 +2,11 @@ import pytest
 
 from keycard import constants
 from keycard.commands import export_lee
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import InvalidResponseError, PINNotVerifiedError
 from keycard.parsing.keypath import KeyPath
 from keycard.parsing.lee_keys import LeeKeys
+
+from tests.states import card_state
 
 # LEZ key_protocol child_keys_generation vector (m/42).
 ASK = bytes.fromhex(
@@ -29,7 +31,7 @@ RESPONSE = key_template(
 
 @pytest.fixture
 def card(card):
-    card.is_pin_verified = True
+    card.state = card_state(version=(4, 0))
     return card
 
 
@@ -80,7 +82,7 @@ def test_export_lee_missing_or_short_key(card, response):
 
 
 def test_export_lee_requires_pin(card):
-    card.is_pin_verified = False
+    card.state = card_state(version=(4, 0), pin=False)
 
-    with pytest.raises(InvalidStateError, match='PIN'):
+    with pytest.raises(PINNotVerifiedError, match='PIN'):
         export_lee(card)

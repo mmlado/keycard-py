@@ -5,12 +5,12 @@ from ..exceptions import InvalidResponseError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.lee_keys import LeeKeys
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 LEE_KEY_TAGS = {'ask': 0x84, 'nsk': 0x83, 'vsk_d': 0x85, 'vsk_z': 0x86}
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def export_lee(card: CardInterface, path: str = 'm') -> LeeKeys:
     '''
     Exports the LEE keys at a path (applet 4.0).
@@ -27,6 +27,8 @@ def export_lee(card: CardInterface, path: str = 'm') -> LeeKeys:
         LeeKeys: ASK, NSK, VSK_D and VSK_Z, 32 bytes each.
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the path does not start at the master key.
         InvalidResponseError: If a key is missing or not 32 bytes.
         APDUError: If the card returns a failure status word.

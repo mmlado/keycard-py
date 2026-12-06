@@ -5,7 +5,9 @@ import pytest
 
 from keycard import constants
 from keycard.commands.ident import ident
-from keycard.exceptions import InvalidStateError
+from keycard.exceptions import UnsupportedByAppletError
+
+from tests.states import card_state
 
 CHALLENGE = bytes(range(32))
 
@@ -18,8 +20,7 @@ def parse():
 
 
 def test_ident_in_clear_without_a_channel(card, parse):
-    card.version = (3, 2)
-    card.is_secure_channel_open = False
+    card.state = card_state(version=(3, 2), channel=False, pin=False)
 
     assert ident(card, CHALLENGE) == b'ca key'
 
@@ -30,8 +31,7 @@ def test_ident_in_clear_without_a_channel(card, parse):
 
 
 def test_ident_through_an_open_channel(card, parse):
-    card.version = (3, 2)
-    card.is_secure_channel_open = True
+    card.state = card_state(version=(3, 2), channel=True)
 
     assert ident(card, CHALLENGE) == b'ca key'
 
@@ -44,10 +44,9 @@ def test_ident_through_an_open_channel(card, parse):
 
 @pytest.mark.parametrize('channel_open', [True, False])
 def test_ident_raises_on_secure_channel_v2(card, parse, channel_open):
-    card.version = (4, 0)
-    card.is_secure_channel_open = channel_open
+    card.state = card_state(version=(4, 0), channel=channel_open)
 
-    with pytest.raises(InvalidStateError, match='identity_certificate'):
+    with pytest.raises(UnsupportedByAppletError, match='identity_certificate'):
         ident(card, CHALLENGE)
 
     card.send_apdu.assert_not_called()

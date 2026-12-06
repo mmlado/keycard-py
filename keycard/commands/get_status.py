@@ -1,10 +1,9 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..parsing import tlv
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, check
 
 
-@require_secure_channel
 def get_status(
     card: CardInterface,
     key_path: bool = False
@@ -12,11 +11,8 @@ def get_status(
     '''
     Query the application status or key path from the Keycard.
 
-    Requires an open Secure Channel.
-
     Args:
-        transport: Transport instance used to send APDU bytes.
-        session: An established SecureChannel instance.
+        card: The card interface.
         key_path (bool): If True, returns the current key path.
             If False (default), returns application status.
 
@@ -32,9 +28,16 @@ def get_status(
             List of 32-bit integers representing the current key path.
 
     Raises:
+        InvalidStateError: If no secure channel is open, the card is not
+            initialized, or the key path is asked of a card that does not use
+            Secure Channel V1.
         APDUError: If the response status word is not 0x9000.
         ValueError: If the application status template (tag 0xA3) is missing.
     '''
+    if key_path:
+        check(card.state, Need.SECURE_CHANNEL_V1, 'The current key path')
+    check(card.state, Need.SECURE_CHANNEL)
+
     response: bytes = card.send_secure_apdu(
         ins=constants.INS_GET_STATUS,
         p1=0x01 if key_path else 0x00,

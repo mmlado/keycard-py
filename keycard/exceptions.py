@@ -18,18 +18,6 @@ class InvalidResponseError(KeyCardError):
     pass
 
 
-class NotInitializedError(KeyCardError):
-    """Raised when trying to use card public key before select()."""
-
-    pass
-
-
-class NotSelectedError(KeyCardError):
-    """Raised when trying to use card before select()."""
-
-    pass
-
-
 class TransportError(KeyCardError):
     """Raised there are no readers"""
     pass
@@ -46,18 +34,58 @@ class InvalidStateError(KeyCardError):
         super().__init__(message)
 
 
+class NotSelectedError(InvalidStateError):
+    """Raised when the card is not selected."""
+
+
+class NotInitializedError(InvalidStateError):
+    """Raised when the card is not initialized."""
+
+
+class SecureChannelNotOpenError(InvalidStateError):
+    """Raised when a command needs an open secure channel."""
+
+
+class PINNotVerifiedError(InvalidStateError):
+    """Raised when a command needs a verified PIN."""
+
+
+class UnsupportedByAppletError(InvalidStateError):
+    """Raised for a command or option the card's applet does not have."""
+
+
 class UntrustedCardError(KeyCardError):
     """Raised when a card's identity cannot be verified as trusted."""
     pass
 
 
-class PINBlockedError(APDUError):
+class WrongPINError(APDUError):
+    """Raised for a wrong PIN; tries_left says how many tries remain."""
+    def __init__(self, sw: int, message: str | None = None):
+        super().__init__(sw, message or f'Wrong PIN, tries left: {sw & 0x0F}')
+
+    @property
+    def tries_left(self) -> int:
+        return self.sw & 0x0F
+
+
+class WrongPUKError(APDUError):
+    """Raised for a wrong PUK; tries_left says how many tries remain."""
+    def __init__(self, sw: int, message: str | None = None):
+        super().__init__(sw, message or f'Wrong PUK, tries left: {sw & 0x0F}')
+
+    @property
+    def tries_left(self) -> int:
+        return self.sw & 0x0F
+
+
+class PINBlockedError(WrongPINError):
     """Raised when the PIN has no tries left; unblock_pin() frees it."""
     def __init__(self, sw: int = 0x63C0):
         super().__init__(sw, 'PIN is blocked')
 
 
-class PUKBlockedError(APDUError):
+class PUKBlockedError(WrongPUKError):
     """Raised when the PUK has no tries left; factory_reset() remains."""
     def __init__(self, sw: int = 0x63C0):
         super().__init__(sw, 'PUK is blocked')

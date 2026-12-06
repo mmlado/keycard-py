@@ -37,13 +37,17 @@ The encrypted session used by applet 4.x; pairing-less, and the card proves its 
 _Avoid_: new channel, CCM channel
 
 **Pairing**:
-A long-lived shared secret between one client and one 3.x card, stored in one of the card's pairing slots. Does not exist on 4.x.
+A long-lived shared secret between one client and one 3.x card, stored in one of the card's pairing slots; a factory reset drops every one. Does not exist on 4.x.
 
 ### Credentials
 
 **Alternate PIN**:
 An optional second PIN set at initialization; verifying it instead of the main PIN unlocks a different key hierarchy derived from the same seed.
 _Avoid_: duress PIN, alt PIN, decoy PIN
+
+**PIN Verification**:
+The card's acceptance of a right PIN, which lasts until a wrong PIN, until the applet is selected again, until the card loses power, or until a factory reset. Opening or losing a secure channel, or changing the PIN, does not end it.
+_Avoid_: PIN session, unlocked card
 
 ### Keys
 
@@ -52,4 +56,4 @@ On 3.x, the derived key the card keeps selected between commands for signing and
 _Avoid_: active key
 
 **LEE Mode**:
-On 4.x, the state a card enters when a seed is loaded for LEE; the card then derives LEE keys alongside its BIP-32 keys. Loading any other key leaves it.
+On 4.x, the state a card enters when a seed is loaded for LEE; the card then derives LEE keys alongside its BIP-32 keys. Loading any other key, generating or removing a key, or a factory reset leaves it.

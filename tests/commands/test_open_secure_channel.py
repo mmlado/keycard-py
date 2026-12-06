@@ -12,6 +12,8 @@ from keycard.exceptions import InvalidResponseError, InvalidStateError
 from keycard.pairing import Pairing
 from keycard.secure_channel.v1 import cbc_decrypt, cbc_encrypt, cbc_mac
 
+from tests.states import card_state
+
 PAIRING = Pairing(1, bytes(range(32)))
 SHARED_SECRET = b'\xBB' * 32
 SALT = b'A' * 32
@@ -28,7 +30,7 @@ osc_module = importlib.import_module('keycard.commands.open_secure_channel')
     ((4, 0), '_open_v2'),
 ])
 def test_open_secure_channel_uses_helper_for_version(card, version, helper):
-    card.version = version
+    card.state = card_state(version=version, channel=False, pin=False)
     with patch.object(
         osc_module, helper,
         return_value='channel'
@@ -48,10 +50,8 @@ def card_response(command, payload):
 
 @pytest.fixture
 def v1_card(card):
-    card.version = (3, 2)
-    card.is_initialized = True
-    card.pairing = PAIRING
-    card.card_public_key = b'\x04' + b'\x01' * 64
+    card.state = card_state(
+        version=(3, 2), channel=False, pin=False, pairing=PAIRING)
     card.send_apdu.return_value = SALT + SEED_IV
     with (
         patch.object(
@@ -107,7 +107,7 @@ def test_v1_open_rejects_answer_of_wrong_length(v1_card, length):
 
 
 def test_v1_open_requires_pairing(v1_card):
-    v1_card.pairing = None
+    v1_card.state.paired(None)
 
     with pytest.raises(InvalidStateError, match='needs a pairing'):
         open_secure_channel(v1_card)
@@ -116,7 +116,9 @@ def test_v1_open_requires_pairing(v1_card):
 
 
 def test_v1_open_requires_initialized_card(v1_card):
-    v1_card.is_initialized = False
+    v1_card.state = card_state(
+        version=(3, 2), initialized=False, channel=False, pin=False,
+        pairing=PAIRING)
 
     with pytest.raises(InvalidStateError, match='Initialization'):
         open_secure_channel(v1_card)

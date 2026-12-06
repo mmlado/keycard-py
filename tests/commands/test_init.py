@@ -7,6 +7,8 @@ from keycard import constants
 from keycard.commands.init import init
 from keycard.exceptions import APDUError
 
+from tests.states import card_state
+
 PIN = b'123456'
 PUK = b'123456789012'
 PAIRING_SECRET = b'abcdefgh'
@@ -21,7 +23,8 @@ v1_module = importlib.import_module('keycard.secure_channel.v1')
     ((4, 0), '_init_v2'),
 ])
 def test_init_uses_helper_for_version(card, version, helper):
-    card.version = version
+    card.state = card_state(
+        version=version, initialized=False, channel=False, pin=False)
     pairing_secret = PAIRING_SECRET if version < (4, 0) else None
     with patch.object(init_module, helper) as init_version:
         init(card, PIN, PUK, pairing_secret, pin_retries=4)
@@ -51,13 +54,13 @@ def v1_crypto():
 
 
 def v1_initialize(card, pairing_secret=PAIRING_SECRET, **limits):
-    card.version = (3, 2)
+    card.state = card_state(
+        version=(3, 2), initialized=False, channel=False, pin=False,
+        ecc_public_key=CARD_PUBLIC_KEY)
     init(card, b'1234', b'5678', pairing_secret, **limits)
 
 
 def test_v1_initialize_sends_encrypted_credentials(card, v1_crypto):
-    card.card_public_key = CARD_PUBLIC_KEY
-
     v1_initialize(card)
 
     card.send_apdu.assert_called_once_with(
@@ -71,8 +74,6 @@ def test_v1_initialize_sends_encrypted_credentials(card, v1_crypto):
 
 
 def test_v1_initialize_appends_limits_and_alt_pin(card, v1_crypto):
-    card.card_public_key = CARD_PUBLIC_KEY
-
     with patch.object(v1_module, 'cbc_encrypt') as encrypt:
         encrypt.return_value = b''
         v1_initialize(card, pin_retries=5, puk_retries=10, alt_pin='654321')
@@ -83,7 +84,6 @@ def test_v1_initialize_appends_limits_and_alt_pin(card, v1_crypto):
 
 @pytest.mark.parametrize('secret_length', [10, 240])
 def test_v1_initialize_data_length(card, v1_crypto, secret_length):
-    card.card_public_key = CARD_PUBLIC_KEY
     pairing_secret = b'x' * secret_length
 
     if 1 + 65 + 16 + 8 + secret_length > 255:
@@ -100,7 +100,6 @@ def test_v1_initialize_requires_pairing_secret(card):
 
 
 def test_v1_initialize_apdu_error(card, v1_crypto):
-    card.card_public_key = CARD_PUBLIC_KEY
     card.send_apdu.side_effect = APDUError(0x6A84)
 
     with pytest.raises(APDUError) as excinfo:
@@ -109,14 +108,13 @@ def test_v1_initialize_apdu_error(card, v1_crypto):
     assert excinfo.value.sw == 0x6A84
 
 
-def v2_initialize(card, pairing_secret=None, **limits):
-    card.version = (4, 0)
+def v2_initialize(card, pairing_secret=None, channel=False, **limits):
+    card.state = card_state(
+        version=(4, 0), initialized=False, channel=channel, pin=False)
     init(card, PIN, PUK, pairing_secret, **limits)
 
 
 def test_v2_initialize_opens_channel_and_sends_init(card):
-    card.is_secure_channel_open = False
-
     v2_initialize(card, pin_retries=5, puk_retries=10, alt_pin='654321')
 
     card.open_secure_channel.assert_called_once_with()
@@ -126,9 +124,7 @@ def test_v2_initialize_opens_channel_and_sends_init(card):
 
 
 def test_v2_initialize_uses_open_channel(card):
-    card.is_secure_channel_open = True
-
-    v2_initialize(card)
+    v2_initialize(card, channel=True)
 
     card.open_secure_channel.assert_not_called()
     card.send_secure_apdu.assert_called_once_with(
@@ -144,8 +140,6 @@ def test_v2_initialize_rejects_pairing_secret(card):
 
 @pytest.mark.parametrize('pin_retries', [7, 10])
 def test_v2_initialize_rejects_more_than_six_pin_retries(card, pin_retries):
-    card.is_secure_channel_open = False
-
     with pytest.raises(ValueError, match='between 2 and 6'):
         v2_initialize(card, pin_retries=pin_retries)
 
@@ -154,15 +148,13 @@ def test_v2_initialize_rejects_more_than_six_pin_retries(card, pin_retries):
 
 
 def test_v2_initialize_sends_six_pin_retries(card):
-    v2_initialize(card, pin_retries=6)
+    v2_initialize(card, channel=True, pin_retries=6)
 
     card.send_secure_apdu.assert_called_once_with(
         ins=constants.INS_INIT, data=PIN + PUK + b'\x06\x05')
 
 
 def test_v1_initialize_sends_ten_pin_retries(card, v1_crypto):
-    card.card_public_key = CARD_PUBLIC_KEY
-
     with patch.object(v1_module, 'cbc_encrypt') as encrypt:
         encrypt.return_value = b''
         v1_initialize(card, pin_retries=10)
@@ -179,8 +171,6 @@ def test_v1_initialize_sends_ten_pin_retries(card, v1_crypto):
     ({'alt_pin': '12345'}, 'alt_pin'),
 ])
 def test_initialize_validates_parameters_before_sending(card, limits, message):
-    card.is_secure_channel_open = False
-
     with pytest.raises(ValueError, match=message):
         v2_initialize(card, **limits)
 

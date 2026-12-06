@@ -41,6 +41,8 @@ with KeyCard() as card:
     print(card.is_initialized)
 ```
 
+`card.state` is a `CardState` with what is known of the card from SELECT and the later commands; properties such as `version`, `is_initialized` and `pin_tries_left` read it.
+
 `KeyCard()` uses the first PC/SC reader. For another reader, connect a `Transport` yourself:
 
 ```python
@@ -124,7 +126,7 @@ card.pairing = Pairing(slot, key)
 card.open_secure_channel()
 ```
 
-The card has a limited number of pairing slots; `card.unpair(slot)` frees one.
+The card has a limited number of pairing slots; `card.unpair(slot)` frees one. A factory reset drops every pairing on the card: `factory_reset()` sets `pairing` to `None`, so pair again after `init`.
 
 ### Keys
 
@@ -219,8 +221,11 @@ Loading a seed in LEE mode also derives the [LEE](https://github.com/logos-block
 
 ```python
 card.load_key(LoadKeyType.LEE_SEED, bip39_seed=seed)
+assert card.is_lee_mode
 keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 ```
+
+`card.is_lee_mode` says whether the card is in LEE mode. SELECT reports it, `load_key` with `LEE_SEED` turns it on, and loading another key type, `generate_key`, `remove_key` and `factory_reset` turn it off.
 
 ### Differences between 3.x and 4.x
 
@@ -230,17 +235,23 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 | Current key, `derive_key`, PIN-less signing | Yes | No |
 | Schnorr, LEE, BIP-85, ECDH, GET CHALLENGE | No | Yes |
 
-Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `InvalidStateError`.
+Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `UnsupportedByAppletError`.
 
-Calls that 4.x does not have raise `InvalidStateError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, and `sign_with_path` or `export_key` with `make_current=True`. `export_current_key` and `sign` without a path use the master key on 4.x.
+Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. The functions in `keycard.commands` refuse them the same way: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_secret` with `PinType.PAIRING`, `get_status` with `key_path=True`, `sign` with `PINLESS` or `DERIVE_AND_MAKE_CURRENT`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 
 All errors derive from `keycard.exceptions.KeyCardError`:
 
 - `APDUError`: the card returned a failure; the status word is in `.sw`
-- `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; both are an `APDUError`. A wrong PIN makes `verify_pin` return `False`, a wrong PUK makes `unblock_pin` raise `APDUError`, and the tries left are then in `pin_tries_left` and `puk_tries_left`
-- `InvalidStateError`: a precondition isn't met, such as no secure channel or PIN not verified
+- `WrongPINError`, `WrongPUKError`: the PIN or the PUK is wrong; both are an `APDUError`, and `tries_left` says how many tries the card still allows. A wrong PUK makes `unblock_pin` raise `WrongPUKError`. A wrong PIN makes `verify_pin` return `False` while tries are left, and `keycard.commands.verify_pin` raise `WrongPINError`. `KeyCard` then also keeps the tries left in `pin_tries_left` or `puk_tries_left`
+- `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; they are a `WrongPINError` and a `WrongPUKError` with `tries_left` 0
+- `InvalidStateError`: a precondition isn't met. Opening a Secure Channel V1 channel without a Pairing raises it itself; the needs a command checks, and `send_secure_apdu`, each raise their own subclass, so `except InvalidStateError` catches them all:
+  - `NotSelectedError`: the card is not selected
+  - `NotInitializedError`: the card is not initialized
+  - `SecureChannelNotOpenError`: a command needs an open secure channel, or `send_secure_apdu` has none
+  - `PINNotVerifiedError`: a command needs a verified PIN
+  - `UnsupportedByAppletError`: a Secure Channel V1 command or option on a Secure Channel V2 card, `ident` there, or a Schnorr signature before applet 4.0
 - `UntrustedCardError`: the card's Identity Certificate isn't signed by a trusted CA
 - `InvalidResponseError`: the card's response is malformed
 - `TransportError`: no reader found

@@ -1,27 +1,27 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import APDUError, PINBlockedError
-from ..preconditions import require_secure_channel
+from ..exceptions import APDUError, PINBlockedError, WrongPINError
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
     '''
     Verifies the user PIN with the card, through the secure channel.
-
-    A wrong PIN leaves the number of tries left in ``card.pin_tries_left``,
-    and a right one sets it to None.
 
     Args:
         card: The card interface.
         pin (str | bytes): The PIN to be verified.
 
     Returns:
-        bool: True if the PIN is correct, False if incorrect but still allowed.
+        bool: True for a right PIN; a wrong one raises.
 
     Raises:
-        InvalidStateError: If no secure channel is open.
-        PINBlockedError: If the PIN is blocked (no attempts remaining).
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
+        WrongPINError: If the PIN is wrong; ``tries_left`` is how many tries
+            the card still allows.
+        PINBlockedError: If the PIN has no tries left; it is a WrongPINError.
         APDUError: For other status word errors returned by the card.
     '''
     if not isinstance(pin, bytes):
@@ -35,10 +35,8 @@ def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
     except APDUError as e:
         if (e.sw & 0xFFF0) != constants.SW_WRONG_SECRET:
             raise
-        card.pin_tries_left = e.sw & 0x000F
-        if card.pin_tries_left == 0:
+        if (e.sw & 0x000F) == 0:
             raise PINBlockedError(e.sw) from e
-        return False
+        raise WrongPINError(e.sw) from e
 
-    card.pin_tries_left = None
     return True

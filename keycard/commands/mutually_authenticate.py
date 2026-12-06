@@ -1,11 +1,11 @@
 import os
 from ..card_interface import CardInterface
 from .. import constants
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 from typing import Optional
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL)
 def mutually_authenticate(
     card: CardInterface,
     client_challenge: Optional[bytes] = None
@@ -13,21 +13,19 @@ def mutually_authenticate(
     '''
     Performs mutual authentication between the client and the Keycard.
 
-    Preconditions:
-        - Secure Channel must be opened
-
     The card will respond with a cryptographic challenge. The secure
     session will verify the response. If the response is not exactly
     32 bytes, or if the response has an unexpected status word, the
     function raises an error.
 
     Args:
-        transport: A Transport instance for sending APDUs.
-        session: A SecureChannel instance used for wrapping/unwrapping.
+        card: The card interface.
         client_challenge (bytes, optional): Optional challenge bytes.
             If not provided, a random 32-byte value will be generated.
 
     Raises:
+        InvalidStateError: If the card does not use Secure Channel V1, no
+            secure channel is open, or the card is not initialized.
         APDUError: If the response status word is not 0x9000.
         ValueError: If the decrypted response is not exactly 32 bytes.
     '''

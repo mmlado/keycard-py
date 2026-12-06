@@ -6,11 +6,10 @@ from ..constants import DerivationOption, KeyExportOption, DerivationSource
 from ..parsing import tlv
 from ..parsing.exported_key import ExportedKey
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, check, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
-@require_pin_verified
 def export_key(
     card: CardInterface,
     derivation_option: constants.DerivationOption,
@@ -40,10 +39,19 @@ def export_key(
         dict with optional 'public_key', 'private_key', 'chain_code'
 
     Raises:
+        InvalidStateError: If the PIN is not verified, the card is not
+            initialized, or a key is to be made current on a card that does
+            not use Secure Channel V1.
         ValueError: If `source` names another start than the path string
             does, or the path does not start at the master key on applet
             4.0 and later, which exports from the master key only.
     """
+    if (
+        make_current
+        or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
+    ):
+        check(card.state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+    check(card.state, Need.PIN_VERIFIED)
     return _export(
         card,
         derivation_option,
@@ -57,7 +65,7 @@ def export_key(
     )
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def export_extended_public_key(
     card: CardInterface,
     keypath: Union[str, bytes, bytearray]
@@ -76,6 +84,8 @@ def export_extended_public_key(
         ExportedKey: The public key and the chain code.
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the path has no component: applet 4.0 and later
             refuse the master key, and earlier applets answer for it with
             a chain code that is not its own.
@@ -126,7 +136,7 @@ def _export(
 
     if (
         source != DerivationSource.MASTER
-        and channel_version(card.version) == SecureChannelVersion.V2
+        and channel_version(card.state.version) == SecureChannelVersion.V2
     ):
         raise ValueError(
             "Applet 4.0 exports from the master key only; start at m")

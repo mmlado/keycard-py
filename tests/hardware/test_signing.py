@@ -13,7 +13,7 @@ from ecdsa import SECP256k1, VerifyingKey
 from ecdsa.ellipticcurve import INFINITY
 
 from keycard.constants import DerivationOption, LoadKeyType, SigningAlgorithm
-from keycard.exceptions import APDUError, InvalidStateError
+from keycard.exceptions import APDUError, UnsupportedByAppletError
 from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelVersion
 
@@ -131,7 +131,7 @@ def test_sign_schnorr(verified_keycard):
     path = "m/86'/0'/0'/0/0"
 
     if not is_v2(keycard):
-        with pytest.raises(InvalidStateError):
+        with pytest.raises(UnsupportedByAppletError):
             keycard.sign_with_path(DIGEST, path, algorithm=SCHNORR)
         return
 
@@ -158,14 +158,14 @@ def test_v2_rejects_removed_derivation_options(verified_keycard):
         pytest.skip('applet 4.0 only')
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
 
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.sign_with_path(DIGEST, 'm/0', make_current=True)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.sign_pinless(DIGEST)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.export_key(
             DerivationOption.DERIVE, True, 'm/0', make_current=True)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.get_key_path
     assert keycard.is_secure_channel_open
 
@@ -182,17 +182,33 @@ def test_lee_keys(verified_keycard):
         return
 
     keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=LEE_SEED)
-    reselect(keycard)
-    assert keycard._application_info.is_lee_mode
+    assert keycard.is_lee_mode
 
     assert keycard.export_lee() == LEE_MASTER
     assert keycard.export_lee('m/42') == LEE_CHILD_42
 
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
-    reselect(keycard)
-    assert not keycard._application_info.is_lee_mode
+    assert not keycard.is_lee_mode
     with pytest.raises(APDUError):
         keycard.export_lee()
+
+
+def test_lee_mode_matches_select(verified_keycard):
+    keycard = verified_keycard
+    if not is_v2(keycard):
+        pytest.skip('applet 4.0 only')
+
+    keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=LEE_SEED)
+    assert keycard.is_lee_mode
+    assert keycard.select().is_lee_mode
+    assert keycard.is_lee_mode
+
+    keycard.open_secure_channel()
+    keycard.verify_pin(PIN)
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
+    assert not keycard.is_lee_mode
+    assert not keycard.select().is_lee_mode
+    assert not keycard.is_lee_mode
 
 
 def test_lee_root_key(verified_keycard):
@@ -207,9 +223,3 @@ def test_lee_root_key(verified_keycard):
     signed = keycard.sign_with_path(DIGEST, 'm')
     assert signed.public_key == LEE_ROOT_PUBLIC_KEY
     verify_ecdsa(signed)
-
-
-def reselect(keycard):
-    keycard.select()
-    keycard.open_secure_channel()
-    keycard.verify_pin(PIN)
