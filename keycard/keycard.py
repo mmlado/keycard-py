@@ -683,15 +683,22 @@ class KeyCard(CardInterface):
 
         Args:
             key_type: Key type
-            public_key: Optional ECC public key (tag 0x80).
-            private_key: ECC private key (tag 0x81).
-            chain_code: Optional chain code (tag 0x82, only for extended key).
+            public_key: Optional 65-byte ECC public key of the private key
+                (tag 0x80).
+            private_key: 32-byte ECC private key (tag 0x81), for key_type
+                ECC and EXTENDED_ECC.
+            chain_code: 32-byte chain code (tag 0x82), for key_type
+                EXTENDED_ECC only, which needs it.
             bip39_seed: 16 to 64-byte binary seed (only for key_type
                 BIP39_SEED, or LEE_SEED to also derive the LEE keys on
                 applet 4.0).
 
         Returns:
             UID of the loaded key (SHA-256 of public key).
+
+        Raises:
+            ValueError: If an argument does not fit the key type or has the
+                wrong length, or the public key is not the private key's.
         """
         return commands.load_key(
             self,
