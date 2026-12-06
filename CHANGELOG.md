@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Transport(exclusive=True)` connects in exclusive mode, in which no other program can connect to the reader while the connection is open; shared mode stays the default. A connect that another program's hold on the card refuses raises `CardInUseError`, a `TransportError`. `Transport` now names the disposition itself, a power-down as before, and needs pyscard 2.0.8 or later
 - `keycard.ident_applet.IdentApplet` talks to the Ident applet, which gives a card its Identity Certificate: `select()` returns the certificate or `None`, and `store(certificate, private_key)` stores one with the private key of its Identity Key, after checking that the two belong together. `create_identity(ca_private_key)` makes both. `tools/load_test_identity.py` and the simulator tests use them
 - `export_extended_public_key(keypath)` exports the public key at a path with its chain code. It raises `ValueError` for a path without a component, since no applet gives a usable extended public key for the master key
 

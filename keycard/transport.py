@@ -1,14 +1,30 @@
 from types import TracebackType
+from smartcard.Exceptions import CardConnectionException
 from smartcard.System import readers
 from smartcard.pcsc.PCSCReader import PCSCReader
+from smartcard.scard import (
+    SCARD_E_SHARING_VIOLATION,
+    SCARD_SHARE_EXCLUSIVE,
+    SCARD_SHARE_SHARED,
+    SCARD_UNPOWER_CARD,
+)
 
 from .apdu import APDUResponse
-from .exceptions import TransportError
+from .exceptions import CardInUseError, TransportError
 
 
 class Transport:
-    def __init__(self) -> None:
+    def __init__(self, exclusive: bool = False) -> None:
+        '''
+        Args:
+            exclusive: Connect in exclusive mode, in which no other program
+                can connect to the reader while this connection is open,
+                and which fails while another has the card open. The
+                default is shared mode, in which other programs can send
+                APDUs to the card too.
+        '''
         self.connection: PCSCReader = None
+        self.exclusive = exclusive
 
     def __enter__(self) -> 'Transport':
         self.connect()
@@ -23,11 +39,37 @@ class Transport:
         self.disconnect()
 
     def connect(self, index: int = 0) -> None:
+        '''
+        Connects to the card in a reader. Disconnecting powers the card
+        down, which ends its secure channel and PIN verification.
+
+        Args:
+            index: The index of the PC/SC reader.
+
+        Raises:
+            TransportError: If there is no reader.
+            CardInUseError: If another program holds the card: in
+                exclusive mode, or in any mode for an exclusive connect.
+        '''
         r = readers()
         if not r:
             raise TransportError('No smart card readers found')
-        self.connection = r[index].createConnection()
-        self.connection.connect()
+        connection = r[index].createConnection()
+        try:
+            connection.connect(
+                mode=(
+                    SCARD_SHARE_EXCLUSIVE if self.exclusive
+                    else SCARD_SHARE_SHARED
+                ),
+                # A card left powered keeps its PIN verified for others.
+                disposition=SCARD_UNPOWER_CARD
+            )
+        except CardConnectionException as error:
+            if error.hresult == SCARD_E_SHARING_VIOLATION:
+                raise CardInUseError(
+                    'Another program holds the card') from error
+            raise
+        self.connection = connection
 
     def disconnect(self) -> None:
         if self.connection:

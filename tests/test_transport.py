@@ -1,8 +1,19 @@
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, create_autospec, patch
+from smartcard.CardConnectionDecorator import CardConnectionDecorator
+from smartcard.Exceptions import CardConnectionException, NoCardException
+from smartcard.scard import (
+    SCARD_E_NO_SMARTCARD,
+    SCARD_E_SHARING_VIOLATION,
+    SCARD_SHARE_EXCLUSIVE,
+    SCARD_SHARE_SHARED,
+    SCARD_UNPOWER_CARD,
+    SCARD_W_UNRESPONSIVE_CARD,
+)
+from keycard.keycard import KeyCard
 from keycard.transport import Transport
 from keycard.apdu import APDUResponse
-from keycard.exceptions import TransportError
+from keycard.exceptions import CardInUseError, TransportError
 
 
 @patch("keycard.transport.readers")
@@ -84,4 +95,71 @@ def test_exit_without_connection():
     transport.connection = None
 
     transport.__exit__(None, None, None)
+    assert transport.connection is None
+
+
+@pytest.fixture
+def connection():
+    connection = create_autospec(CardConnectionDecorator, instance=True)
+    connection.transmit.return_value = ([], 0x90, 0x00)
+    reader = MagicMock()
+    reader.createConnection.return_value = connection
+    with patch('keycard.transport.readers', return_value=[reader]):
+        yield connection
+
+
+@pytest.mark.parametrize('arguments,mode', [
+    ({}, SCARD_SHARE_SHARED),
+    ({'exclusive': False}, SCARD_SHARE_SHARED),
+    ({'exclusive': True}, SCARD_SHARE_EXCLUSIVE),
+], ids=['default', 'shared', 'exclusive'])
+def test_connect_mode_and_disposition(connection, arguments, mode):
+    Transport(**arguments).connect()
+
+    connection.connect.assert_called_once_with(
+        mode=mode, disposition=SCARD_UNPOWER_CARD)
+
+
+def test_send_apdu_connects_in_the_chosen_mode(connection):
+    Transport(exclusive=True).send_apdu(b'\x00')
+
+    connection.connect.assert_called_once_with(
+        mode=SCARD_SHARE_EXCLUSIVE, disposition=SCARD_UNPOWER_CARD)
+
+
+def test_keycard_context_connects_in_the_chosen_mode(connection):
+    with KeyCard(Transport(exclusive=True)):
+        connection.connect.assert_called_once_with(
+            mode=SCARD_SHARE_EXCLUSIVE, disposition=SCARD_UNPOWER_CARD)
+
+    connection.disconnect.assert_called_once_with()
+
+
+@pytest.mark.parametrize('exclusive', [True, False])
+def test_card_held_by_another_program(connection, exclusive):
+    connection.connect.side_effect = CardConnectionException(
+        'Unable to connect', hresult=SCARD_E_SHARING_VIOLATION)
+    transport = Transport(exclusive=exclusive)
+
+    with pytest.raises(CardInUseError) as error:
+        transport.connect()
+
+    assert isinstance(error.value, TransportError)
+    assert transport.connection is None
+
+
+@pytest.mark.parametrize('error', [
+    CardConnectionException(
+        'Unable to connect', hresult=SCARD_W_UNRESPONSIVE_CARD),
+    CardConnectionException('Unable to connect'),
+    NoCardException('Unable to connect', hresult=SCARD_E_NO_SMARTCARD),
+], ids=['unresponsive', 'no-hresult', 'no-card'])
+def test_other_connect_errors_stay_as_they_are(connection, error):
+    connection.connect.side_effect = error
+    transport = Transport(exclusive=True)
+
+    with pytest.raises(type(error)) as raised:
+        transport.connect()
+
+    assert raised.value is error
     assert transport.connection is None
