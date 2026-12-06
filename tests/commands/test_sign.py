@@ -5,7 +5,10 @@ from unittest import mock
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
+from cryptography.hazmat.primitives.asymmetric.utils import (
+    Prehashed,
+    encode_dss_signature,
+)
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
     PublicFormat,
@@ -19,10 +22,35 @@ from keycard.parsing.keypath import KeyPath
 SCHNORR = constants.SigningAlgorithm.SCHNORR_BIP340
 PUBLIC_KEY = b'\x04' + b'\x11' * 64
 
+# A signature whose r and s are below 2^247, so each fits in 31 bytes.
+SMALL_KEY = ec.derive_private_key(
+    0xf2c5240e4480ddad56ee3892e5964cd18d49a9f16eadc46736d017f545e55152,
+    ec.SECP256K1()).public_key()
+SMALL_PUBLIC_KEY = SMALL_KEY.public_bytes(
+    Encoding.X962, PublicFormat.UncompressedPoint)
+SMALL_DIGEST = bytes.fromhex(
+    'd9aa721ffd7c2ed23d631b6930447f2ea9f8380dcc513a2aac04d85aa049c1ac')
+SMALL_R = 0x136933174bc388a74ebd6746e13afe0eef5d66580c8e23d33464c342dc0080
+SMALL_S = 0x50671b78a14cc9f059e0e841a8b19e844b05b6ae587a0e96d022ec7da5f018
+
 
 def signature_template(*elements):
     inner = b''.join(elements)
     return b'\xA0\x81' + bytes([len(inner)]) + inner
+
+
+def der_integer(value, length=None):
+    length = length or value.bit_length() // 8 + 1
+    return b'\x02' + bytes([length]) + value.to_bytes(length, 'big')
+
+
+def sign_small(card, *fields):
+    sequence = b''.join(fields)
+    card.version = (4, 0)
+    card.send_secure_apdu.return_value = signature_template(
+        b'\x80\x41' + SMALL_PUBLIC_KEY,
+        b'\x30' + bytes([len(sequence)]) + sequence)
+    return sign(card, SMALL_DIGEST)
 
 
 def test_sign_current_key(card):
@@ -173,6 +201,43 @@ def test_sign_ecdsa_v2_template(card):
     assert result.signature_der == der
     assert len(result.signature) == 64
     assert result.recovery_id in (0, 1)
+
+
+def test_sign_ecdsa_short_fields(card):
+    result = sign_small(card, der_integer(SMALL_R), der_integer(SMALL_S))
+
+    assert result.public_key == SMALL_PUBLIC_KEY
+    assert result.signature_der == encode_dss_signature(SMALL_R, SMALL_S)
+    SMALL_KEY.verify(
+        result.signature_der, SMALL_DIGEST,
+        ec.ECDSA(Prehashed(hashes.SHA256())))
+
+
+@pytest.mark.parametrize(
+    'r_length, s_length', [(None, 32), (32, None), (33, 33)],
+    ids=['s', 'r', 'both'])
+def test_sign_ecdsa_fields_with_leading_zeros(card, r_length, s_length):
+    shortest = sign_small(card, der_integer(SMALL_R), der_integer(SMALL_S))
+
+    result = sign_small(
+        card, der_integer(SMALL_R, r_length), der_integer(SMALL_S, s_length))
+
+    assert result == shortest
+    assert result.public_key == SMALL_PUBLIC_KEY
+    SMALL_KEY.verify(
+        result.signature_der, SMALL_DIGEST,
+        ec.ECDSA(Prehashed(hashes.SHA256())))
+
+
+@pytest.mark.parametrize('fields', [
+    [der_integer(SMALL_R)],
+    [der_integer(SMALL_R), der_integer(SMALL_S), b'\x00'],
+    [der_integer(SMALL_R), der_integer(SMALL_S), der_integer(1)],
+    [der_integer(SMALL_R), b'\x02\x01\x80'],
+], ids=['one field', 'byte after', 'third field', 'negative'])
+def test_sign_ecdsa_malformed_sequence(card, fields):
+    with pytest.raises(ValueError):
+        sign_small(card, *fields)
 
 
 @pytest.mark.parametrize('tweak', [None, b'\x07' * 32])

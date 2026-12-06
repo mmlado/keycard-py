@@ -17,6 +17,22 @@ PIN = '123456'
 PUK = '123456789012'
 
 
+class FailingOnce:
+    """A transport that raises its error once in place of sending."""
+
+    def __init__(self, card):
+        self.card = card
+        self.error = None
+        self.sent = 0
+
+    def send_apdu(self, apdu):
+        if self.error is not None:
+            error, self.error = self.error, None
+            raise error
+        self.sent += 1
+        return self.card.send_apdu(apdu)
+
+
 def keycard_for(card, **kwargs):
     kwargs.setdefault('ca_public_keys', [constants.TEST_CA_PUBLIC_KEY])
     keycard = KeyCard(card, **kwargs)
@@ -85,6 +101,35 @@ def test_card_error_comes_back_as_apdu_error():
 
     assert excinfo.value.sw == 0x6D00
     assert keycard.is_secure_channel_open
+
+
+def test_transport_error_closes_the_channel():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        keycard.status
+
+    assert not keycard.is_secure_channel_open
+    sent = transport.sent
+    with pytest.raises(InvalidStateError):
+        keycard.status
+    assert transport.sent == sent
+
+
+def test_open_secure_channel_after_transport_error():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        keycard.status
+
+    keycard.open_secure_channel()
+
+    assert keycard.status['pin_retry_count'] == 3
 
 
 def test_select_closes_the_channel():
@@ -191,3 +236,41 @@ def test_get_challenge_before_init():
     assert keycard.get_challenge(16) == bytes(16)
     assert card.inner_apdus[-1] == bytes([0x80, 0x84, 16, 0x00, 0])
     assert not keycard.is_initialized
+
+
+def test_unblock_pin_leaves_the_pin_verified():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    card.pin_blocked = True
+
+    keycard.unblock_pin(PUK, '654321')
+
+    assert keycard.is_pin_verified
+    assert card.pin == b'654321'
+
+
+def test_unblock_pin_refused_while_not_blocked_keeps_verification():
+    keycard = keycard_for(V4Card())
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.unblock_pin(PUK, '654321')
+
+    assert excinfo.value.sw == 0x6985
+    assert keycard.is_pin_verified
+
+
+def test_unblock_pin_refused_for_wrong_puk_clears_verification():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    card.pin_blocked = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.unblock_pin('000000000000', '654321')
+
+    assert excinfo.value.sw == 0x63C4
+    assert not keycard.is_pin_verified
