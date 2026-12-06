@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
 ### Added
 
 - `Transport(exclusive=True)` connects in exclusive mode, in which no other program can connect to the reader while the connection is open; shared mode stays the default. A connect that another program's hold on the card refuses raises `CardInUseError`, a `TransportError`. `Transport` now names the disposition itself, a power-down as before, and needs pyscard 2.0.8 or later
@@ -130,7 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FACTORY RESET command
 
 
-[unreleased]: https://github.com/mmlado/keycard-py/compare/v0.5.0...HEAD
+[unreleased]: https://github.com/mmlado/keycard-py/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/mmlado/keycard-py/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mmlado/keycard-py/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/mmlado/keycard-py/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mmlado/keycard-py/compare/v0.2.0...v0.3.0
