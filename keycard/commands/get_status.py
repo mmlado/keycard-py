@@ -25,7 +25,8 @@ def get_status(
             dict with keys:
                 - pin_retry_count (int)
                 - puk_retry_count (int)
-                - initialized (bool)
+                - has_master_key (bool): whether a key is loaded; whether
+                  the card is initialized is KeyCard.is_initialized
 
         If key_path is True:
             List of 32-bit integers representing the current key path.
@@ -54,10 +55,10 @@ def get_status(
 
     pin_retry = inner[0x02][0] or b'\xff'
     puk_retry = inner[0x02][1] or b'\xff'
-    initialized = inner[0x01][0] != b'\x00'
+    has_master_key = inner[0x01][0] != b'\x00'
 
     return {
         'pin_retry_count': pin_retry[0] if pin_retry else 0xff,
         'puk_retry_count': puk_retry[0] if puk_retry else 0xff,
-        'initialized': initialized
+        'has_master_key': has_master_key
     }
