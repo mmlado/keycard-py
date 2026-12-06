@@ -95,6 +95,11 @@ def load_key(
             raise ValueError("A seed needs key type BIP39_SEED or LEE_SEED")
         data = _key_template(key_type, public_key, private_key, chain_code)
 
+    # The card looks for a chain code right after the private key, where a
+    # template without one leaves a byte of the encrypted command: send one.
+    if key_type == constants.LoadKeyType.ECC:
+        data += b'\x00'
+
     response = card.send_secure_apdu(
         ins=constants.INS_LOAD_KEY,
         p1=key_type,

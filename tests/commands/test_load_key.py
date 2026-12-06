@@ -50,9 +50,25 @@ def test_load_key_pair(card):
     card.send_secure_apdu.assert_called_once_with(
         ins=constants.INS_LOAD_KEY,
         p1=constants.LoadKeyType.ECC,
-        data=encoded
+        data=encoded + b'\x00'
     )
     assert result == uid
+
+
+def test_load_key_pair_without_chain_code_ends_with_a_byte_of_its_own(card):
+    private_key = b'\x02' * 32
+
+    load_key(
+        card,
+        key_type=constants.LoadKeyType.ECC,
+        private_key=private_key
+    )
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_LOAD_KEY,
+        p1=constants.LoadKeyType.ECC,
+        data=b'\xA1\x22\x81\x20' + private_key + b'\x00'
+    )
 
 
 def test_load_key_extended_long_form_length(card):
