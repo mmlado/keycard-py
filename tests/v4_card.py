@@ -56,6 +56,9 @@ class V4Card:
             return self._open(data)
         if ins == 0x18 and self.channel is not None:
             return self._secured(data)
+        if ins == 0xFD:
+            self.pin, self.channel = None, None
+            return APDUResponse(b'', 0x9000)
         return APDUResponse(b'', 0x6985)
 
     def _open(self, data: bytes) -> APDUResponse:

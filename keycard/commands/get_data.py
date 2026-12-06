@@ -1,7 +1,7 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import InvalidResponseError
-from ..preconditions import require_selected
+from ..exceptions import InvalidResponseError, InvalidStateError
+from ..preconditions import NOT_INITIALIZED, require_selected
 
 
 SEGMENTED_NDEF_VERSION = (4, 0)
@@ -13,6 +13,8 @@ def _send_get_data(
     p2: int = 0
 ) -> bytes:
     if card.is_secure_channel_open:
+        if not card.is_initialized:
+            raise InvalidStateError(NOT_INITIALIZED)
         return card.send_secure_apdu(
             ins=constants.INS_GET_DATA,
             p1=slot.value,

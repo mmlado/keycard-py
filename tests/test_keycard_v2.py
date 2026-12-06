@@ -1,6 +1,7 @@
 import pytest
 
 from keycard import constants
+from keycard.constants import DerivationOption, LoadKeyType
 from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
@@ -226,6 +227,57 @@ def test_v1_init_requires_pairing_secret():
 
     with pytest.raises(ValueError, match='need a pairing secret'):
         keycard.init(PIN, PUK)
+
+
+@pytest.mark.parametrize('command', [
+    lambda keycard: keycard.verify_pin(PIN),
+    lambda keycard: keycard.change_pin('654321'),
+    lambda keycard: keycard.unblock_pin(PUK, '654321'),
+    lambda keycard: keycard.generate_key(),
+    lambda keycard: keycard.load_key(
+        LoadKeyType.BIP39_SEED, bip39_seed=bytes(64)),
+    lambda keycard: keycard.sign(bytes(32)),
+    lambda keycard: keycard.export_key(DerivationOption.DERIVE, True, 'm'),
+    lambda keycard: keycard.ecdh(b'\x04' + bytes(64), "m/44'/1237'/0'/0/0"),
+    lambda keycard: keycard.store_data(b'data'),
+    lambda keycard: keycard.get_data(),
+    lambda keycard: keycard.status,
+], ids=[
+    'verify_pin', 'change_pin', 'unblock_pin', 'generate_key', 'load_key',
+    'sign', 'export_key', 'ecdh', 'store_data', 'get_data', 'status',
+])
+def test_card_before_init_refuses_secured_commands(command):
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+    # The applet answers VERIFY PIN with a success before INIT.
+    keycard._is_pin_verified = True
+
+    with pytest.raises(InvalidStateError, match='Card Initialization'):
+        command(keycard)
+
+    assert card.inner_apdus == []
+
+
+def test_card_before_init_takes_init():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+
+    keycard.init(PIN, PUK)
+
+    assert keycard.verify_pin(PIN)
+
+
+def test_card_before_init_takes_factory_reset():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+
+    keycard.factory_reset()
+
+    assert card.channel is None
+    assert not keycard.is_secure_channel_open
 
 
 def test_get_challenge_before_init():

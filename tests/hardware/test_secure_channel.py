@@ -1,7 +1,11 @@
 import pytest
 
 from keycard import constants
-from keycard.exceptions import APDUError, UntrustedCardError
+from keycard.exceptions import (
+    APDUError,
+    InvalidStateError,
+    UntrustedCardError,
+)
 from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelVersion, channel_version
 
@@ -40,6 +44,20 @@ def test_untrusted_ca_rejected(keycard):
 
     with pytest.raises(UntrustedCardError):
         untrusted.open_secure_channel()
+
+
+@pytest.mark.destructive
+def test_card_before_init_refuses_verify_pin(reset_keycard):
+    keycard = reset_keycard
+    if keycard.secure_channel_version != SecureChannelVersion.V2:
+        pytest.skip('Secure Channel V2 only')
+
+    keycard.open_secure_channel()
+
+    with pytest.raises(InvalidStateError):
+        keycard.verify_pin(PIN)
+    keycard.select()
+    assert not keycard.is_initialized
 
 
 @pytest.mark.destructive
