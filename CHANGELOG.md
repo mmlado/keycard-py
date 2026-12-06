@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sign` with `SCHNORR_BIP340` on an applet before 4.0 could return an ECDSA signature by another key, labelled Schnorr; it now raises `InvalidStateError` without sending, and an answer to a Schnorr request with no Schnorr signature raises `InvalidResponseError`
 - `is_pin_verified` was `False` after `unblock_pin`, although the card leaves the new PIN verified
 - `ident()` sent IDENTIFY CARD in clear while a secure channel was open, which broke the channel; it now goes through the channel on an applet before 4.0, and raises `InvalidStateError` on applet 4.0 and later, which has no such command
 - `export_key` dropped the `./` or `../` of a path string and exported from the master key; it now sends where the string starts, as `sign` does, so a bare index such as `0/1` starts at the current key. It raises `ValueError` when `source` names another start than the string, and on applet 4.0 and later for a path that does not start at the master key
