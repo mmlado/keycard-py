@@ -32,6 +32,8 @@ class V4Card:
         self.channel: Optional[tuple[AESCCM, AESCCM]] = None
         self.counter = 0
         self.pin: Optional[bytes] = None
+        self.puk: Optional[bytes] = None
+        self.pin_blocked = False
         self.inner_apdus: list[bytes] = []
         self.sign_transcript = True
 
@@ -93,7 +95,14 @@ class V4Card:
         ins, lc = inner[1], inner[4]
         data = inner[5:5 + lc]
         if ins == 0xFE:
-            self.pin = data[:6]
+            self.pin, self.puk = data[:6], data[6:18]
+            return b'', 0x9000
+        if ins == 0x22:
+            if not self.pin_blocked:
+                return b'', 0x6985
+            if data[:12] != self.puk:
+                return b'', 0x63C4
+            self.pin, self.pin_blocked = data[12:], False
             return b'', 0x9000
         if ins == 0x20:
             return b'', 0x9000 if data == self.pin else 0x63C2

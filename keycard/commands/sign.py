@@ -1,18 +1,29 @@
 from typing import Optional
 
-from cryptography.hazmat.primitives.asymmetric.utils import (
-    decode_dss_signature,
-)
-
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
-from ..exceptions import InvalidStateError
+from ..exceptions import InvalidResponseError, InvalidStateError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
 from ..preconditions import NOT_INITIALIZED
 from ..secure_channel import SecureChannelVersion, channel_version
+
+
+def _ecdsa_integers(sequence: bytes) -> tuple[int, int]:
+    # The applet writes n - S into the 32 bytes S had, so a small one keeps
+    # leading zeros, which DER forbids; read the fields as plain numbers.
+    integers = tlv.parse_tlv(sequence).get(0x02, [])
+    if (
+        len(integers) != 2
+        or sum(len(value) + 2 for value in integers) != len(sequence)
+        or any(not value or value[0] & 0x80 for value in integers)
+    ):
+        raise ValueError(
+            "Expected two non-negative INTEGER fields in an ECDSA signature")
+    r, s = (int.from_bytes(value, "big") for value in integers)
+    return r, s
 
 
 def sign(
@@ -66,7 +77,10 @@ def sign(
     Raises:
         ValueError: If the digest or tweak is not 32 bytes, a tweak is
             given for ECDSA, or the path is invalid.
-        InvalidStateError: If preconditions (PIN, SC) are not met.
+        InvalidStateError: If preconditions (PIN, SC) are not met, or a
+            Schnorr signature is asked of an applet before 4.0.
+        InvalidResponseError: If the card answers a Schnorr request with
+            another kind of signature.
         APDUError: If the card returns an error (e.g., SW=0x6985).
     """
     if p2 not in (
@@ -85,6 +99,10 @@ def sign(
             tweak = bytes(32)
         if len(tweak) != 32:
             raise ValueError("Tweak must be exactly 32 bytes")
+        # An older applet reads the tweak as path and signs with ECDSA.
+        if channel_version(card.version) != SecureChannelVersion.V2:
+            raise InvalidStateError(
+                "Schnorr signatures need applet 4.0 or later")
     elif tweak is not None:
         raise ValueError("A tweak is only used with Schnorr signatures")
 
@@ -124,6 +142,9 @@ def sign(
         inner = tlv.parse_tlv(outer[0xA0][0])
         pub = inner.get(0x80, [None])[0]
 
+        if p2 == SigningAlgorithm.SCHNORR_BIP340 and 0x88 not in inner:
+            raise InvalidResponseError(
+                "Card answered a Schnorr request without a Schnorr signature")
         if 0x88 in inner:
             raw = inner[0x88][0]
             if len(raw) != 64:
@@ -136,12 +157,7 @@ def sign(
                 public_key=pub
             )
 
-        der_bytes = (
-            b'\x30' +
-            len(inner[0x30][0]).to_bytes(1, 'big') +
-            inner[0x30][0]
-        )
-        r, s = decode_dss_signature(der_bytes)
+        r, s = _ecdsa_integers(inner[0x30][0])
         return SignatureResult(
             algo=p2,
             digest=digest,

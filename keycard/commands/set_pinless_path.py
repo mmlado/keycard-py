@@ -1,5 +1,5 @@
 from ..card_interface import CardInterface
-from ..constants import INS_SET_PINLESS_PATH
+from ..constants import INS_SET_PINLESS_PATH, DerivationSource
 from ..parsing.keypath import KeyPath
 from ..preconditions import require_pin_verified
 
@@ -12,13 +12,20 @@ def set_pinless_path(card: CardInterface, path: str) -> None:
 
     Args:
         card (CardInterface): The card interface.
-        path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0"). An empty
-                    string disables the pinless path.
+        path (str): BIP-32-style path from the master key (e.g.,
+                    "m/44'/60'/0'/0/0"). An empty string disables the
+                    pinless path.
 
     Raises:
+        ValueError: if the path does not start at the master key
         APDUError: if the card rejects the input (invalid path)
     """
-    keypath = KeyPath(path).data if path else b""
+    keypath = b""
+    if path:
+        key_path = KeyPath(path)
+        if key_path.source != DerivationSource.MASTER:
+            raise ValueError("A PIN-less path is absolute; start at m")
+        keypath = key_path.data
     card.send_secure_apdu(
         ins=INS_SET_PINLESS_PATH,
         data=keypath

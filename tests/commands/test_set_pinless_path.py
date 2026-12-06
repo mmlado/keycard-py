@@ -1,3 +1,5 @@
+import pytest
+
 from keycard.commands.set_pinless_path import set_pinless_path
 from keycard.constants import INS_SET_PINLESS_PATH
 from keycard.parsing.keypath import KeyPath
@@ -22,3 +24,11 @@ def test_set_pinless_path_empty(card):
         ins=INS_SET_PINLESS_PATH,
         data=b""
     )
+
+
+@pytest.mark.parametrize('path', ['./5', '../5', '5'])
+def test_set_pinless_path_starts_at_master(card, path):
+    with pytest.raises(ValueError, match='start at m'):
+        set_pinless_path(card, path)
+
+    card.send_secure_apdu.assert_not_called()
