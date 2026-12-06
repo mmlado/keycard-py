@@ -265,6 +265,37 @@ def test_v1_operations_raise_on_v2(method, args, command):
     mock_command.assert_not_called()
 
 
+@pytest.mark.parametrize('call,command', [
+    (lambda kc: kc.derive_key("m/44'"), 'derive_key'),
+    (lambda kc: kc.set_pinless_path("m/44'"), 'set_pinless_path'),
+    (lambda kc: kc.change_pairing_secret('secret'), 'change_secret'),
+    (lambda kc: kc.get_key_path, 'get_status'),
+    (lambda kc: kc.sign_pinless(bytes(32)), 'sign'),
+    (
+        lambda kc: kc.sign_with_path(bytes(32), "m/44'", make_current=True),
+        'sign',
+    ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, "m/44'",
+            make_current=True),
+        'export_key',
+    ),
+], ids=[
+    'derive_key', 'set_pinless_path', 'change_pairing_secret',
+    'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
+    'export_key-make_current',
+])
+def test_current_key_operations_reach_a_v1_card(call, command):
+    kc = _card_with_version(3, 2)
+    kc.session = MagicMock()
+
+    with patch(f'keycard.keycard.commands.{command}') as mock_command:
+        call(kc)
+
+    mock_command.assert_called_once()
+
+
 def test_send_apdu_success(monkeypatch):
     mock_transport = MagicMock()
     mock_response = MagicMock()

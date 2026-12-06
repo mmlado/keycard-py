@@ -339,7 +339,9 @@ class KeyCard(CardInterface):
     @property
     def get_key_path(self) -> dict[str, int | bool] | list[int]:
         '''
-        Returns the current key derivation path from the card.
+        Returns the current key derivation path from the card. Applet 4.0
+        and later keep no current key, so this raises InvalidStateError
+        there.
 
         Returns:
             list of int: List of 32-bit integers representing the key path.
@@ -350,6 +352,7 @@ class KeyCard(CardInterface):
         if self.session is None:
             raise RuntimeError('Secure session not established')
 
+        self._require_secure_channel_v1('The current key path')
         return commands.get_status(self, key_path=True)
 
     def unpair(self, index: int) -> None:
@@ -430,7 +433,9 @@ class KeyCard(CardInterface):
         Raises:
             ValueError: If input format is invalid.
             APDUError: If the response status word is not 0x9000.
+            InvalidStateError: If the card does not use Secure Channel V1.
         '''
+        self._require_secure_channel_v1('A pairing secret')
         commands.change_secret(self, new_value, constants.PinType.PAIRING)
 
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
@@ -553,7 +558,8 @@ class KeyCard(CardInterface):
                 "../0" at the parent of the current key, "./0" or "0" at
                 the current key. Applet 4.0 and later export from the
                 master key only.
-            make_current: If True, updates the card’s current derivation path.
+            make_current: If True, updates the card’s current derivation path
+                (not on applet 4.0 and later, which keep no current key).
             source: Where a path in bytes starts: MASTER, PARENT, or
                 CURRENT.
 
@@ -561,12 +567,21 @@ class KeyCard(CardInterface):
             ExportedKey: An object containing the public key, and optionally
                 the private key and chain code.
 
+        Raises:
+            InvalidStateError: If a key is to be made current on applet 4.0
+                or later.
+
         See Also:
             - :func:`keycard.commands.export_key` - for the lower-level
                 implementation
             - :class:`keycard.types.ExportedKey` - return value
                 structure
         """
+        if (
+            make_current
+            or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
+        ):
+            self._require_secure_channel_v1('Making a key current')
         return commands.export_key(
             self,
             derivation_option=derivation_option,
@@ -581,7 +596,8 @@ class KeyCard(CardInterface):
         Exports the current key from the card.
 
         This is a convenience method that uses the CURRENT derivation option
-        and does not require a keypath.
+        and does not require a keypath. On applet 4.0 and later, which keep
+        no current key, this is the master key.
 
         Args:
             public_only (bool): If True, only the public key will be returned.
@@ -645,7 +661,13 @@ class KeyCard(CardInterface):
             SignatureResult: Parsed signature result, including the signature
                 (DER or raw), algorithm, and optional recovery ID or
                 public key.
+
+        Raises:
+            InvalidStateError: If make_current is set on applet 4.0 or
+                later.
         """
+        if make_current:
+            self._require_secure_channel_v1('Making a key current')
         p1 = (
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
@@ -659,7 +681,8 @@ class KeyCard(CardInterface):
     ) -> SignatureResult:
         """
         Sign using the predefined PIN-less path.
-        Does not require secure channel or PIN.
+        Does not require secure channel or PIN. Applet 4.0 and later have
+        no PIN-less path.
 
         Args:
             digest (bytes): 32-byte hash to sign
@@ -671,7 +694,9 @@ class KeyCard(CardInterface):
 
         Raises:
             APDUError: if no PIN-less path is set
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('PIN-less signing')
         return commands.sign(self, digest, DerivationOption.PINLESS)
 
     def load_key(
@@ -769,7 +794,9 @@ class KeyCard(CardInterface):
 
         Raises:
             ValueError: If the path does not start at the master key.
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('A PIN-less path')
         commands.set_pinless_path(self, path)
 
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
@@ -789,11 +816,17 @@ class KeyCard(CardInterface):
     def derive_key(self, path: str = '') -> None:
         """
         Set the derivation path for subsequent SIGN and EXPORT KEY commands.
+        Applet 4.0 and later keep no current key: there every call names
+        its path.
 
         Args:
             path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0") or
                         "../0/1" (parent) or "./0" (current).
+
+        Raises:
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('Deriving the current key')
         commands.derive_key(self, path)
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:
