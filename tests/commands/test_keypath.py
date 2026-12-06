@@ -41,6 +41,27 @@ def test_keypath_invalid_component():
         KeyPath('m/abc')
 
 
+@pytest.mark.parametrize('component', [
+    "2147483648'",
+    '2147483648',
+    '4294967296',
+    '٣',
+    '²',
+    "0''",
+    '+1',
+    '',
+])
+def test_keypath_component_not_an_index(component):
+    with pytest.raises(ValueError) as error:
+        KeyPath(f'm/{component}')
+    assert f'Invalid component: {component}' in str(error.value)
+
+
+def test_keypath_largest_indexes():
+    assert KeyPath("m/2147483647'").data == bytes.fromhex('ffffffff')
+    assert KeyPath('m/2147483647').data == bytes.fromhex('7fffffff')
+
+
 def test_keypath_too_many_components():
     long_path = 'm/' + '/'.join('0' for _ in range(11))
     with pytest.raises(ValueError, match="Too many components"):
