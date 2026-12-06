@@ -35,6 +35,11 @@ class TransportError(KeyCardError):
     pass
 
 
+class CardInUseError(TransportError):
+    """Raised when another program's connection keeps the card from us."""
+    pass
+
+
 class InvalidStateError(KeyCardError):
     """Raised when a precondition is not met."""
     def __init__(self, message: str):

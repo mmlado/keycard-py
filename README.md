@@ -52,6 +52,8 @@ transport.connect(1)
 card = KeyCard(transport)
 ```
 
+A `Transport` connects in shared mode, in which other programs can send APDUs to the card while the connection is open. `Transport(exclusive=True)` connects in exclusive mode: no other program can connect to the reader until it disconnects, and its own connect raises `CardInUseError` while another program has the card open. Disconnecting powers the card down in both modes.
+
 The examples below continue with a selected `card`.
 
 ### Open a secure channel: applet 4.x
@@ -218,6 +220,7 @@ All errors derive from `keycard.exceptions.KeyCardError`:
 - `UntrustedCardError`: the card's Identity Certificate isn't signed by a trusted CA
 - `InvalidResponseError`: the card's response is malformed
 - `TransportError`: no reader found
+- `CardInUseError`: another program holds the card, so the connect was refused; it is a `TransportError`
 
 ### Example script
 
