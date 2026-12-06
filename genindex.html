@@ -123,6 +123,8 @@
         <li><a href="keycard.html#keycard.card_interface.CardInterface">(class in keycard.card_interface)</a>
 </li>
       </ul></li>
+      <li><a href="keycard.html#keycard.exceptions.CardInUseError">CardInUseError</a>
+</li>
       <li><a href="keycard.html#keycard.constants.StorageSlot.CASH">CASH (keycard.constants.StorageSlot attribute)</a>
 </li>
       <li><a href="keycard.secure_channel.html#keycard.secure_channel.v1.cbc_decrypt">cbc_decrypt() (in module keycard.secure_channel.v1)</a>
@@ -139,14 +141,14 @@
         <li><a href="index.html#keycard.keycard.KeyCard.change_pairing_secret">(keycard.keycard.KeyCard method)</a>, <a href="keycard.html#keycard.keycard.KeyCard.change_pairing_secret">[1]</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="keycard.html#keycard.KeyCard.change_pin">change_pin() (keycard.KeyCard method)</a>
 
       <ul>
         <li><a href="index.html#keycard.keycard.KeyCard.change_pin">(keycard.keycard.KeyCard method)</a>, <a href="keycard.html#keycard.keycard.KeyCard.change_pin">[1]</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="keycard.html#keycard.KeyCard.change_puk">change_puk() (keycard.KeyCard method)</a>
 
       <ul>
@@ -167,15 +169,25 @@
       </ul></li>
       <li><a href="keycard.parsing.html#keycard.parsing.certificate.IdentityCertificate.check_trust">check_trust() (keycard.parsing.certificate.IdentityCertificate method)</a>
 </li>
-      <li><a href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV2.close">close() (keycard.secure_channel.SecureChannelV2 method)</a>
+      <li><a href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel.close">close() (keycard.secure_channel.base.SecureChannel method)</a>
 
       <ul>
+        <li><a href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel.close">(keycard.secure_channel.SecureChannel method)</a>
+</li>
+        <li><a href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.close">(keycard.secure_channel.SecureChannelV1 method)</a>
+</li>
+        <li><a href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV2.close">(keycard.secure_channel.SecureChannelV2 method)</a>
+</li>
+        <li><a href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.close">(keycard.secure_channel.v1.SecureChannelV1 method)</a>
+</li>
         <li><a href="keycard.secure_channel.html#keycard.secure_channel.v2.SecureChannelV2.close">(keycard.secure_channel.v2.SecureChannelV2 method)</a>
 </li>
       </ul></li>
       <li><a href="keycard.parsing.html#keycard.parsing.certificate.compress_public_key">compress_public_key() (in module keycard.parsing.certificate)</a>
 </li>
       <li><a href="keycard.html#keycard.transport.Transport.connect">connect() (keycard.transport.Transport method)</a>
+</li>
+      <li><a href="keycard.html#keycard.ident_applet.create_identity">create_identity() (in module keycard.ident_applet)</a>
 </li>
       <li><a href="keycard.parsing.html#id9">CREDENTIALS_MANAGEMENT (keycard.parsing.capabilities.Capabilities attribute)</a>, <a href="keycard.parsing.html#keycard.parsing.capabilities.Capabilities.CREDENTIALS_MANAGEMENT">[1]</a>
 </li>
@@ -267,6 +279,16 @@
 
       <ul>
         <li><a href="index.html#keycard.keycard.KeyCard.export_current_key">(keycard.keycard.KeyCard method)</a>, <a href="keycard.html#keycard.keycard.KeyCard.export_current_key">[1]</a>
+</li>
+      </ul></li>
+      <li><a href="keycard.commands.html#keycard.commands.export_extended_public_key">export_extended_public_key() (in module keycard.commands)</a>
+
+      <ul>
+        <li><a href="keycard.commands.html#keycard.commands.export_key.export_extended_public_key">(in module keycard.commands.export_key)</a>
+</li>
+        <li><a href="keycard.html#keycard.KeyCard.export_extended_public_key">(keycard.KeyCard method)</a>
+</li>
+        <li><a href="index.html#keycard.keycard.KeyCard.export_extended_public_key">(keycard.keycard.KeyCard method)</a>, <a href="keycard.html#keycard.keycard.KeyCard.export_extended_public_key">[1]</a>
 </li>
       </ul></li>
       <li><a href="keycard.commands.html#keycard.commands.export_key">export_key() (in module keycard.commands)</a>
@@ -415,6 +437,8 @@
         <li><a href="index.html#keycard.keycard.KeyCard.ident">(keycard.keycard.KeyCard method)</a>, <a href="keycard.html#keycard.keycard.KeyCard.ident">[1]</a>
 </li>
       </ul></li>
+      <li><a href="keycard.html#keycard.ident_applet.IdentApplet">IdentApplet (class in keycard.ident_applet)</a>
+</li>
       <li><a href="keycard.html#keycard.card_interface.CardInterface.identity_certificate">identity_certificate (keycard.card_interface.CardInterface property)</a>
 
       <ul>
@@ -721,8 +745,6 @@
         <li><a href="keycard.commands.html#module-keycard.commands.sign">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     keycard.commands.store_data
 
@@ -730,6 +752,8 @@
         <li><a href="keycard.commands.html#module-keycard.commands.store_data">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     keycard.commands.unblock_pin
 
@@ -784,6 +808,13 @@
 
       <ul>
         <li><a href="keycard.html#module-keycard.exceptions">module</a>
+</li>
+      </ul></li>
+      <li>
+    keycard.ident_applet
+
+      <ul>
+        <li><a href="keycard.html#module-keycard.ident_applet">module</a>
 </li>
       </ul></li>
       <li>
@@ -1034,6 +1065,8 @@
 </li>
         <li><a href="keycard.html#module-keycard.exceptions">keycard.exceptions</a>
 </li>
+        <li><a href="keycard.html#module-keycard.ident_applet">keycard.ident_applet</a>
+</li>
         <li><a href="index.html#module-keycard.keycard">keycard.keycard</a>, <a href="keycard.html#module-keycard.keycard">[1]</a>
 </li>
         <li><a href="keycard.html#module-keycard.pairing">keycard.pairing</a>
@@ -1165,13 +1198,21 @@
         <li><a href="keycard.parsing.html#keycard.parsing.certificate.IdentityCertificate.parse">(keycard.parsing.certificate.IdentityCertificate class method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="keycard.parsing.html#keycard.parsing.tlv.parse_tlv">parse_tlv() (in module keycard.parsing.tlv)</a>
 </li>
       <li><a href="keycard.html#keycard.constants.PairingMode.PERSISTENT">PERSISTENT (keycard.constants.PairingMode attribute)</a>
 </li>
       <li><a href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo.pin_retries">pin_retries (keycard.parsing.application_info.ApplicationInfo property)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="keycard.html#keycard.card_interface.CardInterface.pin_tries_left">pin_tries_left (keycard.card_interface.CardInterface attribute)</a>
+
+      <ul>
+        <li><a href="keycard.html#keycard.CardInterface.pin_tries_left">(keycard.CardInterface attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="keycard.html#keycard.exceptions.PINBlockedError">PINBlockedError</a>
 </li>
       <li><a href="keycard.html#keycard.constants.DerivationOption.PINLESS">PINLESS (keycard.constants.DerivationOption attribute)</a>
 </li>
@@ -1198,6 +1239,14 @@
       <li><a href="keycard.html#keycard.constants.KeyExportOption.PUBLIC_ONLY">PUBLIC_ONLY (keycard.constants.KeyExportOption attribute)</a>
 </li>
       <li><a href="keycard.html#keycard.constants.PinType.PUK">PUK (keycard.constants.PinType attribute)</a>
+</li>
+      <li><a href="keycard.html#keycard.card_interface.CardInterface.puk_tries_left">puk_tries_left (keycard.card_interface.CardInterface attribute)</a>
+
+      <ul>
+        <li><a href="keycard.html#keycard.CardInterface.puk_tries_left">(keycard.CardInterface attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="keycard.html#keycard.exceptions.PUKBlockedError">PUKBlockedError</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1279,6 +1328,8 @@
 
       <ul>
         <li><a href="keycard.commands.html#keycard.commands.select.select">(in module keycard.commands.select)</a>
+</li>
+        <li><a href="keycard.html#keycard.ident_applet.IdentApplet.select">(keycard.ident_applet.IdentApplet method)</a>
 </li>
         <li><a href="keycard.html#keycard.KeyCard.select">(keycard.KeyCard method)</a>
 </li>
@@ -1376,6 +1427,8 @@
       <li><a href="keycard.html#id1">status_word (keycard.apdu.APDUResponse attribute)</a>, <a href="keycard.html#keycard.apdu.APDUResponse.status_word">[1]</a>
 </li>
       <li><a href="keycard.html#keycard.constants.StorageSlot">StorageSlot (class in keycard.constants)</a>
+</li>
+      <li><a href="keycard.html#keycard.ident_applet.IdentApplet.store">store() (keycard.ident_applet.IdentApplet method)</a>
 </li>
       <li><a href="keycard.commands.html#keycard.commands.store_data">store_data() (in module keycard.commands)</a>
 

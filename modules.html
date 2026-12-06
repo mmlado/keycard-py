@@ -125,6 +125,8 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.is_selected"><code class="docutils literal notranslate"><span class="pre">CardInterface.is_selected</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.open_secure_channel"><code class="docutils literal notranslate"><span class="pre">CardInterface.open_secure_channel()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.pairing"><code class="docutils literal notranslate"><span class="pre">CardInterface.pairing</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.pin_tries_left"><code class="docutils literal notranslate"><span class="pre">CardInterface.pin_tries_left</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.puk_tries_left"><code class="docutils literal notranslate"><span class="pre">CardInterface.puk_tries_left</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.send_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_apdu()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.send_raw_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_raw_apdu()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_interface.CardInterface.send_secure_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_secure_apdu()</span></code></a></li>
@@ -190,13 +192,25 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.html#module-keycard.exceptions">keycard.exceptions module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError"><code class="docutils literal notranslate"><span class="pre">APDUError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.CardInUseError"><code class="docutils literal notranslate"><span class="pre">CardInUseError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError"><code class="docutils literal notranslate"><span class="pre">InvalidResponseError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError"><code class="docutils literal notranslate"><span class="pre">InvalidStateError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.KeyCardError"><code class="docutils literal notranslate"><span class="pre">KeyCardError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.NotInitializedError"><code class="docutils literal notranslate"><span class="pre">NotInitializedError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.NotSelectedError"><code class="docutils literal notranslate"><span class="pre">NotSelectedError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.PINBlockedError"><code class="docutils literal notranslate"><span class="pre">PINBlockedError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.PUKBlockedError"><code class="docutils literal notranslate"><span class="pre">PUKBlockedError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.TransportError"><code class="docutils literal notranslate"><span class="pre">TransportError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.exceptions.UntrustedCardError"><code class="docutils literal notranslate"><span class="pre">UntrustedCardError</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="keycard.html#module-keycard.ident_applet">keycard.ident_applet module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.ident_applet.IdentApplet"><code class="docutils literal notranslate"><span class="pre">IdentApplet</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.ident_applet.IdentApplet.select"><code class="docutils literal notranslate"><span class="pre">IdentApplet.select()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.ident_applet.IdentApplet.store"><code class="docutils literal notranslate"><span class="pre">IdentApplet.store()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.ident_applet.create_identity"><code class="docutils literal notranslate"><span class="pre">create_identity()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.html#module-keycard.keycard">keycard.keycard module</a><ul>
@@ -208,6 +222,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.ecdh"><code class="docutils literal notranslate"><span class="pre">KeyCard.ecdh()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.export_bip85"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_bip85()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.export_current_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_current_key()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.export_extended_public_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_extended_public_key()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.export_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_key()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.export_lee"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_lee()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.factory_reset"><code class="docutils literal notranslate"><span class="pre">KeyCard.factory_reset()</span></code></a></li>
@@ -284,6 +299,8 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.is_selected"><code class="docutils literal notranslate"><span class="pre">CardInterface.is_selected</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.open_secure_channel"><code class="docutils literal notranslate"><span class="pre">CardInterface.open_secure_channel()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.pairing"><code class="docutils literal notranslate"><span class="pre">CardInterface.pairing</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.pin_tries_left"><code class="docutils literal notranslate"><span class="pre">CardInterface.pin_tries_left</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.puk_tries_left"><code class="docutils literal notranslate"><span class="pre">CardInterface.puk_tries_left</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.send_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_apdu()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.send_raw_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_raw_apdu()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardInterface.send_secure_apdu"><code class="docutils literal notranslate"><span class="pre">CardInterface.send_secure_apdu()</span></code></a></li>
@@ -299,6 +316,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.ecdh"><code class="docutils literal notranslate"><span class="pre">KeyCard.ecdh()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.export_bip85"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_bip85()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.export_current_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_current_key()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.export_extended_public_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_extended_public_key()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.export_key"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_key()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.export_lee"><code class="docutils literal notranslate"><span class="pre">KeyCard.export_lee()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.factory_reset"><code class="docutils literal notranslate"><span class="pre">KeyCard.factory_reset()</span></code></a></li>

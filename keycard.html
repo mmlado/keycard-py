@@ -59,6 +59,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.commands.html#module-keycard.commands.export_key">keycard.commands.export_key module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_key.export_extended_public_key"><code class="docutils literal notranslate"><span class="pre">export_extended_public_key()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_key.export_key"><code class="docutils literal notranslate"><span class="pre">export_key()</span></code></a></li>
 </ul>
 </li>
@@ -151,6 +152,7 @@
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.derive_key"><code class="docutils literal notranslate"><span class="pre">derive_key()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.ecdh"><code class="docutils literal notranslate"><span class="pre">ecdh()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_bip85"><code class="docutils literal notranslate"><span class="pre">export_bip85()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_extended_public_key"><code class="docutils literal notranslate"><span class="pre">export_extended_public_key()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_key"><code class="docutils literal notranslate"><span class="pre">export_key()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.export_lee"><code class="docutils literal notranslate"><span class="pre">export_lee()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycard.commands.html#keycard.commands.factory_reset"><code class="docutils literal notranslate"><span class="pre">factory_reset()</span></code></a></li>
@@ -313,6 +315,7 @@
 <li class="toctree-l2"><a class="reference internal" href="keycard.secure_channel.html#submodules">Submodules</a></li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.secure_channel.html#module-keycard.secure_channel.base">keycard.secure_channel.base module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel"><code class="docutils literal notranslate"><span class="pre">SecureChannel</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel.close"><code class="docutils literal notranslate"><span class="pre">SecureChannel.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel.is_open"><code class="docutils literal notranslate"><span class="pre">SecureChannel.is_open</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel.unwrap"><code class="docutils literal notranslate"><span class="pre">SecureChannel.unwrap()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.base.SecureChannel.version"><code class="docutils literal notranslate"><span class="pre">SecureChannel.version</span></code></a></li>
@@ -335,6 +338,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.authenticated"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.authenticated</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.previous_iv"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.previous_iv</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#id0"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.authenticated</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.close"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#id1"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.enc_key</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.from_handshake"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.from_handshake()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.v1.SecureChannelV1.is_open"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.is_open</span></code></a></li>
@@ -369,6 +373,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.secure_channel.html#module-keycard.secure_channel">Module contents</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel"><code class="docutils literal notranslate"><span class="pre">SecureChannel</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel.close"><code class="docutils literal notranslate"><span class="pre">SecureChannel.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel.is_open"><code class="docutils literal notranslate"><span class="pre">SecureChannel.is_open</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel.unwrap"><code class="docutils literal notranslate"><span class="pre">SecureChannel.unwrap()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannel.version"><code class="docutils literal notranslate"><span class="pre">SecureChannel.version</span></code></a></li>
@@ -382,6 +387,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.authenticated"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.authenticated</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.previous_iv"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.previous_iv</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#id5"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.authenticated</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.close"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#id6"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.enc_key</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.from_handshake"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.from_handshake()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.secure_channel.html#keycard.secure_channel.SecureChannelV1.is_open"><code class="docutils literal notranslate"><span class="pre">SecureChannelV1.is_open</span></code></a></li>
@@ -542,6 +548,16 @@ followed by the value itself. The maximum supported length is 255 bytes.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="keycard.card_interface.CardInterface.pairing">
 <span class="sig-name descname"><span class="pre">pairing</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#keycard.pairing.Pairing" title="keycard.pairing.Pairing"><span class="pre">Pairing</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.card_interface.CardInterface.pairing" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="keycard.card_interface.CardInterface.pin_tries_left">
+<span class="sig-name descname"><span class="pre">pin_tries_left</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.card_interface.CardInterface.pin_tries_left" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="keycard.card_interface.CardInterface.puk_tries_left">
+<span class="sig-name descname"><span class="pre">puk_tries_left</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.card_interface.CardInterface.puk_tries_left" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -779,9 +795,16 @@ via APDU commands.</p>
 <span id="keycard-exceptions-module"></span><h2>keycard.exceptions module<a class="headerlink" href="#module-keycard.exceptions" title="Link to this heading">¶</a></h2>
 <dl class="py exception">
 <dt class="sig sig-object py" id="keycard.exceptions.APDUError">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">APDUError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sw</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.exceptions.APDUError" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">APDUError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.exceptions.APDUError" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.KeyCardError" title="keycard.exceptions.KeyCardError"><code class="xref py py-class docutils literal notranslate"><span class="pre">KeyCardError</span></code></a></p>
 <p>Raised when APDU returns non-success status word.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="keycard.exceptions.CardInUseError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">CardInUseError</span></span><a class="headerlink" href="#keycard.exceptions.CardInUseError" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.TransportError" title="keycard.exceptions.TransportError"><code class="xref py py-class docutils literal notranslate"><span class="pre">TransportError</span></code></a></p>
+<p>Raised when another program’s connection keeps the card from us.</p>
 </dd></dl>
 
 <dl class="py exception">
@@ -820,6 +843,20 @@ via APDU commands.</p>
 </dd></dl>
 
 <dl class="py exception">
+<dt class="sig sig-object py" id="keycard.exceptions.PINBlockedError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">PINBlockedError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sw</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">25536</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.exceptions.PINBlockedError" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><code class="xref py py-class docutils literal notranslate"><span class="pre">APDUError</span></code></a></p>
+<p>Raised when the PIN has no tries left; unblock_pin() frees it.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="keycard.exceptions.PUKBlockedError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">PUKBlockedError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sw</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">25536</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.exceptions.PUKBlockedError" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><code class="xref py py-class docutils literal notranslate"><span class="pre">APDUError</span></code></a></p>
+<p>Raised when the PUK has no tries left; factory_reset() remains.</p>
+</dd></dl>
+
+<dl class="py exception">
 <dt class="sig sig-object py" id="keycard.exceptions.TransportError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">TransportError</span></span><a class="headerlink" href="#keycard.exceptions.TransportError" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.KeyCardError" title="keycard.exceptions.KeyCardError"><code class="xref py py-class docutils literal notranslate"><span class="pre">KeyCardError</span></code></a></p>
@@ -831,6 +868,90 @@ via APDU commands.</p>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.exceptions.</span></span><span class="sig-name descname"><span class="pre">UntrustedCardError</span></span><a class="headerlink" href="#keycard.exceptions.UntrustedCardError" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#keycard.exceptions.KeyCardError" title="keycard.exceptions.KeyCardError"><code class="xref py py-class docutils literal notranslate"><span class="pre">KeyCardError</span></code></a></p>
 <p>Raised when a card’s identity cannot be verified as trusted.</p>
+</dd></dl>
+
+</section>
+<section id="module-keycard.ident_applet">
+<span id="keycard-ident-applet-module"></span><h2>keycard.ident_applet module<a class="headerlink" href="#module-keycard.ident_applet" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="keycard.ident_applet.IdentApplet">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.ident_applet.</span></span><span class="sig-name descname"><span class="pre">IdentApplet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transport</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.ident_applet.IdentApplet" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>The Ident applet, which holds the Identity Certificate of a card. Applet
+4.0 and later answer nothing, SELECT included, until it holds one.</p>
+<p>Selecting it deselects the Keycard applet on the same card: a KeyCard
+that was in use needs <code class="docutils literal notranslate"><span class="pre">select()</span></code> again.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.ident_applet.IdentApplet.select">
+<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.ident_applet.IdentApplet.select" title="Link to this definition">¶</a></dt>
+<dd><p>Selects the Ident applet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>The 98-byte Identity Certificate, or None if the card has</dt><dd><p>none yet.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.ident_applet.IdentApplet.store">
+<span class="sig-name descname"><span class="pre">store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">certificate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">private_key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.ident_applet.IdentApplet.store" title="Link to this definition">¶</a></dt>
+<dd><p>Stores an Identity Certificate and the private key of its Identity
+Key in the selected Ident applet. A card takes them once: the applet
+refuses to replace them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>certificate</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The 98-byte Identity Certificate.</p></li>
+<li><p><strong>private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The 32-byte private key of the Identity Key
+that the certificate names.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If a length is wrong, or the private key is not the
+    one of the Identity Key in the certificate.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, as it does
+    when it holds a certificate.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="keycard.ident_applet.create_identity">
+<span class="sig-prename descclassname"><span class="pre">keycard.ident_applet.</span></span><span class="sig-name descname"><span class="pre">create_identity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ca_private_key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.ident_applet.create_identity" title="Link to this definition">¶</a></dt>
+<dd><p>Makes a new Identity Key and its Identity Certificate, signed by a
+Keycard CA.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ca_private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The 32-byte private key of the Keycard CA.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>The 98-byte certificate and the 32-byte private</dt><dd><p>key of the Identity Key, as <code class="docutils literal notranslate"><span class="pre">IdentApplet.store</span></code> takes them.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </section>
@@ -855,6 +976,7 @@ and card operations.</p>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>ValueError</strong> – If input format is invalid.</p></li>
 <li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the response status word is not 0x9000.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -906,14 +1028,19 @@ and card operations.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.derive_key">
 <span class="sig-name descname"><span class="pre">derive_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.derive_key" title="Link to this definition">¶</a></dt>
-<dd><p>Set the derivation path for subsequent SIGN and EXPORT KEY commands.</p>
+<dd><p>Set the derivation path for subsequent SIGN and EXPORT KEY commands.
+Applet 4.0 and later keep no current key: there every call names
+its path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path (e.g., “m/44’/60’/0’/0/0”) or
 “../0/1” (parent) or “./0” (current).</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -968,7 +1095,8 @@ hardened, e.g. “m/83696968’/0’/0’”.</p></li>
 <span class="sig-name descname"><span class="pre">export_current_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">public_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.export_current_key" title="Link to this definition">¶</a></dt>
 <dd><p>Exports the current key from the card.</p>
 <p>This is a convenience method that uses the CURRENT derivation option
-and does not require a keypath.</p>
+and does not require a keypath. On applet 4.0 and later, which keep
+no current key, this is the master key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>public_only</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, only the public key will be returned.</p>
@@ -987,6 +1115,34 @@ and does not require a keypath.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="keycard.keycard.KeyCard.export_extended_public_key">
+<span class="sig-name descname"><span class="pre">export_extended_public_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keypath</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.export_extended_public_key" title="Link to this definition">¶</a></dt>
+<dd><p>Exports the public key at a path with its chain code, from which
+the public keys of its non-hardened children derive without the
+card.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keypath</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytearray</span></code>]</span>) – BIP32-style string (e.g. “m/44’/60’/0’”) or packed
+bytes, of at least one component.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The public key and the chain code.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.exported_key.ExportedKey" title="keycard.parsing.exported_key.ExportedKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExportedKey</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the path has no component: the card gives no
+    extended public key for the master key.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card refuses the path, as it does for five or
+    more components under m/43’/60’/1581’.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.export_key">
 <span class="sig-name descname"><span class="pre">export_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">derivation_option</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public_only</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keypath</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">make_current</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DerivationSource.MASTER</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.export_key" title="Link to this definition">¶</a></dt>
 <dd><p>Export a key from the card.</p>
@@ -999,9 +1155,15 @@ for convenience.</p>
 (CURRENT, DERIVE, DERIVE_AND_MAKE_CURRENT).</p></li>
 <li><p><strong>public_only</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, only the public key will be returned.</p></li>
 <li><p><strong>keypath</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytearray</span></code>, <span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span>]</span>) – BIP32-style string (e.g. “m/44’/60’/0’/0/0”) or packed
-bytes. If derivation_option is CURRENT, this can be omitted.</p></li>
-<li><p><strong>make_current</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, updates the card’s current derivation path.</p></li>
-<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.DerivationSource" title="keycard.constants.DerivationSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">DerivationSource</span></code></a></span>) – Which node to derive from: MASTER, PARENT, or CURRENT.</p></li>
+bytes. If derivation_option is CURRENT, this can be omitted.
+A string says where it starts: “m/0” at the master key,
+“../0” at the parent of the current key, “./0” or “0” at
+the current key. Applet 4.0 and later export from the
+master key only.</p></li>
+<li><p><strong>make_current</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, updates the card’s current derivation path
+(not on applet 4.0 and later, which keep no current key).</p></li>
+<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.DerivationSource" title="keycard.constants.DerivationSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">DerivationSource</span></code></a></span>) – Where a path in bytes starts: MASTER, PARENT, or
+CURRENT.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1013,6 +1175,10 @@ bytes. If derivation_option is CURRENT, this can be omitted.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.exported_key.ExportedKey" title="keycard.parsing.exported_key.ExportedKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExportedKey</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If a key is to be made current on applet 4.0
+    or later.</p>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -1155,7 +1321,9 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.get_key_path">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_key_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.keycard.KeyCard.get_key_path" title="Link to this definition">¶</a></dt>
-<dd><p>Returns the current key derivation path from the card.</p>
+<dd><p>Returns the current key derivation path from the card. Applet 4.0
+and later keep no current key, so this raises InvalidStateError
+there.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>List of 32-bit integers representing the key path.</p>
@@ -1164,7 +1332,7 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dd class="field-even"><p>list of int</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>RuntimeError</strong> – If the secure session is not open.</p>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the secure session is not open.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1172,7 +1340,9 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.ident">
 <span class="sig-name descname"><span class="pre">ident</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">challenge</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.ident" title="Link to this definition">¶</a></dt>
-<dd><p>Sends an identity challenge to the card.</p>
+<dd><p>Sends an identity challenge to the card, through the secure channel
+when one is open. Applet 4.0 and later have no such command: there
+the identity is in <code class="docutils literal notranslate"><span class="pre">identity_certificate</span></code> after <code class="docutils literal notranslate"><span class="pre">select()</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>challenge</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – A challenge (nonce or data) to send to the
@@ -1183,6 +1353,9 @@ card. If None, a random 32-byte challenge is generated.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the applet is 4.0 or later.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1213,7 +1386,8 @@ cards take none; the channel is opened if needed and stays open.</p>
 <li><p><strong>pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – The 6-digit PIN.</p></li>
 <li><p><strong>puk</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – The 12-digit PUK.</p></li>
 <li><p><strong>pairing_secret</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span>]</span>) – The pairing secret (Secure Channel V1 only).</p></li>
-<li><p><strong>pin_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PIN attempts, 2 to 10 (default 3).</p></li>
+<li><p><strong>pin_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PIN attempts, 2 to 10 on Secure Channel V1
+and 2 to 6 on V2 (default 3).</p></li>
 <li><p><strong>puk_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PUK attempts, 3 to 12 (default 5).</p></li>
 <li><p><strong>alt_pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span>) – Optional 6-digit Alternate PIN.</p></li>
 </ul>
@@ -1306,9 +1480,12 @@ cards take none; the channel is opened if needed and stays open.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>key_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.LoadKeyType" title="keycard.constants.LoadKeyType"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoadKeyType</span></code></a></span>) – Key type</p></li>
-<li><p><strong>public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional ECC public key (tag 0x80).</p></li>
-<li><p><strong>private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – ECC private key (tag 0x81).</p></li>
-<li><p><strong>chain_code</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional chain code (tag 0x82, only for extended key).</p></li>
+<li><p><strong>public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional 65-byte ECC public key of the private key
+(tag 0x80).</p></li>
+<li><p><strong>private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 32-byte ECC private key (tag 0x81), for key_type
+ECC and EXTENDED_ECC.</p></li>
+<li><p><strong>chain_code</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 32-byte chain code (tag 0x82), for key_type
+EXTENDED_ECC only, which needs it.</p></li>
 <li><p><strong>bip39_seed</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 16 to 64-byte binary seed (only for key_type
 BIP39_SEED, or LEE_SEED to also derive the LEE keys on
 applet 4.0).</p></li>
@@ -1319,6 +1496,10 @@ applet 4.0).</p></li>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>UID of the loaded key (SHA-256 of public key).</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If an argument does not fit the key type or has the
+    wrong length, or the public key is not the private key’s.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1348,6 +1529,7 @@ applet 4.0).</p></li>
 assigned) and run MUTUALLY AUTHENTICATE. Secure Channel V2 cards need
 an Identity Certificate signed by one of <code class="docutils literal notranslate"><span class="pre">ca_public_keys</span></code>, or an
 Identity Key in <code class="docutils literal notranslate"><span class="pre">trusted_identity_keys</span></code>.</p>
+<p>A session that was open ends, also when this raises.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1474,11 +1656,18 @@ session and PIN state are reset.</p>
 current derived key matches this path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path (e.g., “m/44’/60’/0’/0/0”). An empty
-string disables the pinless path.</p>
+<dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path from the master key (e.g.,
+“m/44’/60’/0’/0/0”). An empty string disables the
+pinless path.</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the path does not start at the master key.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1516,7 +1705,8 @@ public key.</p>
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.sign_pinless">
 <span class="sig-name descname"><span class="pre">sign_pinless</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">digest</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.sign_pinless" title="Link to this definition">¶</a></dt>
 <dd><p>Sign using the predefined PIN-less path.
-Does not require secure channel or PIN.</p>
+Does not require secure channel or PIN. Applet 4.0 and later have
+no PIN-less path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>digest</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – 32-byte hash to sign</p>
@@ -1533,7 +1723,10 @@ public key.</p>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult" title="keycard.parsing.signature_result.SignatureResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SignatureResult</span></code></a></span></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – if no PIN-less path is set</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – if no PIN-less path is set</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -1566,6 +1759,10 @@ public key.</p>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult" title="keycard.parsing.signature_result.SignatureResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SignatureResult</span></code></a></span></p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If make_current is set on applet 4.0 or
+    later.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -1579,7 +1776,8 @@ public key.</p>
 <dt>A dictionary with:</dt><dd><ul class="simple">
 <li><p>pin_retry_count (int)</p></li>
 <li><p>puk_retry_count (int)</p></li>
-<li><p>initialized (bool)</p></li>
+<li><p>has_master_key (bool): whether a key is loaded; whether
+the card is initialized is <code class="docutils literal notranslate"><span class="pre">is_initialized</span></code></p></li>
 </ul>
 </dd>
 </dl>
@@ -1589,7 +1787,7 @@ public key.</p>
 <dd class="field-even"><p>dict</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>RuntimeError</strong> – If the secure session is not open.</p>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the secure session is not open.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1619,16 +1817,22 @@ NDEF from applet 3.2).</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.unblock_pin">
 <span class="sig-name descname"><span class="pre">unblock_pin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">puk</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new_pin</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.unblock_pin" title="Link to this definition">¶</a></dt>
-<dd><p>Unblocks the user PIN using the provided PUK and sets a new PIN.</p>
+<dd><p>Unblocks the user PIN using the provided PUK and sets a new PIN.
+The card leaves the new PIN verified. After a wrong PUK the number
+of tries left is in <code class="docutils literal notranslate"><span class="pre">puk_tries_left</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>puk_and_pin</strong> (<em>str</em><em> | </em><em>bytes</em>) – Concatenation of PUK (12 digits) +
-new PIN (6 digits)</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>puk</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The PUK (12 digits).</p></li>
+<li><p><strong>new_pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The new PIN (6 digits).</p></li>
+</ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>ValueError</strong> – If the format is invalid.</p></li>
-<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns an error.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.PUKBlockedError" title="keycard.exceptions.PUKBlockedError"><strong>PUKBlockedError</strong></a> – If the PUK has no tries left.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns an error; 63Cx for a wrong PUK,
+    6985 while the PIN is not blocked.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -1664,13 +1868,17 @@ new PIN (6 digits)</p>
 </dd>
 </dl>
 <p>A failed attempt also clears a previous verification, as it does on
-the card.</p>
+the card. After a wrong PIN the number of tries left is in
+<code class="docutils literal notranslate"><span class="pre">pin_tries_left</span></code>, which is None until then and after a right PIN.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>True if PIN is valid, otherwise False.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.PINBlockedError" title="keycard.exceptions.PINBlockedError"><strong>PINBlockedError</strong></a> – If the PIN has no tries left.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1718,7 +1926,7 @@ the card.</p>
 <span id="keycard-preconditions-module"></span><h2>keycard.preconditions module<a class="headerlink" href="#module-keycard.preconditions" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="keycard.preconditions.make_precondition">
-<span class="sig-prename descclassname"><span class="pre">keycard.preconditions.</span></span><span class="sig-name descname"><span class="pre">make_precondition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">attribute_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">display_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.preconditions.make_precondition" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">keycard.preconditions.</span></span><span class="sig-name descname"><span class="pre">make_precondition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">attribute_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">display_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_initialized_card</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.preconditions.make_precondition" title="Link to this definition">¶</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code>[[<code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code>[<code class="docutils literal notranslate"><span class="pre">P</span></code>, <code class="docutils literal notranslate"><span class="pre">R</span></code>]], <code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code>[<code class="docutils literal notranslate"><span class="pre">P</span></code>, <code class="docutils literal notranslate"><span class="pre">R</span></code>]]</span></p>
@@ -1771,12 +1979,24 @@ the card.</p>
 <span id="keycard-transport-module"></span><h2>keycard.transport module<a class="headerlink" href="#module-keycard.transport" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="keycard.transport.Transport">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.transport.</span></span><span class="sig-name descname"><span class="pre">Transport</span></span><a class="headerlink" href="#keycard.transport.Transport" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.transport.</span></span><span class="sig-name descname"><span class="pre">Transport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">exclusive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.transport.Transport.connect">
 <span class="sig-name descname"><span class="pre">connect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport.connect" title="Link to this definition">¶</a></dt>
-<dd><dl class="field-list simple">
+<dd><p>Connects to the card in a reader. Disconnecting powers the card
+down, which ends its secure channel and PIN verification.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>index</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The index of the PC/SC reader.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="#keycard.exceptions.TransportError" title="keycard.exceptions.TransportError"><strong>TransportError</strong></a> – If there is no reader.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.CardInUseError" title="keycard.exceptions.CardInUseError"><strong>CardInUseError</strong></a> – If another program holds the card: in
+    exclusive mode, or in any mode for an exclusive connect.</p></li>
+</ul>
+</dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
@@ -1864,6 +2084,16 @@ the card.</p>
 <span class="sig-name descname"><span class="pre">pairing</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#keycard.pairing.Pairing" title="keycard.pairing.Pairing"><span class="pre">Pairing</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.CardInterface.pairing" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="keycard.CardInterface.pin_tries_left">
+<span class="sig-name descname"><span class="pre">pin_tries_left</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.CardInterface.pin_tries_left" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="keycard.CardInterface.puk_tries_left">
+<span class="sig-name descname"><span class="pre">puk_tries_left</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.CardInterface.puk_tries_left" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.CardInterface.send_apdu">
 <span class="sig-name descname"><span class="pre">send_apdu</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">b''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cla</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.CardInterface.send_apdu" title="Link to this definition">¶</a></dt>
@@ -1925,6 +2155,7 @@ and card operations.</p>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>ValueError</strong> – If input format is invalid.</p></li>
 <li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the response status word is not 0x9000.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -1976,14 +2207,19 @@ and card operations.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.KeyCard.derive_key">
 <span class="sig-name descname"><span class="pre">derive_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.derive_key" title="Link to this definition">¶</a></dt>
-<dd><p>Set the derivation path for subsequent SIGN and EXPORT KEY commands.</p>
+<dd><p>Set the derivation path for subsequent SIGN and EXPORT KEY commands.
+Applet 4.0 and later keep no current key: there every call names
+its path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path (e.g., “m/44’/60’/0’/0/0”) or
 “../0/1” (parent) or “./0” (current).</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2038,7 +2274,8 @@ hardened, e.g. “m/83696968’/0’/0’”.</p></li>
 <span class="sig-name descname"><span class="pre">export_current_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">public_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.export_current_key" title="Link to this definition">¶</a></dt>
 <dd><p>Exports the current key from the card.</p>
 <p>This is a convenience method that uses the CURRENT derivation option
-and does not require a keypath.</p>
+and does not require a keypath. On applet 4.0 and later, which keep
+no current key, this is the master key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>public_only</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, only the public key will be returned.</p>
@@ -2057,6 +2294,34 @@ and does not require a keypath.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="keycard.KeyCard.export_extended_public_key">
+<span class="sig-name descname"><span class="pre">export_extended_public_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keypath</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.export_extended_public_key" title="Link to this definition">¶</a></dt>
+<dd><p>Exports the public key at a path with its chain code, from which
+the public keys of its non-hardened children derive without the
+card.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keypath</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytearray</span></code>]</span>) – BIP32-style string (e.g. “m/44’/60’/0’”) or packed
+bytes, of at least one component.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The public key and the chain code.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.exported_key.ExportedKey" title="keycard.parsing.exported_key.ExportedKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExportedKey</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the path has no component: the card gives no
+    extended public key for the master key.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card refuses the path, as it does for five or
+    more components under m/43’/60’/1581’.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="keycard.KeyCard.export_key">
 <span class="sig-name descname"><span class="pre">export_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">derivation_option</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public_only</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keypath</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">make_current</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DerivationSource.MASTER</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.export_key" title="Link to this definition">¶</a></dt>
 <dd><p>Export a key from the card.</p>
@@ -2069,9 +2334,15 @@ for convenience.</p>
 (CURRENT, DERIVE, DERIVE_AND_MAKE_CURRENT).</p></li>
 <li><p><strong>public_only</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, only the public key will be returned.</p></li>
 <li><p><strong>keypath</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytearray</span></code>, <span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span>]</span>) – BIP32-style string (e.g. “m/44’/60’/0’/0/0”) or packed
-bytes. If derivation_option is CURRENT, this can be omitted.</p></li>
-<li><p><strong>make_current</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, updates the card’s current derivation path.</p></li>
-<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.DerivationSource" title="keycard.constants.DerivationSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">DerivationSource</span></code></a></span>) – Which node to derive from: MASTER, PARENT, or CURRENT.</p></li>
+bytes. If derivation_option is CURRENT, this can be omitted.
+A string says where it starts: “m/0” at the master key,
+“../0” at the parent of the current key, “./0” or “0” at
+the current key. Applet 4.0 and later export from the
+master key only.</p></li>
+<li><p><strong>make_current</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – If True, updates the card’s current derivation path
+(not on applet 4.0 and later, which keep no current key).</p></li>
+<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.DerivationSource" title="keycard.constants.DerivationSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">DerivationSource</span></code></a></span>) – Where a path in bytes starts: MASTER, PARENT, or
+CURRENT.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2083,6 +2354,10 @@ bytes. If derivation_option is CURRENT, this can be omitted.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.exported_key.ExportedKey" title="keycard.parsing.exported_key.ExportedKey"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExportedKey</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If a key is to be made current on applet 4.0
+    or later.</p>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -2225,7 +2500,9 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="keycard.KeyCard.get_key_path">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_key_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#keycard.KeyCard.get_key_path" title="Link to this definition">¶</a></dt>
-<dd><p>Returns the current key derivation path from the card.</p>
+<dd><p>Returns the current key derivation path from the card. Applet 4.0
+and later keep no current key, so this raises InvalidStateError
+there.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>List of 32-bit integers representing the key path.</p>
@@ -2234,7 +2511,7 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dd class="field-even"><p>list of int</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>RuntimeError</strong> – If the secure session is not open.</p>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the secure session is not open.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2242,7 +2519,9 @@ Applets before 4.0 return at most the first 223 bytes.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.KeyCard.ident">
 <span class="sig-name descname"><span class="pre">ident</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">challenge</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.ident" title="Link to this definition">¶</a></dt>
-<dd><p>Sends an identity challenge to the card.</p>
+<dd><p>Sends an identity challenge to the card, through the secure channel
+when one is open. Applet 4.0 and later have no such command: there
+the identity is in <code class="docutils literal notranslate"><span class="pre">identity_certificate</span></code> after <code class="docutils literal notranslate"><span class="pre">select()</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>challenge</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – A challenge (nonce or data) to send to the
@@ -2253,6 +2532,9 @@ card. If None, a random 32-byte challenge is generated.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the applet is 4.0 or later.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2283,7 +2565,8 @@ cards take none; the channel is opened if needed and stays open.</p>
 <li><p><strong>pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – The 6-digit PIN.</p></li>
 <li><p><strong>puk</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – The 12-digit PUK.</p></li>
 <li><p><strong>pairing_secret</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span>]</span>) – The pairing secret (Secure Channel V1 only).</p></li>
-<li><p><strong>pin_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PIN attempts, 2 to 10 (default 3).</p></li>
+<li><p><strong>pin_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PIN attempts, 2 to 10 on Secure Channel V1
+and 2 to 6 on V2 (default 3).</p></li>
 <li><p><strong>puk_retries</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – PUK attempts, 3 to 12 (default 5).</p></li>
 <li><p><strong>alt_pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span>) – Optional 6-digit Alternate PIN.</p></li>
 </ul>
@@ -2376,9 +2659,12 @@ cards take none; the channel is opened if needed and stays open.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>key_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.constants.LoadKeyType" title="keycard.constants.LoadKeyType"><code class="xref py py-class docutils literal notranslate"><span class="pre">LoadKeyType</span></code></a></span>) – Key type</p></li>
-<li><p><strong>public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional ECC public key (tag 0x80).</p></li>
-<li><p><strong>private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – ECC private key (tag 0x81).</p></li>
-<li><p><strong>chain_code</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional chain code (tag 0x82, only for extended key).</p></li>
+<li><p><strong>public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Optional 65-byte ECC public key of the private key
+(tag 0x80).</p></li>
+<li><p><strong>private_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 32-byte ECC private key (tag 0x81), for key_type
+ECC and EXTENDED_ECC.</p></li>
+<li><p><strong>chain_code</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 32-byte chain code (tag 0x82), for key_type
+EXTENDED_ECC only, which needs it.</p></li>
 <li><p><strong>bip39_seed</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – 16 to 64-byte binary seed (only for key_type
 BIP39_SEED, or LEE_SEED to also derive the LEE keys on
 applet 4.0).</p></li>
@@ -2389,6 +2675,10 @@ applet 4.0).</p></li>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>UID of the loaded key (SHA-256 of public key).</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If an argument does not fit the key type or has the
+    wrong length, or the public key is not the private key’s.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2418,6 +2708,7 @@ applet 4.0).</p></li>
 assigned) and run MUTUALLY AUTHENTICATE. Secure Channel V2 cards need
 an Identity Certificate signed by one of <code class="docutils literal notranslate"><span class="pre">ca_public_keys</span></code>, or an
 Identity Key in <code class="docutils literal notranslate"><span class="pre">trusted_identity_keys</span></code>.</p>
+<p>A session that was open ends, also when this raises.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2544,11 +2835,18 @@ session and PIN state are reset.</p>
 current derived key matches this path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path (e.g., “m/44’/60’/0’/0/0”). An empty
-string disables the pinless path.</p>
+<dd class="field-odd"><p><strong>path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – BIP-32-style path from the master key (e.g.,
+“m/44’/60’/0’/0/0”). An empty string disables the
+pinless path.</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the path does not start at the master key.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2586,7 +2884,8 @@ public key.</p>
 <dt class="sig sig-object py" id="keycard.KeyCard.sign_pinless">
 <span class="sig-name descname"><span class="pre">sign_pinless</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">digest</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.sign_pinless" title="Link to this definition">¶</a></dt>
 <dd><p>Sign using the predefined PIN-less path.
-Does not require secure channel or PIN.</p>
+Does not require secure channel or PIN. Applet 4.0 and later have
+no PIN-less path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>digest</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – 32-byte hash to sign</p>
@@ -2603,7 +2902,10 @@ public key.</p>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult" title="keycard.parsing.signature_result.SignatureResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SignatureResult</span></code></a></span></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – if no PIN-less path is set</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – if no PIN-less path is set</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -2636,6 +2938,10 @@ public key.</p>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult" title="keycard.parsing.signature_result.SignatureResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SignatureResult</span></code></a></span></p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If make_current is set on applet 4.0 or
+    later.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -2649,7 +2955,8 @@ public key.</p>
 <dt>A dictionary with:</dt><dd><ul class="simple">
 <li><p>pin_retry_count (int)</p></li>
 <li><p>puk_retry_count (int)</p></li>
-<li><p>initialized (bool)</p></li>
+<li><p>has_master_key (bool): whether a key is loaded; whether
+the card is initialized is <code class="docutils literal notranslate"><span class="pre">is_initialized</span></code></p></li>
 </ul>
 </dd>
 </dl>
@@ -2659,7 +2966,7 @@ public key.</p>
 <dd class="field-even"><p>dict</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>RuntimeError</strong> – If the secure session is not open.</p>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the secure session is not open.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2689,16 +2996,22 @@ NDEF from applet 3.2).</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.KeyCard.unblock_pin">
 <span class="sig-name descname"><span class="pre">unblock_pin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">puk</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new_pin</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.unblock_pin" title="Link to this definition">¶</a></dt>
-<dd><p>Unblocks the user PIN using the provided PUK and sets a new PIN.</p>
+<dd><p>Unblocks the user PIN using the provided PUK and sets a new PIN.
+The card leaves the new PIN verified. After a wrong PUK the number
+of tries left is in <code class="docutils literal notranslate"><span class="pre">puk_tries_left</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>puk_and_pin</strong> (<em>str</em><em> | </em><em>bytes</em>) – Concatenation of PUK (12 digits) +
-new PIN (6 digits)</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>puk</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The PUK (12 digits).</p></li>
+<li><p><strong>new_pin</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The new PIN (6 digits).</p></li>
+</ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>ValueError</strong> – If the format is invalid.</p></li>
-<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns an error.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.PUKBlockedError" title="keycard.exceptions.PUKBlockedError"><strong>PUKBlockedError</strong></a> – If the PUK has no tries left.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns an error; 63Cx for a wrong PUK,
+    6985 while the PIN is not blocked.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -2734,13 +3047,17 @@ new PIN (6 digits)</p>
 </dd>
 </dl>
 <p>A failed attempt also clears a previous verification, as it does on
-the card.</p>
+the card. After a wrong PIN the number of tries left is in
+<code class="docutils literal notranslate"><span class="pre">pin_tries_left</span></code>, which is None until then and after a right PIN.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>True if PIN is valid, otherwise False.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#keycard.exceptions.PINBlockedError" title="keycard.exceptions.PINBlockedError"><strong>PINBlockedError</strong></a> – If the PIN has no tries left.</p>
 </dd>
 </dl>
 </dd></dl>
