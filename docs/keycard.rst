@@ -47,6 +47,14 @@ keycard.exceptions module
    :show-inheritance:
    :undoc-members:
 
+keycard.ident\_applet module
+----------------------------
+
+.. automodule:: keycard.ident_applet
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 keycard.keycard module
 ----------------------
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `keycard.ident_applet.IdentApplet` talks to the Ident applet, which gives a card its Identity Certificate: `select()` returns the certificate or `None`, and `store(certificate, private_key)` stores one with the private key of its Identity Key, after checking that the two belong together. `create_identity(ca_private_key)` makes both. `tools/load_test_identity.py` and the simulator tests use them
+
 ### Fixed
 
 - `init` took `pin_retries` of 7 to 10 on a Secure Channel V2 card, which applets 4.0 and 4.0.1 answer with 6F00; it now raises `ValueError` above 6 there

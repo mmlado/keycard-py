@@ -3,10 +3,9 @@ import struct
 
 from keycard import constants
 from keycard.apdu import APDUResponse
+from keycard.ident_applet import IdentApplet, create_identity
 
-from tests.identity_helpers import make_card_identity
-
-IDENT_AID = bytes.fromhex('A00000080400010401')
+from tests.identity_helpers import TEST_CA_PRIVATE_KEY
 
 
 class SimulatorTransport:
@@ -23,6 +22,10 @@ class SimulatorTransport:
         answer = self.answers.read(length + 2)
         return APDUResponse(answer[:-2], int.from_bytes(answer[-2:], 'big'))
 
+    def new_card(self) -> None:
+        """Swaps in a card that nothing was done to."""
+        assert self.send_apdu(b'').status_word == constants.SW_SUCCESS
+
     def disconnect(self) -> None:
         self.answers.close()
         self.socket.close()
@@ -30,19 +33,9 @@ class SimulatorTransport:
 
 def store_identity(transport: SimulatorTransport) -> None:
     """Gives a card without an Identity Certificate one from the Test CA."""
-    select = bytes([
-        constants.CLAISO7816, constants.INS_SELECT, 0x04, 0x00,
-        len(IDENT_AID)]) + IDENT_AID
-    if transport.send_apdu(select).data:
-        return
-
-    identity = make_card_identity()
-    private_key = identity.private_key.private_numbers().private_value
-    data = identity.certificate + private_key.to_bytes(32, 'big')
-    stored = transport.send_apdu(bytes([
-        constants.CLA_PROPRIETARY, constants.INS_STORE_DATA, 0x00, 0x00,
-        len(data)]) + data)
-    assert stored.status_word == constants.SW_SUCCESS
+    applet = IdentApplet(transport)
+    if applet.select() is None:
+        applet.store(*create_identity(TEST_CA_PRIVATE_KEY.to_bytes(32, 'big')))
 
 
 def connect(address: str) -> SimulatorTransport:

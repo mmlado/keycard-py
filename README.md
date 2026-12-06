@@ -83,6 +83,20 @@ card = KeyCard(ca_public_keys=[
 ])
 ```
 
+A new card has no Identity Certificate, and applet 4.x answers nothing until it has one. The Ident applet on the card takes one, once, with the private key of its Identity Key:
+
+```python
+from keycard.ident_applet import IdentApplet, create_identity
+from keycard.transport import Transport
+
+applet = IdentApplet(Transport())
+if applet.select() is None:  # the certificate, or None
+    certificate, private_key = create_identity(ca_private_key)
+    applet.store(certificate, private_key)
+```
+
+Selecting the Ident applet deselects the Keycard applet, so call `card.select()` again afterwards.
+
 ### Open a secure channel: applet 3.x
 
 3.x cards need a pairing, a shared key stored in one of the card's pairing slots. Pair once with the pairing secret set at `init`, and keep the result for later sessions:
