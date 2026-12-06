@@ -158,10 +158,19 @@ def test_v2_rejects_removed_derivation_options(verified_keycard):
         pytest.skip('applet 4.0 only')
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
 
-    with pytest.raises(APDUError):
+    with pytest.raises(InvalidStateError):
         keycard.sign_with_path(DIGEST, 'm/0', make_current=True)
-    with pytest.raises(APDUError):
+    with pytest.raises(InvalidStateError):
         keycard.sign_pinless(DIGEST)
+    with pytest.raises(InvalidStateError):
+        keycard.export_key(
+            DerivationOption.DERIVE, True, 'm/0', make_current=True)
+    with pytest.raises(InvalidStateError):
+        keycard.get_key_path
+    assert keycard.is_secure_channel_open
+
+    current = keycard.export_current_key(public_only=True)
+    assert current.public_key == master_public_key(SEED)
 
 
 def test_lee_keys(verified_keycard):

@@ -207,7 +207,9 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 | Current key, `derive_key`, PIN-less signing | Yes | No |
 | Schnorr, LEE, BIP-85, ECDH, GET CHALLENGE | No | Yes |
 
-Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word. The pairing calls raise `InvalidStateError` on 4.x.
+Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `InvalidStateError`.
+
+Calls that 4.x does not have raise `InvalidStateError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, and `sign_with_path` or `export_key` with `make_current=True`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 
