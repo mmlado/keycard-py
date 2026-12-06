@@ -1,7 +1,15 @@
 import pytest
+from keycard import constants
 from keycard.commands.export_key import export_key
-from keycard.constants import DerivationOption, DerivationSource
+from keycard.constants import (
+    DerivationOption,
+    DerivationSource,
+    KeyExportOption,
+)
 from keycard.parsing.exported_key import ExportedKey
+from keycard.parsing.keypath import KeyPath
+
+KEY_TEMPLATE = b'\xA1\x43\x80\x41\x04' + b'\x01' * 64
 
 
 def test_export_key_success_public_only(card):
@@ -98,3 +106,68 @@ def test_export_key_missing_keypair_template(card):
             make_current=False,
             source=DerivationSource.MASTER
         )
+
+
+@pytest.mark.parametrize('path, source', [
+    ('./0', 0x80), ('../0', 0x40), ('0', 0x80), ('m/0', 0x00)])
+def test_export_key_takes_source_from_path_string(card, path, source):
+    card.version = (3, 2)
+    card.send_secure_apdu.return_value = KEY_TEMPLATE
+
+    export_key(card, DerivationOption.DERIVE, True, path)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_EXPORT_KEY,
+        p1=DerivationOption.DERIVE | source,
+        p2=KeyExportOption.PUBLIC_ONLY,
+        data=KeyPath(path).data,
+    )
+
+
+def test_export_key_source_agrees_with_path_string(card):
+    card.version = (3, 2)
+    card.send_secure_apdu.return_value = KEY_TEMPLATE
+
+    export_key(
+        card, DerivationOption.DERIVE, True, '0',
+        source=DerivationSource.CURRENT)
+
+    assert card.send_secure_apdu.call_args.kwargs['p1'] == 0x81
+
+
+@pytest.mark.parametrize('path, source', [
+    ('m/0', DerivationSource.CURRENT),
+    ('./0', DerivationSource.PARENT),
+    ('../0', DerivationSource.CURRENT),
+])
+def test_export_key_source_differs_from_path_string(card, path, source):
+    card.version = (3, 2)
+
+    with pytest.raises(ValueError, match='starts at'):
+        export_key(card, DerivationOption.DERIVE, True, path, source=source)
+
+    card.send_secure_apdu.assert_not_called()
+
+
+@pytest.mark.parametrize('path, source', [
+    ('./0', DerivationSource.MASTER),
+    ('../0', DerivationSource.MASTER),
+    ('0', DerivationSource.MASTER),
+    (bytes(4), DerivationSource.CURRENT),
+])
+def test_export_key_on_applet_4_starts_at_master(card, path, source):
+    card.version = (4, 0)
+
+    with pytest.raises(ValueError, match='start at m'):
+        export_key(card, DerivationOption.DERIVE, True, path, source=source)
+
+    card.send_secure_apdu.assert_not_called()
+
+
+def test_export_key_on_applet_4_from_master(card):
+    card.version = (4, 0)
+    card.send_secure_apdu.return_value = KEY_TEMPLATE
+
+    export_key(card, DerivationOption.DERIVE, True, 'm/0')
+
+    assert card.send_secure_apdu.call_args.kwargs['p1'] == 0x01

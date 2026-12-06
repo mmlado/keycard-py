@@ -13,7 +13,7 @@ from ecdsa import SECP256k1, VerifyingKey
 from ecdsa.ellipticcurve import INFINITY
 
 from keycard.constants import DerivationOption, LoadKeyType, SigningAlgorithm
-from keycard.exceptions import APDUError
+from keycard.exceptions import APDUError, InvalidStateError
 from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelVersion
 
@@ -131,7 +131,7 @@ def test_sign_schnorr(verified_keycard):
     path = "m/86'/0'/0'/0/0"
 
     if not is_v2(keycard):
-        with pytest.raises(APDUError):
+        with pytest.raises(InvalidStateError):
             keycard.sign_with_path(DIGEST, path, algorithm=SCHNORR)
         return
 
