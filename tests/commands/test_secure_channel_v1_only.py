@@ -2,7 +2,7 @@ import pytest
 
 from keycard import commands
 from keycard.constants import DerivationOption, PinType
-from keycard.exceptions import APDUError, InvalidStateError
+from keycard.exceptions import APDUError, UnsupportedByAppletError
 
 from tests.states import card_state
 
@@ -40,7 +40,7 @@ def test_secure_channel_v1_calls_refused_on_v2_without_sending(
 ):
     card.state = state()
 
-    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
         call(card)
 
     card.send_apdu.assert_not_called()

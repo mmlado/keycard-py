@@ -42,9 +42,9 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
         SecureChannel: The open channel.
 
     Raises:
-        InvalidStateError: If the card is not selected, or a V1 card has no
-            pairing or is not initialized.
-        NotSelectedError: If a V1 card reported no public key.
+        NotSelectedError: If the card is not selected, or a Secure Channel
+            V1 card reported no public key.
+        InvalidStateError: If a V1 card has no pairing or is not initialized.
         UntrustedCardError: If a V2 card is not trusted.
         InvalidResponseError: If the handshake does not verify.
         APDUError: If the card returns a failure status word.

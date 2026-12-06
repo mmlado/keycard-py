@@ -2,7 +2,7 @@ import pytest
 
 from keycard import constants
 from keycard.commands import export_lee
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import InvalidResponseError, PINNotVerifiedError
 from keycard.parsing.keypath import KeyPath
 from keycard.parsing.lee_keys import LeeKeys
 
@@ -84,5 +84,5 @@ def test_export_lee_missing_or_short_key(card, response):
 def test_export_lee_requires_pin(card):
     card.state = card_state(version=(4, 0), pin=False)
 
-    with pytest.raises(InvalidStateError, match='PIN'):
+    with pytest.raises(PINNotVerifiedError, match='PIN'):
         export_lee(card)

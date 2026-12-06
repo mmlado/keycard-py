@@ -2,7 +2,14 @@ import pytest
 from keycard.card_interface import CardInterface
 from keycard.card_state import CardState
 from keycard.preconditions import Need, check, requires
-from keycard.exceptions import InvalidStateError
+from keycard.exceptions import (
+    InvalidStateError,
+    NotInitializedError,
+    NotSelectedError,
+    PINNotVerifiedError,
+    SecureChannelNotOpenError,
+    UnsupportedByAppletError,
+)
 
 from tests.states import card_state
 
@@ -80,6 +87,22 @@ def test_need_fails(need, state, message):
     with pytest.raises(InvalidStateError) as exc:
         check(state, need)
     assert str(exc.value) == message
+
+
+@pytest.mark.parametrize('need, state, error', [
+    (Need.SELECTED, unselected(), NotSelectedError),
+    (Need.INITIALIZED, card_state(initialized=False), NotInitializedError),
+    (Need.SECURE_CHANNEL, channel_closed(), SecureChannelNotOpenError),
+    (Need.PIN_VERIFIED, pin_rejected(), PINNotVerifiedError),
+    (Need.SECURE_CHANNEL_V1, card_state(version=(4, 0)),
+     UnsupportedByAppletError),
+])
+def test_need_raises_its_own_error(need, state, error):
+    with pytest.raises(error) as exc:
+        check(state, need)
+    assert type(exc.value) is error
+    with pytest.raises(InvalidStateError):
+        command(need)(DummyCard(state))
 
 
 def test_secure_channel_v1_fails_on_v2_card():

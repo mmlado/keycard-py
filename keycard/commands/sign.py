@@ -3,7 +3,7 @@ from typing import Optional
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
-from ..exceptions import InvalidResponseError, InvalidStateError
+from ..exceptions import InvalidResponseError, UnsupportedByAppletError
 from ..parsing import tlv
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
@@ -108,7 +108,7 @@ def sign(
             raise ValueError("Tweak must be exactly 32 bytes")
         # An older applet reads the tweak as path and signs with ECDSA.
         if channel_version(card.state.version) != SecureChannelVersion.V2:
-            raise InvalidStateError(
+            raise UnsupportedByAppletError(
                 "Schnorr signatures need applet 4.0 or later")
     elif tweak is not None:
         raise ValueError("A tweak is only used with Schnorr signatures")

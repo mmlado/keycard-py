@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard import constants
 from keycard.commands import ecdh
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import InvalidResponseError, PINNotVerifiedError
 from keycard.parsing.keypath import KeyPath
 
 from tests.states import card_state
@@ -81,5 +81,5 @@ def test_ecdh_rejects_short_response(card):
 def test_ecdh_requires_pin(card):
     card.state = card_state(version=(4, 0), pin=False)
 
-    with pytest.raises(InvalidStateError, match='PIN'):
+    with pytest.raises(PINNotVerifiedError, match='PIN'):
         ecdh(card, PUBLIC_KEY, PATH)

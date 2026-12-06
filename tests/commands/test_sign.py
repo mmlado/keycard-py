@@ -16,7 +16,11 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard.commands.sign import sign
 from keycard import constants
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import (
+    InvalidResponseError,
+    PINNotVerifiedError,
+    UnsupportedByAppletError,
+)
 from keycard.parsing.keypath import KeyPath
 
 from tests.states import card_state
@@ -102,7 +106,7 @@ def test_sign_requires_pin(card):
     card.state = card_state(pin=False)
     digest = b'\xCC' * 32
 
-    with pytest.raises(InvalidStateError, match="PIN verification"):
+    with pytest.raises(PINNotVerifiedError, match="PIN verification"):
         sign(card, digest)
 
 
@@ -293,7 +297,7 @@ def test_sign_ecdsa_rejects_tweak(card):
 def test_sign_schnorr_needs_applet_4(card):
     card.state = card_state(version=(3, 2))
 
-    with pytest.raises(InvalidStateError, match='applet 4.0'):
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
         sign(card, bytes(32), p1=constants.DerivationOption.DERIVE,
              p2=SCHNORR, derivation_path='m')
 

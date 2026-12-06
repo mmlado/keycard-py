@@ -3,7 +3,7 @@ from typing import Optional
 
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import InvalidStateError
+from ..exceptions import UnsupportedByAppletError
 from ..parsing.identity import parse
 from ..preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
@@ -30,7 +30,7 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
         APDUError: If the response status word is not successful (0x9000).
     '''
     if channel_version(card.state.version) == SecureChannelVersion.V2:
-        raise InvalidStateError(
+        raise UnsupportedByAppletError(
             'Applet 4.0 and later have no IDENTIFY CARD: the identity is in '
             'KeyCard.identity_certificate after select(), and is checked '
             'when the secure channel opens')

@@ -13,7 +13,7 @@ from ecdsa import SECP256k1, VerifyingKey
 from ecdsa.ellipticcurve import INFINITY
 
 from keycard.constants import DerivationOption, LoadKeyType, SigningAlgorithm
-from keycard.exceptions import APDUError, InvalidStateError
+from keycard.exceptions import APDUError, UnsupportedByAppletError
 from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelVersion
 
@@ -131,7 +131,7 @@ def test_sign_schnorr(verified_keycard):
     path = "m/86'/0'/0'/0/0"
 
     if not is_v2(keycard):
-        with pytest.raises(InvalidStateError):
+        with pytest.raises(UnsupportedByAppletError):
             keycard.sign_with_path(DIGEST, path, algorithm=SCHNORR)
         return
 
@@ -158,14 +158,14 @@ def test_v2_rejects_removed_derivation_options(verified_keycard):
         pytest.skip('applet 4.0 only')
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
 
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.sign_with_path(DIGEST, 'm/0', make_current=True)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.sign_pinless(DIGEST)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.export_key(
             DerivationOption.DERIVE, True, 'm/0', make_current=True)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(UnsupportedByAppletError):
         keycard.get_key_path
     assert keycard.is_secure_channel_open
 

@@ -5,8 +5,9 @@ from keycard import CardState, constants
 from keycard.apdu import APDUResponse
 from keycard.exceptions import (
     APDUError,
-    InvalidStateError,
     PINBlockedError,
+    SecureChannelNotOpenError,
+    UnsupportedByAppletError,
     WrongPINError,
     WrongPUKError,
 )
@@ -227,7 +228,7 @@ def test_transport_error_closes_v1_session():
         kc.status
 
     assert not kc.is_secure_channel_open
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(SecureChannelNotOpenError):
         kc.status
     transport.send_apdu.assert_called_once()
 
@@ -235,7 +236,7 @@ def test_transport_error_closes_v1_session():
 def test_send_secure_apdu_requires_open_channel():
     kc = KeyCard(MagicMock())
 
-    with pytest.raises(InvalidStateError, match='not established'):
+    with pytest.raises(SecureChannelNotOpenError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
 
 
@@ -243,7 +244,7 @@ def test_send_secure_apdu_requires_a_channel_that_is_open():
     kc = KeyCard(MagicMock())
     kc.state.channel_opened(MagicMock(is_open=False))
 
-    with pytest.raises(InvalidStateError, match='not established'):
+    with pytest.raises(SecureChannelNotOpenError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
 
 
@@ -254,7 +255,7 @@ def test_status_after_the_channel_closed_raises():
     kc.state.pin_verified()
     kc.state.channel_opened(MagicMock(is_open=False))
 
-    with pytest.raises(InvalidStateError, match='Secure Channel'):
+    with pytest.raises(SecureChannelNotOpenError, match='Secure Channel'):
         kc.status
 
     transport.send_apdu.assert_not_called()
@@ -265,7 +266,7 @@ def test_status_requires_open_channel(name):
     transport = MagicMock()
     kc = KeyCard(transport)
 
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(SecureChannelNotOpenError):
         getattr(kc, name)
 
     transport.send_apdu.assert_not_called()
@@ -424,7 +425,7 @@ def test_secure_channel_version(version, expected):
 def test_v1_operations_raise_on_v2(method, args):
     kc = _card_with_version(4, 0)
 
-    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
         getattr(kc, method)(*args)
 
     kc.transport.send_apdu.assert_not_called()
@@ -447,7 +448,7 @@ def test_v1_options_raise_on_v2_before_other_needs(call, initialized):
     kc.state.selected(application_info((4, 0), initialized=initialized))
     kc.state.channel_opened(open_session())
 
-    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
         call(kc)
 
     kc.transport.send_apdu.assert_not_called()

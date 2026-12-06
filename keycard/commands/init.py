@@ -46,8 +46,8 @@ def init(
         alt_pin: Optional 6-digit Alternate PIN.
 
     Raises:
-        NotSelectedError: If a Secure Channel V1 card reported no public key.
-        InvalidStateError: If the card is not selected.
+        NotSelectedError: If the card is not selected, or a Secure Channel
+            V1 card reported no public key.
         ValueError: If the pairing secret is missing on V1, given on V2, or a
             parameter is out of range.
         APDUError: If the card returns a failure status word.

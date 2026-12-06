@@ -6,8 +6,11 @@ from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
+    NotInitializedError,
     PINBlockedError,
     PUKBlockedError,
+    SecureChannelNotOpenError,
+    UnsupportedByAppletError,
     UntrustedCardError,
     WrongPUKError,
 )
@@ -137,7 +140,7 @@ def test_verify_pin_failing_otherwise_keeps_the_tries_left():
 
     with pytest.raises(ConnectionError):
         keycard.verify_pin(PIN)
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(SecureChannelNotOpenError):
         keycard.verify_pin(PIN)
 
     assert keycard.pin_tries_left == 2
@@ -217,7 +220,7 @@ def test_transport_error_closes_the_channel():
 
     assert not keycard.is_secure_channel_open
     sent = transport.sent
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(SecureChannelNotOpenError):
         keycard.status
     assert transport.sent == sent
 
@@ -332,7 +335,7 @@ def test_pairing_operations_raise_on_v2(method, args):
     card = V4Card()
     keycard = keycard_for(card)
 
-    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
         getattr(keycard, method)(*args)
 
     assert card.channel is None
@@ -362,7 +365,7 @@ def test_calls_applet_4_does_not_have_raise_on_v2(call):
     keycard.verify_pin(PIN)
     sent = transport.sent
 
-    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
         call(keycard)
 
     assert transport.sent == sent
@@ -421,7 +424,7 @@ def test_card_before_init_refuses_secured_commands(command):
     # The applet answers VERIFY PIN with a success before INIT.
     keycard.state.pin_verified()
 
-    with pytest.raises(InvalidStateError, match='Card Initialization'):
+    with pytest.raises(NotInitializedError, match='Card Initialization'):
         command(keycard)
 
     assert card.inner_apdus == []

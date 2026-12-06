@@ -9,8 +9,8 @@ from .card_interface import CardInterface
 from .card_state import CardState
 from .exceptions import (
     APDUError,
-    InvalidStateError,
     PINBlockedError,
+    SecureChannelNotOpenError,
     WrongPINError,
     WrongPUKError,
 )
@@ -959,7 +959,8 @@ class KeyCard(CardInterface):
     ) -> bytes:
         session = self._state.session
         if session is None or not session.is_open:
-            raise InvalidStateError('Secure channel not established')
+            raise SecureChannelNotOpenError(
+                'Secure channel not established')
 
         apdu = session.wrap(ins, p1, p2, data)
         try:

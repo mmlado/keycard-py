@@ -5,7 +5,7 @@ import pytest
 
 from keycard import constants
 from keycard.commands.ident import ident
-from keycard.exceptions import InvalidStateError
+from keycard.exceptions import UnsupportedByAppletError
 
 from tests.states import card_state
 
@@ -46,7 +46,7 @@ def test_ident_through_an_open_channel(card, parse):
 def test_ident_raises_on_secure_channel_v2(card, parse, channel_open):
     card.state = card_state(version=(4, 0), channel=channel_open)
 
-    with pytest.raises(InvalidStateError, match='identity_certificate'):
+    with pytest.raises(UnsupportedByAppletError, match='identity_certificate'):
         ident(card, CHALLENGE)
 
     card.send_apdu.assert_not_called()

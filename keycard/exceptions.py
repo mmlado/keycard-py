@@ -18,18 +18,6 @@ class InvalidResponseError(KeyCardError):
     pass
 
 
-class NotInitializedError(KeyCardError):
-    """Raised when trying to use card public key before select()."""
-
-    pass
-
-
-class NotSelectedError(KeyCardError):
-    """Raised when trying to use card before select()."""
-
-    pass
-
-
 class TransportError(KeyCardError):
     """Raised there are no readers"""
     pass
@@ -44,6 +32,26 @@ class InvalidStateError(KeyCardError):
     """Raised when a precondition is not met."""
     def __init__(self, message: str):
         super().__init__(message)
+
+
+class NotSelectedError(InvalidStateError):
+    """Raised when the card is not selected."""
+
+
+class NotInitializedError(InvalidStateError):
+    """Raised when the card is not initialized."""
+
+
+class SecureChannelNotOpenError(InvalidStateError):
+    """Raised when a command needs an open secure channel."""
+
+
+class PINNotVerifiedError(InvalidStateError):
+    """Raised when a command needs a verified PIN."""
+
+
+class UnsupportedByAppletError(InvalidStateError):
+    """Raised for a command or option the card's applet does not have."""
 
 
 class UntrustedCardError(KeyCardError):

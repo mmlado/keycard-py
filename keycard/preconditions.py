@@ -2,7 +2,13 @@ from enum import Enum, auto
 from functools import wraps
 from typing import Callable, TypeVar, ParamSpec, cast
 
-from .exceptions import InvalidStateError
+from .exceptions import (
+    NotInitializedError,
+    NotSelectedError,
+    PINNotVerifiedError,
+    SecureChannelNotOpenError,
+    UnsupportedByAppletError,
+)
 from .card_interface import CardInterface
 from .card_state import CardState
 from .secure_channel import SecureChannelVersion, channel_version
@@ -39,26 +45,28 @@ def check(
             message.
 
     Raises:
-        InvalidStateError: If the state does not meet the need.
+        InvalidStateError: If the state does not meet the need; the
+            subclass says which.
     '''
     if need is Need.SELECTED:
         if not state.is_selected:
-            raise InvalidStateError(NOT_SELECTED)
+            raise NotSelectedError(NOT_SELECTED)
     elif need is Need.INITIALIZED:
         if not state.is_initialized:
-            raise InvalidStateError(NOT_INITIALIZED)
+            raise NotInitializedError(NOT_INITIALIZED)
     elif need is Need.SECURE_CHANNEL:
         if not state.is_secure_channel_open:
-            raise InvalidStateError('Secure Channel must be satisfied.')
+            raise SecureChannelNotOpenError(
+                'Secure Channel must be satisfied.')
         # Applet 4.x answers most commands before INIT with an empty success.
         check(state, Need.INITIALIZED)
     elif need is Need.PIN_VERIFIED:
         if not state.is_pin_verified:
-            raise InvalidStateError('PIN verification must be satisfied.')
+            raise PINNotVerifiedError('PIN verification must be satisfied.')
         check(state, Need.INITIALIZED)
     elif need is Need.SECURE_CHANNEL_V1:
         if channel_version(state.version) != SecureChannelVersion.V1:
-            raise InvalidStateError(
+            raise UnsupportedByAppletError(
                 f'{operation} requires Secure Channel V1')
 
 

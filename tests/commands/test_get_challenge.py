@@ -2,7 +2,7 @@ import pytest
 
 from keycard import constants
 from keycard.commands import get_challenge
-from keycard.exceptions import InvalidResponseError, InvalidStateError
+from keycard.exceptions import InvalidResponseError, SecureChannelNotOpenError
 
 from tests.states import card_state
 
@@ -35,7 +35,7 @@ def test_get_challenge_without_channel_on_v1(card, length):
 def test_get_challenge_requires_secure_channel_on_v2(card):
     card.state = card_state(version=(4, 0), channel=False, pin=False)
 
-    with pytest.raises(InvalidStateError, match='Secure Channel'):
+    with pytest.raises(SecureChannelNotOpenError, match='Secure Channel'):
         get_challenge(card, 32)
 
     card.send_apdu.assert_not_called()
