@@ -11,6 +11,8 @@ from keycard.exceptions import (
 )
 from keycard import constants
 
+from tests.states import card_state
+
 
 def test_verify_pin_success(card):
     assert verify_pin(card, '1234') is True
@@ -45,11 +47,16 @@ def test_verify_pin_wrong_tells_the_tries_left(card):
 def test_verify_pin_writes_nothing_to_the_card(sw):
     # spec_set, not spec: a write to the card raises AttributeError.
     card = Mock(spec_set=CardInterface)
+    card.state = card_state()
     if sw is not None:
         card.send_secure_apdu.side_effect = APDUError(sw)
 
     with contextlib.suppress(APDUError):
         verify_pin(card, '1234')
+
+    assert card.state.is_pin_verified
+    assert (card.state.pin_tries_left, card.state.puk_tries_left) == (
+        None, None)
 
 
 def test_verify_pin_blocked(card):

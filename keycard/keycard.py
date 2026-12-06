@@ -6,6 +6,7 @@ from . import commands
 from .apdu import APDUResponse
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
 from .card_interface import CardInterface
+from .card_state import CardState
 from .exceptions import (
     APDUError,
     InvalidStateError,
@@ -60,14 +61,7 @@ class KeyCard(CardInterface):
         )
         self.trusted_identity_keys: list[bytes] = list(
             trusted_identity_keys or [])
-        self.card_public_key: Optional[bytes] = None
-        self.pairing: Optional[Pairing] = None
-        self.session: Optional[SecureChannel] = None
-        self._is_pin_verified: bool = False
-        self._is_initialized: bool = False
-        self._application_info: Optional[ApplicationInfo] = None
-        self.pin_tries_left: Optional[int] = None
-        self.puk_tries_left: Optional[int] = None
+        self._state = CardState()
 
     def __enter__(self) -> 'KeyCard':
         self.transport.connect()
@@ -83,6 +77,16 @@ class KeyCard(CardInterface):
             self.transport.disconnect()
 
     @property
+    def state(self) -> CardState:
+        '''
+        What is known of the card, from SELECT and the later commands.
+
+        Returns:
+            CardState: The card's state.
+        '''
+        return self._state
+
+    @property
     def is_selected(self) -> bool:
         '''
         Checks if the Keycard applet has been selected.
@@ -90,17 +94,7 @@ class KeyCard(CardInterface):
         Returns:
             bool: True if a card is selected, False otherwise.
         '''
-        return self._application_info is not None
-
-    @property
-    def is_session_open(self) -> bool:
-        '''
-        Checks if a secure session is currently open.
-
-        Returns:
-            bool: True if a secure session is established, False otherwise.
-        '''
-        return self.session is not None
+        return self._state.is_selected
 
     @property
     def is_secure_channel_open(self) -> bool:
@@ -110,7 +104,7 @@ class KeyCard(CardInterface):
         Returns:
             bool: True if a secure channel is established, False otherwise.
         '''
-        return self.session is not None and self.session.is_open
+        return self._state.is_secure_channel_open
 
     @property
     def is_initialized(self) -> bool:
@@ -120,7 +114,7 @@ class KeyCard(CardInterface):
         Returns:
             bool: True if the Keycard is initialized, False otherwise.
         '''
-        return self._is_initialized
+        return self._state.is_initialized
 
     @property
     def is_pin_verified(self) -> bool:
@@ -130,7 +124,7 @@ class KeyCard(CardInterface):
         Returns:
             bool: True if the PIN is verified, False otherwise.
         '''
-        return self._is_pin_verified
+        return self._state.is_pin_verified
 
     @property
     def version(self) -> tuple[int, int]:
@@ -138,14 +132,10 @@ class KeyCard(CardInterface):
         Retuns tuple with major and minor version number
 
         Returns:
-            [int, int]: [major_version, minor_version]
+            [int, int]: [major_version, minor_version], (0, 0) before
+                select().
         '''
-        if not self._application_info:
-            return (0, 0)
-        return (
-            self._application_info.version_major,
-            self._application_info.version_minor
-        )
+        return self._state.version
 
     @property
     def secure_channel_version(self) -> Optional[SecureChannelVersion]:
@@ -156,9 +146,9 @@ class KeyCard(CardInterface):
             SecureChannelVersion: V2 from applet 4.0, V1 before, or None
                 before select().
         '''
-        if self._application_info is None:
+        if not self._state.is_selected:
             return None
-        return channel_version(self.version)
+        return channel_version(self._state.version)
 
     @property
     def identity_certificate(self) -> Optional[bytes]:
@@ -168,9 +158,65 @@ class KeyCard(CardInterface):
         Returns:
             bytes: The 98-byte certificate, or None.
         '''
-        if self._application_info is None:
-            return None
-        return self._application_info.identity_certificate
+        return self._state.identity_certificate
+
+    @property
+    def card_public_key(self) -> Optional[bytes]:
+        '''
+        The card's Secure Channel V1 public key from SELECT (3.x only).
+
+        Returns:
+            bytes: The public key, or None.
+        '''
+        return self._state.card_public_key
+
+    @property
+    def session(self) -> Optional[SecureChannel]:
+        '''
+        The session of the last secure channel opened, which may have closed
+        since; ``is_secure_channel_open`` tells whether it is open.
+
+        Returns:
+            SecureChannel: The session, or None.
+        '''
+        return self._state.session
+
+    @property
+    def pin_tries_left(self) -> Optional[int]:
+        '''
+        PIN tries the card allows after a wrong PIN; None until one, and
+        after a right PIN, unblock_pin(), select() or factory_reset().
+
+        Returns:
+            int: The PIN tries left, or None.
+        '''
+        return self._state.pin_tries_left
+
+    @property
+    def puk_tries_left(self) -> Optional[int]:
+        '''
+        PUK tries the card allows after a wrong PUK; None until one, and
+        after unblock_pin(), select() or factory_reset().
+
+        Returns:
+            int: The PUK tries left, or None.
+        '''
+        return self._state.puk_tries_left
+
+    @property
+    def pairing(self) -> Optional[Pairing]:
+        '''
+        The Pairing that open_secure_channel() uses on a Secure Channel V1
+        card. pair() sets it; assign a stored one for a later session.
+
+        Returns:
+            Pairing: The Pairing, or None.
+        '''
+        return self._state.pairing
+
+    @pairing.setter
+    def pairing(self, pairing: Optional[Pairing]) -> None:
+        self._state.paired(pairing)
 
     def _require_secure_channel_v1(self, operation: str) -> None:
         version = self.secure_channel_version
@@ -188,13 +234,7 @@ class KeyCard(CardInterface):
             ApplicationInfo: The card's application information.
         '''
         info = commands.select(self)
-        self._application_info = info
-        self.card_public_key = info.ecc_public_key
-        self._is_initialized = info.is_initialized
-        self.session = None
-        self._is_pin_verified = False
-        self.pin_tries_left = None
-        self.puk_tries_left = None
+        self._state.selected(info)
         return info
 
     def init(
@@ -234,7 +274,7 @@ class KeyCard(CardInterface):
             puk_retries=puk_retries,
             alt_pin=alt_pin,
         )
-        self._is_initialized = True
+        self._state.initialized()
 
     def ident(self, challenge: Optional[bytes] = None) -> bytes:
         '''
@@ -270,9 +310,13 @@ class KeyCard(CardInterface):
             UntrustedCardError: If a V2 card is not trusted.
             InvalidResponseError: If the handshake does not verify.
         '''
-        # The card drops the channel it had, also when the handshake fails.
-        self.session = None
-        self.session = commands.open_secure_channel(self)
+        try:
+            session = commands.open_secure_channel(self)
+        except BaseException:
+            # The card drops the channel it had, also when the handshake fails.
+            self._state.channel_open_failed()
+            raise
+        self._state.channel_opened(session)
 
     def mutually_authenticate(self) -> None:
         '''
@@ -305,9 +349,9 @@ class KeyCard(CardInterface):
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
         self._require_secure_channel_v1('Pairing')
-        self.pairing = Pairing(
-            *commands.pair(self, shared_secret, pairing_mode))
-        return self.pairing
+        pairing = Pairing(*commands.pair(self, shared_secret, pairing_mode))
+        self._state.paired(pairing)
+        return pairing
 
     def verify_pin(self, pin: str) -> bool:
         '''
@@ -327,17 +371,18 @@ class KeyCard(CardInterface):
         Raises:
             PINBlockedError: If the PIN has no tries left.
         '''
-        self._is_pin_verified = False
         try:
             commands.verify_pin(self, pin.encode('utf-8'))
         except PINBlockedError:
-            self.pin_tries_left = 0
+            self._state.pin_rejected(0)
             raise
         except WrongPINError as error:
-            self.pin_tries_left = error.tries_left
+            self._state.pin_rejected(error.tries_left)
             return False
-        self._is_pin_verified = True
-        self.pin_tries_left = None
+        except BaseException:
+            self._state.pin_unverified()
+            raise
+        self._state.pin_verified()
         return True
 
     @property
@@ -355,7 +400,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the secure session is not open.
         '''
-        if self.session is None:
+        if self._state.session is None:
             raise InvalidStateError('Secure session not established')
 
         return commands.get_status(self)
@@ -373,7 +418,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the secure session is not open.
         '''
-        if self.session is None:
+        if self._state.session is None:
             raise InvalidStateError('Secure session not established')
 
         self._require_secure_channel_v1('The current key path')
@@ -391,8 +436,7 @@ class KeyCard(CardInterface):
         '''
         self._require_secure_channel_v1('Unpairing')
         commands.unpair(self, index)
-        if self.pairing is not None and self.pairing.slot == index:
-            self.pairing = None
+        self._state.unpaired(index)
 
     def factory_reset(self) -> None:
         '''
@@ -406,12 +450,7 @@ class KeyCard(CardInterface):
             APDUError: If the card returns a failure status word.
         '''
         commands.factory_reset(self)
-        self.pairing = None
-        self.session = None
-        self._is_pin_verified = False
-        self._is_initialized = False
-        self.pin_tries_left = None
-        self.puk_tries_left = None
+        self._state.factory_reset_done()
 
     def generate_key(self) -> bytes:
         '''
@@ -492,17 +531,14 @@ class KeyCard(CardInterface):
         try:
             commands.unblock_pin(self, puk + new_pin)
         except WrongPUKError as error:
-            self._is_pin_verified = False
-            self.puk_tries_left = error.tries_left
+            self._state.puk_rejected(error.tries_left)
             raise
         except APDUError as error:
             # The card answers this while the PIN is not blocked.
             if error.sw != SW_PIN_NOT_BLOCKED:
-                self._is_pin_verified = False
+                self._state.pin_unverified()
             raise
-        self._is_pin_verified = True
-        self.pin_tries_left = None
-        self.puk_tries_left = None
+        self._state.pin_unblocked()
 
     def remove_key(self) -> None:
         '''
@@ -928,7 +964,7 @@ class KeyCard(CardInterface):
         p2: int = 0x00,
         data: bytes = b''
     ) -> bytes:
-        session = self.session
+        session = self._state.session
         if session is None or not session.is_open:
             raise InvalidStateError('Secure channel not established')
 

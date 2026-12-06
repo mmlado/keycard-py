@@ -10,6 +10,8 @@ from keycard.commands import ecdh
 from keycard.exceptions import InvalidResponseError, InvalidStateError
 from keycard.parsing.keypath import KeyPath
 
+from tests.states import card_state
+
 PEER = ec.derive_private_key(1, ec.SECP256K1()).public_key()
 PUBLIC_KEY = PEER.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
 COMPRESSED = PEER.public_bytes(Encoding.X962, PublicFormat.CompressedPoint)
@@ -20,7 +22,7 @@ SECRET = b'\x22' * 32
 
 @pytest.fixture
 def card(card):
-    card.is_pin_verified = True
+    card.state = card_state(version=(4, 0))
     return card
 
 
@@ -77,7 +79,7 @@ def test_ecdh_rejects_short_response(card):
 
 
 def test_ecdh_requires_pin(card):
-    card.is_pin_verified = False
+    card.state = card_state(version=(4, 0), pin=False)
 
     with pytest.raises(InvalidStateError, match='PIN'):
         ecdh(card, PUBLIC_KEY, PATH)

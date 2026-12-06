@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `WrongPINError` and `WrongPUKError` for a wrong PIN or PUK: both are an `APDUError`, and `tries_left` says how many tries the card still allows. `PINBlockedError` and `PUKBlockedError` derive from them, with `tries_left` 0
+- `CardState` holds what is known of a card: its answer to SELECT, the session, the Pairing, whether it is initialized, whether the PIN is verified, and the tries left. `KeyCard.state` gives it, and the properties of `KeyCard` read it
 
 ### Changed
 
@@ -17,7 +18,10 @@ Each of these can break code written for 0.6.0.
 
 - `keycard.commands.verify_pin` returned `False` for a wrong PIN; it now raises `WrongPINError`, and still returns `True` for a right one. `KeyCard.verify_pin` still returns `False` for a wrong PIN while tries are left
 - `KeyCard.unblock_pin` and `keycard.commands.unblock_pin` raised a plain `APDUError` for a wrong PUK; they now raise `WrongPUKError`, which is still an `APDUError`
-- `CardInterface` no longer has `pin_tries_left` and `puk_tries_left`, and `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set them on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both
+- `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set `pin_tries_left` and `puk_tries_left` on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both
+- `CardInterface` gives the card's state as `state`, a `CardState`, in place of `card_public_key`, `pairing`, `is_initialized`, `is_secure_channel_open`, `is_pin_verified`, `is_selected`, `version`, `identity_certificate`, `pin_tries_left` and `puk_tries_left`, and the commands read `card.state`; a card object of your own needs `state`
+- `KeyCard.session`, `card_public_key`, `pin_tries_left` and `puk_tries_left` can no longer be assigned; `pairing` still can
+- `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
 
 ### Fixed
 

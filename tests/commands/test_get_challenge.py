@@ -4,12 +4,13 @@ from keycard import constants
 from keycard.commands import get_challenge
 from keycard.exceptions import InvalidResponseError, InvalidStateError
 
+from tests.states import card_state
+
 
 @pytest.mark.parametrize('version', [(3, 2), (4, 0)])
 @pytest.mark.parametrize('length', [1, 32, 245])
 def test_get_challenge_inside_secure_channel(card, version, length):
-    card.version = version
-    card.is_secure_channel_open = True
+    card.state = card_state(version=version, channel=True)
     card.send_secure_apdu.return_value = bytes(length)
 
     assert get_challenge(card, length) == bytes(length)
@@ -21,8 +22,7 @@ def test_get_challenge_inside_secure_channel(card, version, length):
 
 @pytest.mark.parametrize('length', [1, 255])
 def test_get_challenge_without_channel_on_v1(card, length):
-    card.version = (3, 2)
-    card.is_secure_channel_open = False
+    card.state = card_state(version=(3, 2), channel=False, pin=False)
     card.send_apdu.return_value = bytes(length)
 
     assert get_challenge(card, length) == bytes(length)
@@ -33,8 +33,7 @@ def test_get_challenge_without_channel_on_v1(card, length):
 
 
 def test_get_challenge_requires_secure_channel_on_v2(card):
-    card.version = (4, 0)
-    card.is_secure_channel_open = False
+    card.state = card_state(version=(4, 0), channel=False, pin=False)
 
     with pytest.raises(InvalidStateError, match='Secure Channel'):
         get_challenge(card, 32)
@@ -45,7 +44,7 @@ def test_get_challenge_requires_secure_channel_on_v2(card):
 
 @pytest.mark.parametrize('length', [0, 256, -1])
 def test_get_challenge_rejects_length(card, length):
-    card.is_secure_channel_open = True
+    card.state = card_state(channel=True)
 
     with pytest.raises(ValueError, match='between 1 and 255'):
         get_challenge(card, length)
@@ -54,8 +53,7 @@ def test_get_challenge_rejects_length(card, length):
 
 
 def test_get_challenge_rejects_short_response(card):
-    card.version = (4, 0)
-    card.is_secure_channel_open = True
+    card.state = card_state(version=(4, 0), channel=True)
     card.send_secure_apdu.return_value = bytes(31)
 
     with pytest.raises(InvalidResponseError, match='Expected 32'):

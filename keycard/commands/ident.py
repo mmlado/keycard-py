@@ -29,7 +29,7 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
             command.
         APDUError: If the response status word is not successful (0x9000).
     '''
-    if channel_version(card.version) == SecureChannelVersion.V2:
+    if channel_version(card.state.version) == SecureChannelVersion.V2:
         raise InvalidStateError(
             'Applet 4.0 and later have no IDENTIFY CARD: the identity is in '
             'KeyCard.identity_certificate after select(), and is checked '
@@ -39,7 +39,7 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
 
     # With a channel open the applet reads IDENTIFY CARD as a secured command.
     response: bytes
-    if card.is_secure_channel_open:
+    if card.state.is_secure_channel_open:
         response = card.send_secure_apdu(
             ins=constants.INS_IDENT,
             data=challenge

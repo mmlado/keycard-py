@@ -31,10 +31,10 @@ def get_challenge(card: CardInterface, length: int) -> bytes:
     if not 1 <= length <= 0xFF:
         raise ValueError('length must be between 1 and 255')
 
-    if card.is_secure_channel_open:
+    if card.state.is_secure_channel_open:
         response = card.send_secure_apdu(
             ins=constants.INS_GET_CHALLENGE, p1=length)
-    elif channel_version(card.version) == SecureChannelVersion.V2:
+    elif channel_version(card.state.version) == SecureChannelVersion.V2:
         raise InvalidStateError('Secure Channel must be satisfied.')
     else:
         response = card.send_apdu(

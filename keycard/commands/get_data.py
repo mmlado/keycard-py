@@ -12,8 +12,8 @@ def _send_get_data(
     slot: constants.StorageSlot,
     p2: int = 0
 ) -> bytes:
-    if card.is_secure_channel_open:
-        if not card.is_initialized:
+    if card.state.is_secure_channel_open:
+        if not card.state.is_initialized:
             raise InvalidStateError(NOT_INITIALIZED)
         return card.send_secure_apdu(
             ins=constants.INS_GET_DATA,
@@ -74,7 +74,7 @@ def get_data(
     """
     if (
         slot == constants.StorageSlot.NDEF and
-        card.version >= SEGMENTED_NDEF_VERSION
+        card.state.version >= SEGMENTED_NDEF_VERSION
     ):
         return _get_ndef_segmented(card)
 

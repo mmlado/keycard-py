@@ -11,6 +11,8 @@ from keycard.exceptions import (
 )
 from keycard import constants
 
+from tests.states import card_state
+
 
 def test_unblock_pin_with_valid_str(card):
     puk = '123456789012'
@@ -92,11 +94,16 @@ def test_puk_blocked_error_needs_no_status_word():
 def test_unblock_pin_writes_nothing_to_the_card(sw):
     # spec_set, not spec: a write to the card raises AttributeError.
     card = Mock(spec_set=CardInterface)
+    card.state = card_state()
     if sw is not None:
         card.send_secure_apdu.side_effect = APDUError(sw)
 
     with contextlib.suppress(APDUError):
         unblock_pin(card, b'123456789012123456')
+
+    assert card.state.is_pin_verified
+    assert (card.state.pin_tries_left, card.state.puk_tries_left) == (
+        None, None)
 
 
 def test_unblock_pin_other_error_is_not_a_wrong_puk(card):

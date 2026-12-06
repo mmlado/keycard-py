@@ -15,6 +15,7 @@ from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
 from tests.identity_helpers import make_card_identity
+from tests.states import application_info
 from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
 
 PIN = '123456'
@@ -382,9 +383,7 @@ def test_export_current_key_is_the_master_key_on_v2():
 
 def test_v1_open_requires_pairing():
     keycard = KeyCard(V4Card())
-    keycard._application_info = keycard_for(V4Card())._application_info
-    keycard._application_info.version_major = 3
-    keycard._is_initialized = True
+    keycard.state.selected(application_info((3, 2)))
 
     with pytest.raises(InvalidStateError, match='needs a pairing'):
         keycard.open_secure_channel()
@@ -392,8 +391,7 @@ def test_v1_open_requires_pairing():
 
 def test_v1_init_requires_pairing_secret():
     keycard = KeyCard(V4Card())
-    keycard._application_info = keycard_for(V4Card())._application_info
-    keycard._application_info.version_major = 3
+    keycard.state.selected(application_info((3, 2), initialized=False))
 
     with pytest.raises(ValueError, match='need a pairing secret'):
         keycard.init(PIN, PUK)
@@ -421,7 +419,7 @@ def test_card_before_init_refuses_secured_commands(command):
     keycard = keycard_for(card)
     keycard.open_secure_channel()
     # The applet answers VERIFY PIN with a success before INIT.
-    keycard._is_pin_verified = True
+    keycard.state.pin_verified()
 
     with pytest.raises(InvalidStateError, match='Card Initialization'):
         command(keycard)

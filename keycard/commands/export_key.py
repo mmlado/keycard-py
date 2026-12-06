@@ -126,7 +126,7 @@ def _export(
 
     if (
         source != DerivationSource.MASTER
-        and channel_version(card.version) == SecureChannelVersion.V2
+        and channel_version(card.state.version) == SecureChannelVersion.V2
     ):
         raise ValueError(
             "Applet 4.0 exports from the master key only; start at m")

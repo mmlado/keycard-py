@@ -100,16 +100,16 @@ def sign(
         if len(tweak) != 32:
             raise ValueError("Tweak must be exactly 32 bytes")
         # An older applet reads the tweak as path and signs with ECDSA.
-        if channel_version(card.version) != SecureChannelVersion.V2:
+        if channel_version(card.state.version) != SecureChannelVersion.V2:
             raise InvalidStateError(
                 "Schnorr signatures need applet 4.0 or later")
     elif tweak is not None:
         raise ValueError("A tweak is only used with Schnorr signatures")
 
-    if p1 != DerivationOption.PINLESS and not card.is_pin_verified:
+    if p1 != DerivationOption.PINLESS and not card.state.is_pin_verified:
         raise InvalidStateError(
             "PIN must be verified to sign with this derivation option")
-    if not card.is_initialized:
+    if not card.state.is_initialized:
         raise InvalidStateError(NOT_INITIALIZED)
 
     data = digest + (tweak or b'')
@@ -125,7 +125,7 @@ def sign(
         source = key_path.source
     elif (
         p1 == DerivationOption.CURRENT and
-        channel_version(card.version) == SecureChannelVersion.V2
+        channel_version(card.state.version) == SecureChannelVersion.V2
     ):
         # 4.x has no current key; an empty path signs with the master key.
         p1 = DerivationOption.DERIVE

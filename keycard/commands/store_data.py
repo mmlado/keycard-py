@@ -45,7 +45,10 @@ def store_data(
     Raises:
         ValueError: If the data is too long.
     """
-    if slot == StorageSlot.NDEF and card.version >= CHUNKED_NDEF_VERSION:
+    if (
+        slot == StorageSlot.NDEF
+        and card.state.version >= CHUNKED_NDEF_VERSION
+    ):
         _store_ndef_chunked(card, data)
         return
 

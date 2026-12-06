@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import MagicMock, patch
 
-from keycard import constants
+from keycard import CardState, constants
 from keycard.apdu import APDUResponse
 from keycard.exceptions import (
     APDUError,
@@ -13,8 +13,10 @@ from keycard.exceptions import (
 from keycard.parsing.exported_key import ExportedKey
 from keycard.keycard import KeyCard
 from keycard.pairing import Pairing
-from keycard.secure_channel import SecureChannelV1, SecureChannelVersion
+from keycard.secure_channel import SecureChannelVersion
 from keycard.transport import Transport
+
+from tests.states import CARD_PUBLIC_KEY, application_info, open_session
 
 
 def test_keycard_init_with_transport():
@@ -39,7 +41,6 @@ def test_init_calls_command():
     transport = MagicMock()
     with patch('keycard.keycard.commands.init') as mock_init:
         kc = KeyCard(transport)
-        kc.card_public_key = b'pub'
         kc.init(b'pin', b'puk', b'secret')
         mock_init.assert_called_once_with(
             kc, b'pin', b'puk', b'secret',
@@ -70,13 +71,9 @@ def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
     transport = MagicMock()
     transport.send_apdu.side_effect = ConnectionError('reader gone')
     kc = KeyCard(transport)
-    kc._application_info = MagicMock(version_major=3, version_minor=2)
-    kc._is_initialized = True
-    kc.card_public_key = b'\x04' + b'\x01' * 64
+    kc.state.selected(application_info((3, 2)))
     kc.pairing = Pairing(0, bytes(32))
-    kc.session = SecureChannelV1(
-        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
-        authenticated=True)
+    kc.state.channel_opened(open_session())
 
     with pytest.raises(ConnectionError, match='reader gone'):
         kc.open_secure_channel()
@@ -197,7 +194,7 @@ def test_send_secure_apdu_success():
     mock_transport.send_apdu.return_value = response
 
     kc = KeyCard(mock_transport)
-    kc.session = channel
+    kc.state.channel_opened(channel)
 
     result = kc.send_secure_apdu(0xA4, 0x01, 0x02, b'data')
 
@@ -212,7 +209,7 @@ def test_send_secure_apdu_propagates_channel_error():
     channel.unwrap.side_effect = APDUError(0x6A84)
 
     kc = KeyCard(MagicMock())
-    kc.session = channel
+    kc.state.channel_opened(channel)
 
     with pytest.raises(APDUError) as exc:
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
@@ -223,10 +220,8 @@ def test_transport_error_closes_v1_session():
     transport = MagicMock()
     transport.send_apdu.side_effect = ConnectionError('reader gone')
     kc = KeyCard(transport)
-    kc._is_initialized = True
-    kc.session = SecureChannelV1(
-        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
-        authenticated=True)
+    kc.state.selected(application_info((3, 2)))
+    kc.state.channel_opened(open_session())
 
     with pytest.raises(ConnectionError, match='reader gone'):
         kc.status
@@ -246,7 +241,7 @@ def test_send_secure_apdu_requires_open_channel():
 
 def test_send_secure_apdu_requires_a_channel_that_is_open():
     kc = KeyCard(MagicMock())
-    kc.session = MagicMock(is_open=False)
+    kc.state.channel_opened(MagicMock(is_open=False))
 
     with pytest.raises(InvalidStateError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
@@ -265,7 +260,8 @@ def test_status_requires_open_channel(name):
 
 def test_select_forgets_the_tries_left():
     kc = KeyCard(MagicMock())
-    kc.pin_tries_left, kc.puk_tries_left = 1, 2
+    kc.state.pin_rejected(1)
+    kc.state.puk_rejected(2)
 
     with patch('keycard.keycard.commands.select'):
         kc.select()
@@ -275,7 +271,8 @@ def test_select_forgets_the_tries_left():
 
 def test_factory_reset_forgets_the_tries_left():
     kc = KeyCard(MagicMock())
-    kc.pin_tries_left, kc.puk_tries_left = 1, 2
+    kc.state.pin_rejected(1)
+    kc.state.puk_rejected(2)
 
     with patch('keycard.keycard.commands.factory_reset'):
         kc.factory_reset()
@@ -311,8 +308,7 @@ def test_factory_reset_refused_keeps_the_pairing():
 
 def _card_with_version(major, minor):
     kc = KeyCard(MagicMock())
-    kc._application_info = MagicMock(
-        version_major=major, version_minor=minor)
+    kc.state.selected(application_info((major, minor)))
     return kc
 
 
@@ -366,7 +362,7 @@ def test_v1_operations_raise_on_v2(method, args, command):
 ])
 def test_current_key_operations_reach_a_v1_card(call, command):
     kc = _card_with_version(3, 2)
-    kc.session = MagicMock()
+    kc.state.channel_opened(open_session())
 
     with patch(f'keycard.keycard.commands.{command}') as mock_command:
         call(kc)
@@ -459,7 +455,8 @@ def test_unblock_pin_refused_while_not_blocked_keeps_verification(verified):
     with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
         mock_unblock.side_effect = APDUError(0x6985)
         kc = KeyCard(MagicMock())
-        kc._is_pin_verified = verified
+        if verified:
+            kc.state.pin_verified()
 
         with pytest.raises(APDUError):
             kc.unblock_pin('123456789012', '654321')
@@ -475,7 +472,7 @@ def test_unblock_pin_refused_otherwise_clears_verification(error):
     with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
         mock_unblock.side_effect = error
         kc = KeyCard(MagicMock())
-        kc._is_pin_verified = True
+        kc.state.pin_verified()
 
         with pytest.raises(APDUError):
             kc.unblock_pin('123456789012', '654321')
@@ -835,3 +832,50 @@ def test_keycard_derive_key():
         card.derive_key("m/44'/60'/0'/0/0")
 
         mock_cmd.assert_called_once_with(card, "m/44'/60'/0'/0/0")
+
+
+def test_state_is_a_card_state_that_cannot_be_replaced():
+    kc = KeyCard(MagicMock())
+
+    assert isinstance(kc.state, CardState)
+    with pytest.raises(AttributeError):
+        kc.state = CardState()
+
+
+def test_properties_read_the_state():
+    kc = KeyCard(MagicMock())
+    session = open_session()
+    kc.state.selected(application_info((3, 2)))
+    kc.state.channel_opened(session)
+    kc.state.paired(Pairing(1, bytes(32)))
+    kc.state.pin_rejected(2)
+    kc.state.puk_rejected(4)
+
+    assert kc.is_selected
+    assert kc.version == (3, 2)
+    assert kc.secure_channel_version == SecureChannelVersion.V1
+    assert kc.card_public_key == CARD_PUBLIC_KEY
+    assert kc.identity_certificate is None
+    assert kc.is_initialized
+    assert kc.session is session
+    assert kc.is_secure_channel_open
+    assert not kc.is_pin_verified
+    assert (kc.pin_tries_left, kc.puk_tries_left) == (2, 4)
+    assert kc.pairing == Pairing(1, bytes(32))
+
+
+@pytest.mark.parametrize('name', [
+    'session', 'card_public_key', 'pin_tries_left', 'puk_tries_left'])
+def test_attributes_from_the_card_cannot_be_assigned(name):
+    kc = KeyCard(MagicMock())
+
+    with pytest.raises(AttributeError):
+        setattr(kc, name, None)
+
+
+def test_assigning_pairing_reports_it_to_the_state():
+    kc = KeyCard(MagicMock())
+
+    kc.pairing = Pairing(3, b'key')
+
+    assert kc.state.pairing == Pairing(3, b'key')

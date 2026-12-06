@@ -41,6 +41,8 @@ with KeyCard() as card:
     print(card.is_initialized)
 ```
 
+`card.state` is a `CardState` with what is known of the card from SELECT and the later commands; properties such as `version`, `is_initialized` and `pin_tries_left` read it.
+
 `KeyCard()` uses the first PC/SC reader. For another reader, connect a `Transport` yourself:
 
 ```python

@@ -183,14 +183,14 @@ def test_lee_keys(verified_keycard):
 
     keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=LEE_SEED)
     reselect(keycard)
-    assert keycard._application_info.is_lee_mode
+    assert keycard.state.application_info.is_lee_mode
 
     assert keycard.export_lee() == LEE_MASTER
     assert keycard.export_lee('m/42') == LEE_CHILD_42
 
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=LEE_SEED)
     reselect(keycard)
-    assert not keycard._application_info.is_lee_mode
+    assert not keycard.state.application_info.is_lee_mode
     with pytest.raises(APDUError):
         keycard.export_lee()
 

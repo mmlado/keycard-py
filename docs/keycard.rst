@@ -31,6 +31,14 @@ keycard.card\_interface module
    :show-inheritance:
    :undoc-members:
 
+keycard.card\_state module
+--------------------------
+
+.. automodule:: keycard.card_state
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 keycard.constants module
 ------------------------
 

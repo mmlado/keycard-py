@@ -5,9 +5,11 @@ from keycard.commands.get_data import get_data
 from keycard import constants
 from keycard.exceptions import InvalidResponseError
 
+from tests.states import card_state
+
 
 def test_get_data_secure_channel(card):
-    card.is_secure_channel_open = True
+    card.state = card_state(channel=True)
     card.send_secure_apdu.return_value = b"secure_data"
     result = get_data(card, slot=constants.StorageSlot.PUBLIC)
     card.send_secure_apdu.assert_called_once_with(
@@ -19,8 +21,7 @@ def test_get_data_secure_channel(card):
 
 
 def test_get_data_proprietary_channel(card):
-    card.is_secure_channel_open = False
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2), channel=False, pin=False)
     card.send_apdu.return_value = b"proprietary_data"
     result = get_data(card, slot=constants.StorageSlot.NDEF)
     card.send_apdu.assert_called_once_with(
@@ -38,8 +39,7 @@ def test_get_data_invalid_slot(card):
 
 
 def test_get_ndef_segmented(card):
-    card.is_secure_channel_open = True
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0), channel=True)
     ndef = (298).to_bytes(2, 'big') + bytes(range(256)) + bytes(42)
     card.send_secure_apdu.side_effect = [ndef[:244], ndef[244:]]
 
@@ -53,8 +53,7 @@ def test_get_ndef_segmented(card):
 
 
 def test_get_ndef_single_segment(card):
-    card.is_secure_channel_open = True
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0), channel=True)
     card.send_secure_apdu.return_value = b'\x00\x03abc'
 
     assert get_data(card, slot=constants.StorageSlot.NDEF) == b'\x00\x03abc'
@@ -62,8 +61,7 @@ def test_get_ndef_single_segment(card):
 
 
 def test_get_ndef_before_4_0_reads_once(card):
-    card.is_secure_channel_open = True
-    card.version = (3, 2)
+    card.state = card_state(version=(3, 2), channel=True)
     first = (298).to_bytes(2, 'big') + bytes(221)
     card.send_secure_apdu.return_value = first
 
@@ -72,8 +70,7 @@ def test_get_ndef_before_4_0_reads_once(card):
 
 
 def test_get_ndef_missing_length_header(card):
-    card.is_secure_channel_open = True
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0), channel=True)
     card.send_secure_apdu.return_value = b'\x00'
 
     with pytest.raises(InvalidResponseError, match="length header"):
@@ -81,8 +78,7 @@ def test_get_ndef_missing_length_header(card):
 
 
 def test_get_ndef_empty_segment(card):
-    card.is_secure_channel_open = True
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0), channel=True)
     card.send_secure_apdu.side_effect = [b'\x01\x00' + bytes(2), b'']
 
     with pytest.raises(InvalidResponseError, match="empty NDEF segment"):
@@ -90,8 +86,7 @@ def test_get_ndef_empty_segment(card):
 
 
 def test_get_ndef_unaligned_segment(card):
-    card.is_secure_channel_open = True
-    card.version = (4, 0)
+    card.state = card_state(version=(4, 0), channel=True)
     card.send_secure_apdu.return_value = b'\x01\x00' + bytes(3)
 
     with pytest.raises(InvalidResponseError, match="not aligned"):

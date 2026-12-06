@@ -22,14 +22,14 @@ def make_precondition(
             card = args[0]
             if not isinstance(card, CardInterface):
                 raise TypeError("First argument must be a CardInterface")
-            if not getattr(card, attribute_name, False):
+            if not getattr(card.state, attribute_name, False):
                 readable = (
                     display_name
                     if display_name is not None
                     else attribute_name.replace('_', ' ').title()
                 )
                 raise InvalidStateError(f"{readable} must be satisfied.")
-            if on_initialized_card and not card.is_initialized:
+            if on_initialized_card and not card.state.is_initialized:
                 raise InvalidStateError(NOT_INITIALIZED)
             return func(*args, **kwargs)
         return cast(Callable[P, R], wrapper)
