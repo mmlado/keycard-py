@@ -60,6 +60,8 @@ class KeyCard(CardInterface):
         self._is_pin_verified: bool = False
         self._is_initialized: bool = False
         self._application_info: Optional[ApplicationInfo] = None
+        self.pin_tries_left: Optional[int] = None
+        self.puk_tries_left: Optional[int] = None
 
     def __enter__(self) -> 'KeyCard':
         self.transport.connect()
@@ -185,6 +187,8 @@ class KeyCard(CardInterface):
         self._is_initialized = info.is_initialized
         self.session = None
         self._is_pin_verified = False
+        self.pin_tries_left = None
+        self.puk_tries_left = None
         return info
 
     def init(
@@ -253,11 +257,15 @@ class KeyCard(CardInterface):
         an Identity Certificate signed by one of ``ca_public_keys``, or an
         Identity Key in ``trusted_identity_keys``.
 
+        A session that was open ends, also when this raises.
+
         Raises:
             InvalidStateError: If a V1 card has no pairing.
             UntrustedCardError: If a V2 card is not trusted.
             InvalidResponseError: If the handshake does not verify.
         '''
+        # The card drops the channel it had, also when the handshake fails.
+        self.session = None
         self.session = commands.open_secure_channel(self)
 
     def mutually_authenticate(self) -> None:
@@ -303,10 +311,14 @@ class KeyCard(CardInterface):
             pin (str): The user-entered PIN.
 
         A failed attempt also clears a previous verification, as it does on
-        the card.
+        the card. After a wrong PIN the number of tries left is in
+        ``pin_tries_left``, which is None until then and after a right PIN.
 
         Returns:
             bool: True if PIN is valid, otherwise False.
+
+        Raises:
+            PINBlockedError: If the PIN has no tries left.
         '''
         self._is_pin_verified = False
         result = commands.verify_pin(self, pin.encode('utf-8'))
@@ -322,30 +334,34 @@ class KeyCard(CardInterface):
             dict: A dictionary with:
                 - pin_retry_count (int)
                 - puk_retry_count (int)
-                - initialized (bool)
+                - has_master_key (bool): whether a key is loaded; whether
+                  the card is initialized is ``is_initialized``
 
         Raises:
-            RuntimeError: If the secure session is not open.
+            InvalidStateError: If the secure session is not open.
         '''
         if self.session is None:
-            raise RuntimeError('Secure session not established')
+            raise InvalidStateError('Secure session not established')
 
         return commands.get_status(self)
 
     @property
     def get_key_path(self) -> dict[str, int | bool] | list[int]:
         '''
-        Returns the current key derivation path from the card.
+        Returns the current key derivation path from the card. Applet 4.0
+        and later keep no current key, so this raises InvalidStateError
+        there.
 
         Returns:
             list of int: List of 32-bit integers representing the key path.
 
         Raises:
-            RuntimeError: If the secure session is not open.
+            InvalidStateError: If the secure session is not open.
         '''
         if self.session is None:
-            raise RuntimeError('Secure session not established')
+            raise InvalidStateError('Secure session not established')
 
+        self._require_secure_channel_v1('The current key path')
         return commands.get_status(self, key_path=True)
 
     def unpair(self, index: int) -> None:
@@ -377,6 +393,8 @@ class KeyCard(CardInterface):
         self.session = None
         self._is_pin_verified = False
         self._is_initialized = False
+        self.pin_tries_left = None
+        self.puk_tries_left = None
 
     def generate_key(self) -> bytes:
         '''
@@ -426,21 +444,26 @@ class KeyCard(CardInterface):
         Raises:
             ValueError: If input format is invalid.
             APDUError: If the response status word is not 0x9000.
+            InvalidStateError: If the card does not use Secure Channel V1.
         '''
+        self._require_secure_channel_v1('A pairing secret')
         commands.change_secret(self, new_value, constants.PinType.PAIRING)
 
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
-        The card leaves the new PIN verified.
+        The card leaves the new PIN verified. After a wrong PUK the number
+        of tries left is in ``puk_tries_left``.
 
         Args:
-            puk_and_pin (str | bytes): Concatenation of PUK (12 digits) +
-                new PIN (6 digits)
+            puk (str | bytes): The PUK (12 digits).
+            new_pin (str | bytes): The new PIN (6 digits).
 
         Raises:
             ValueError: If the format is invalid.
-            APDUError: If the card returns an error.
+            PUKBlockedError: If the PUK has no tries left.
+            APDUError: If the card returns an error; 63Cx for a wrong PUK,
+                6985 while the PIN is not blocked.
         '''
         if isinstance(puk, str):
             puk = puk.encode("utf-8")
@@ -549,7 +572,8 @@ class KeyCard(CardInterface):
                 "../0" at the parent of the current key, "./0" or "0" at
                 the current key. Applet 4.0 and later export from the
                 master key only.
-            make_current: If True, updates the card’s current derivation path.
+            make_current: If True, updates the card’s current derivation path
+                (not on applet 4.0 and later, which keep no current key).
             source: Where a path in bytes starts: MASTER, PARENT, or
                 CURRENT.
 
@@ -557,12 +581,21 @@ class KeyCard(CardInterface):
             ExportedKey: An object containing the public key, and optionally
                 the private key and chain code.
 
+        Raises:
+            InvalidStateError: If a key is to be made current on applet 4.0
+                or later.
+
         See Also:
             - :func:`keycard.commands.export_key` - for the lower-level
                 implementation
             - :class:`keycard.types.ExportedKey` - return value
                 structure
         """
+        if (
+            make_current
+            or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
+        ):
+            self._require_secure_channel_v1('Making a key current')
         return commands.export_key(
             self,
             derivation_option=derivation_option,
@@ -577,7 +610,8 @@ class KeyCard(CardInterface):
         Exports the current key from the card.
 
         This is a convenience method that uses the CURRENT derivation option
-        and does not require a keypath.
+        and does not require a keypath. On applet 4.0 and later, which keep
+        no current key, this is the master key.
 
         Args:
             public_only (bool): If True, only the public key will be returned.
@@ -590,6 +624,30 @@ class KeyCard(CardInterface):
             derivation_option=constants.DerivationOption.CURRENT,
             public_only=public_only
         )
+
+    def export_extended_public_key(
+        self,
+        keypath: Union[str, bytes, bytearray]
+    ) -> ExportedKey:
+        """
+        Exports the public key at a path with its chain code, from which
+        the public keys of its non-hardened children derive without the
+        card.
+
+        Args:
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'") or packed
+                bytes, of at least one component.
+
+        Returns:
+            ExportedKey: The public key and the chain code.
+
+        Raises:
+            ValueError: If the path has no component: the card gives no
+                extended public key for the master key.
+            APDUError: If the card refuses the path, as it does for five or
+                more components under m/43'/60'/1581'.
+        """
+        return commands.export_extended_public_key(self, keypath)
 
     def sign(
         self,
@@ -641,7 +699,13 @@ class KeyCard(CardInterface):
             SignatureResult: Parsed signature result, including the signature
                 (DER or raw), algorithm, and optional recovery ID or
                 public key.
+
+        Raises:
+            InvalidStateError: If make_current is set on applet 4.0 or
+                later.
         """
+        if make_current:
+            self._require_secure_channel_v1('Making a key current')
         p1 = (
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
@@ -655,7 +719,8 @@ class KeyCard(CardInterface):
     ) -> SignatureResult:
         """
         Sign using the predefined PIN-less path.
-        Does not require secure channel or PIN.
+        Does not require secure channel or PIN. Applet 4.0 and later have
+        no PIN-less path.
 
         Args:
             digest (bytes): 32-byte hash to sign
@@ -667,7 +732,9 @@ class KeyCard(CardInterface):
 
         Raises:
             APDUError: if no PIN-less path is set
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('PIN-less signing')
         return commands.sign(self, digest, DerivationOption.PINLESS)
 
     def load_key(
@@ -683,15 +750,22 @@ class KeyCard(CardInterface):
 
         Args:
             key_type: Key type
-            public_key: Optional ECC public key (tag 0x80).
-            private_key: ECC private key (tag 0x81).
-            chain_code: Optional chain code (tag 0x82, only for extended key).
+            public_key: Optional 65-byte ECC public key of the private key
+                (tag 0x80).
+            private_key: 32-byte ECC private key (tag 0x81), for key_type
+                ECC and EXTENDED_ECC.
+            chain_code: 32-byte chain code (tag 0x82), for key_type
+                EXTENDED_ECC only, which needs it.
             bip39_seed: 16 to 64-byte binary seed (only for key_type
                 BIP39_SEED, or LEE_SEED to also derive the LEE keys on
                 applet 4.0).
 
         Returns:
             UID of the loaded key (SHA-256 of public key).
+
+        Raises:
+            ValueError: If an argument does not fit the key type or has the
+                wrong length, or the public key is not the private key's.
         """
         return commands.load_key(
             self,
@@ -758,7 +832,9 @@ class KeyCard(CardInterface):
 
         Raises:
             ValueError: If the path does not start at the master key.
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('A PIN-less path')
         commands.set_pinless_path(self, path)
 
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
@@ -778,11 +854,17 @@ class KeyCard(CardInterface):
     def derive_key(self, path: str = '') -> None:
         """
         Set the derivation path for subsequent SIGN and EXPORT KEY commands.
+        Applet 4.0 and later keep no current key: there every call names
+        its path.
 
         Args:
             path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0") or
                         "../0/1" (parent) or "./0" (current).
+
+        Raises:
+            InvalidStateError: If the card does not use Secure Channel V1.
         """
+        self._require_secure_channel_v1('Deriving the current key')
         commands.derive_key(self, path)
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:
@@ -823,7 +905,7 @@ class KeyCard(CardInterface):
     ) -> bytes:
         session = self.session
         if session is None or not session.is_open:
-            raise RuntimeError('Secure channel not established')
+            raise InvalidStateError('Secure channel not established')
 
         apdu = session.wrap(ins, p1, p2, data)
         try:

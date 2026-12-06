@@ -3,7 +3,11 @@ from unittest.mock import MagicMock, patch
 
 from keycard import constants
 from keycard.apdu import APDUResponse
-from keycard.exceptions import APDUError, InvalidStateError
+from keycard.exceptions import (
+    APDUError,
+    InvalidStateError,
+    PINBlockedError,
+)
 from keycard.parsing.exported_key import ExportedKey
 from keycard.keycard import KeyCard
 from keycard.pairing import Pairing
@@ -58,6 +62,26 @@ def test_open_secure_channel_stores_session():
 
     mock_osc.assert_called_once_with(kc)
     assert kc.session == 'session'
+
+
+def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
+    transport = MagicMock()
+    transport.send_apdu.side_effect = ConnectionError('reader gone')
+    kc = KeyCard(transport)
+    kc._application_info = MagicMock(version_major=3, version_minor=2)
+    kc._is_initialized = True
+    kc.card_public_key = b'\x04' + b'\x01' * 64
+    kc.pairing = Pairing(0, bytes(32))
+    kc.session = SecureChannelV1(
+        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
+        authenticated=True)
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        kc.open_secure_channel()
+
+    assert kc.session is None
+    assert not kc.is_secure_channel_open
+    transport.send_apdu.assert_called_once()
 
 
 def test_mutually_authenticate_calls_command():
@@ -125,7 +149,7 @@ def test_verify_pin_rejected_clears_previous_verification():
 
 
 @pytest.mark.parametrize('error', [
-    RuntimeError('PIN is blocked'),
+    PINBlockedError(),
     APDUError(0x6A80),
 ])
 def test_verify_pin_error_leaves_pin_unverified(error):
@@ -207,8 +231,47 @@ def test_transport_error_closes_v1_session():
 def test_send_secure_apdu_requires_open_channel():
     kc = KeyCard(MagicMock())
 
-    with pytest.raises(RuntimeError, match='not established'):
+    with pytest.raises(InvalidStateError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
+
+
+def test_send_secure_apdu_requires_a_channel_that_is_open():
+    kc = KeyCard(MagicMock())
+    kc.session = MagicMock(is_open=False)
+
+    with pytest.raises(InvalidStateError, match='not established'):
+        kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
+
+
+@pytest.mark.parametrize('name', ['status', 'get_key_path'])
+def test_status_requires_open_channel(name):
+    transport = MagicMock()
+    kc = KeyCard(transport)
+
+    with pytest.raises(InvalidStateError):
+        getattr(kc, name)
+
+    transport.send_apdu.assert_not_called()
+
+
+def test_select_forgets_the_tries_left():
+    kc = KeyCard(MagicMock())
+    kc.pin_tries_left, kc.puk_tries_left = 1, 2
+
+    with patch('keycard.keycard.commands.select'):
+        kc.select()
+
+    assert (kc.pin_tries_left, kc.puk_tries_left) == (None, None)
+
+
+def test_factory_reset_forgets_the_tries_left():
+    kc = KeyCard(MagicMock())
+    kc.pin_tries_left, kc.puk_tries_left = 1, 2
+
+    with patch('keycard.keycard.commands.factory_reset'):
+        kc.factory_reset()
+
+    assert (kc.pin_tries_left, kc.puk_tries_left) == (None, None)
 
 
 def _card_with_version(major, minor):
@@ -243,6 +306,37 @@ def test_v1_operations_raise_on_v2(method, args, command):
             getattr(kc, method)(*args)
 
     mock_command.assert_not_called()
+
+
+@pytest.mark.parametrize('call,command', [
+    (lambda kc: kc.derive_key("m/44'"), 'derive_key'),
+    (lambda kc: kc.set_pinless_path("m/44'"), 'set_pinless_path'),
+    (lambda kc: kc.change_pairing_secret('secret'), 'change_secret'),
+    (lambda kc: kc.get_key_path, 'get_status'),
+    (lambda kc: kc.sign_pinless(bytes(32)), 'sign'),
+    (
+        lambda kc: kc.sign_with_path(bytes(32), "m/44'", make_current=True),
+        'sign',
+    ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, "m/44'",
+            make_current=True),
+        'export_key',
+    ),
+], ids=[
+    'derive_key', 'set_pinless_path', 'change_pairing_secret',
+    'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
+    'export_key-make_current',
+])
+def test_current_key_operations_reach_a_v1_card(call, command):
+    kc = _card_with_version(3, 2)
+    kc.session = MagicMock()
+
+    with patch(f'keycard.keycard.commands.{command}') as mock_command:
+        call(kc)
+
+    mock_command.assert_called_once()
 
 
 def test_send_apdu_success(monkeypatch):
@@ -464,6 +558,19 @@ def test_export_current_key_delegates_and_returns_result():
             make_current=False,
             source=constants.DerivationSource.MASTER
         )
+        assert result is mock_exported
+
+
+def test_export_extended_public_key_delegates_and_returns_result():
+    mock_exported = MagicMock(spec=ExportedKey)
+    with patch(
+        'keycard.keycard.commands.export_extended_public_key',
+        return_value=mock_exported
+    ) as mock_cmd:
+        kc = KeyCard(MagicMock())
+        result = kc.export_extended_public_key("m/44'/60'/0'")
+
+        mock_cmd.assert_called_once_with(kc, "m/44'/60'/0'")
         assert result is mock_exported
 
 

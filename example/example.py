@@ -23,7 +23,7 @@ from keycard.constants import (
     SigningAlgorithm,
     StorageSlot,
 )
-from keycard.exceptions import APDUError
+from keycard.exceptions import APDUError, PINBlockedError
 from keycard.secure_channel import SecureChannelVersion
 
 PIN = '123456'
@@ -110,9 +110,10 @@ with card:
     print('Blocking and unblocking the PIN...')
     for _ in range(2):
         print(f'Wrong PIN accepted: {card.verify_pin("654321")}')
+        print(f'PIN tries left: {card.pin_tries_left}')
     try:
         card.verify_pin('654321')
-    except RuntimeError as e:
+    except PINBlockedError as e:
         print(f'PIN verification failed: {e}')
     card.unblock_pin(PUK, PIN)
     print('PIN unblocked.')

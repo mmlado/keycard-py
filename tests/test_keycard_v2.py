@@ -12,7 +12,7 @@ from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
 from tests.identity_helpers import make_card_identity
-from tests.v4_card import V4Card
+from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
 
 PIN = '123456'
 PUK = '123456789012'
@@ -90,6 +90,25 @@ def test_commands_after_init_use_the_channel():
     assert keycard.verify_pin('000000') is False
     assert keycard.status['pin_retry_count'] == 3
     assert card.counter == 4
+
+
+def test_tries_left_after_a_wrong_pin_and_a_wrong_puk():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    assert keycard.pin_tries_left is None
+
+    assert keycard.verify_pin('000000') is False
+    assert keycard.pin_tries_left == 2
+    assert keycard.verify_pin(PIN) is True
+    assert keycard.pin_tries_left is None
+
+    card.pin_blocked = True
+    with pytest.raises(APDUError):
+        keycard.unblock_pin('000000000000', '654321')
+    assert keycard.puk_tries_left == 4
+    keycard.unblock_pin(PUK, '654321')
+    assert keycard.puk_tries_left is None
 
 
 def test_card_error_comes_back_as_apdu_error():
@@ -188,6 +207,32 @@ def test_bad_handshake_signature_is_rejected():
     assert not keycard.is_secure_channel_open
 
 
+def test_failed_handshake_ends_the_session_that_was_open():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+    card.sign_transcript = False
+
+    with pytest.raises(InvalidResponseError, match='signature is invalid'):
+        keycard.open_secure_channel()
+
+    assert keycard.session is None
+    assert not keycard.is_secure_channel_open
+
+
+def test_transport_error_while_opening_ends_the_session_that_was_open():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.open_secure_channel()
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        keycard.open_secure_channel()
+
+    assert keycard.session is None
+    assert not keycard.is_secure_channel_open
+
+
 def test_pairing_secret_rejected_on_v2():
     keycard = keycard_for(V4Card())
 
@@ -208,6 +253,49 @@ def test_pairing_operations_raise_on_v2(method, args):
         getattr(keycard, method)(*args)
 
     assert card.channel is None
+
+
+@pytest.mark.parametrize('call', [
+    lambda keycard: keycard.derive_key("m/44'"),
+    lambda keycard: keycard.set_pinless_path("m/44'"),
+    lambda keycard: keycard.change_pairing_secret('secret'),
+    lambda keycard: keycard.get_key_path,
+    lambda keycard: keycard.sign_pinless(bytes(32)),
+    lambda keycard: keycard.sign_with_path(
+        bytes(32), "m/44'", make_current=True),
+    lambda keycard: keycard.export_key(
+        DerivationOption.DERIVE, True, "m/44'", make_current=True),
+    lambda keycard: keycard.export_key(
+        DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
+], ids=[
+    'derive_key', 'set_pinless_path', 'change_pairing_secret',
+    'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
+    'export_key-make_current', 'export_key-derive_and_make_current',
+])
+def test_calls_applet_4_does_not_have_raise_on_v2(call):
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+        call(keycard)
+
+    assert transport.sent == sent
+    assert keycard.is_secure_channel_open
+
+
+def test_export_current_key_is_the_master_key_on_v2():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+
+    key = keycard.export_current_key(public_only=True)
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xC2, 0x00, 0x01, 0x00])
+    assert key.public_key == MASTER_PUBLIC_KEY
 
 
 def test_v1_open_requires_pairing():
