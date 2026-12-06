@@ -25,12 +25,14 @@ def fields(state):
         'puk_tries_left': state.puk_tries_left,
         'is_initialized': state.is_initialized,
         'pairing': state.pairing,
+        'is_lee_mode': state.is_lee_mode,
     }
 
 
 def verified_state():
     state = CardState()
-    state.selected(application_info(initialized=True))
+    state.selected(application_info((4, 0), initialized=True))
+    state.key_loaded(is_lee_seed=True)
     state.channel_opened(SESSION)
     state.paired(PAIRING)
     state.puk_rejected(4)
@@ -49,6 +51,7 @@ def rejected_state():
 
 
 SELECTED_INFO = application_info((4, 0), initialized=True)
+LEE_INFO = application_info((4, 0), initialized=True, status=0x33)
 
 EVENTS = [
     ('select', lambda s: s.selected(SELECTED_INFO), {
@@ -58,6 +61,16 @@ EVENTS = [
         'pin_tries_left': None,
         'puk_tries_left': None,
         'is_initialized': True,
+        'is_lee_mode': False,
+    }),
+    ('select_lee_mode', lambda s: s.selected(LEE_INFO), {
+        'application_info': LEE_INFO,
+        'session': None,
+        'is_pin_verified': False,
+        'pin_tries_left': None,
+        'puk_tries_left': None,
+        'is_initialized': True,
+        'is_lee_mode': True,
     }),
     ('init', lambda s: s.initialized(), {'is_initialized': True}),
     ('channel_opened', lambda s: s.channel_opened(OTHER_SESSION), {
@@ -86,6 +99,14 @@ EVENTS = [
     ('pair', lambda s: s.paired(OTHER_PAIRING), {'pairing': OTHER_PAIRING}),
     ('unpair_own_slot', lambda s: s.unpaired(PAIRING.slot), {'pairing': None}),
     ('unpair_other_slot', lambda s: s.unpaired(OTHER_PAIRING.slot), {}),
+    ('lee_seed_loaded', lambda s: s.key_loaded(is_lee_seed=True), {
+        'is_lee_mode': True,
+    }),
+    ('other_key_loaded', lambda s: s.key_loaded(is_lee_seed=False), {
+        'is_lee_mode': False,
+    }),
+    ('key_generated', lambda s: s.key_generated(), {'is_lee_mode': False}),
+    ('key_removed', lambda s: s.key_removed(), {'is_lee_mode': False}),
     ('factory_reset', lambda s: s.factory_reset_done(), {
         'session': None,
         'is_pin_verified': False,
@@ -93,6 +114,7 @@ EVENTS = [
         'puk_tries_left': None,
         'is_initialized': False,
         'pairing': None,
+        'is_lee_mode': False,
     }),
     ('other_pin_failure', lambda s: s.pin_unverified(), {
         'is_pin_verified': False,
@@ -162,6 +184,15 @@ def test_new_state_knows_nothing():
     assert state.pin_tries_left is None
     assert state.puk_tries_left is None
     assert state.pairing is None
+    assert not state.is_lee_mode
+
+
+def test_v3_card_is_never_in_lee_mode():
+    state = CardState()
+
+    state.selected(application_info((3, 2), initialized=True))
+
+    assert not state.is_lee_mode
 
 
 def test_selected_state_reads_the_application_info():
@@ -200,7 +231,7 @@ def test_secure_channel_is_open_while_the_session_is():
     'application_info', 'session', 'pairing', 'is_initialized',
     'is_pin_verified', 'pin_tries_left', 'puk_tries_left', 'is_selected',
     'version', 'identity_certificate', 'card_public_key',
-    'is_secure_channel_open',
+    'is_secure_channel_open', 'is_lee_mode',
 ])
 def test_fields_are_read_only(name):
     state = CardState()

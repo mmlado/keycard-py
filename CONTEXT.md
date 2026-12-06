@@ -56,4 +56,4 @@ On 3.x, the derived key the card keeps selected between commands for signing and
 _Avoid_: active key
 
 **LEE Mode**:
-On 4.x, the state a card enters when a seed is loaded for LEE; the card then derives LEE keys alongside its BIP-32 keys. Loading any other key leaves it.
+On 4.x, the state a card enters when a seed is loaded for LEE; the card then derives LEE keys alongside its BIP-32 keys. Loading any other key, generating or removing a key, or a factory reset leaves it.

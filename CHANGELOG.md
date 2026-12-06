@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `WrongPINError` and `WrongPUKError` for a wrong PIN or PUK: both are an `APDUError`, and `tries_left` says how many tries the card still allows. `PINBlockedError` and `PUKBlockedError` derive from them, with `tries_left` 0
 - `CardState` holds what is known of a card: its answer to SELECT, the session, the Pairing, whether it is initialized, whether the PIN is verified, and the tries left. `KeyCard.state` gives it, and the properties of `KeyCard` read it
+- `KeyCard.is_lee_mode` says whether the card is in LEE mode: SELECT reports it, `load_key` with `LoadKeyType.LEE_SEED` turns it on, and another key type, `generate_key`, `remove_key` and `factory_reset` turn it off. `CardState` has it as `is_lee_mode`
 
 ### Changed
 

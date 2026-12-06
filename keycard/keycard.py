@@ -218,6 +218,18 @@ class KeyCard(CardInterface):
     def pairing(self, pairing: Optional[Pairing]) -> None:
         self._state.paired(pairing)
 
+    @property
+    def is_lee_mode(self) -> bool:
+        '''
+        Whether the card holds a LEE seed, which export_lee() needs. SELECT
+        reports it; load_key(), generate_key(), remove_key() and
+        factory_reset() change it.
+
+        Returns:
+            bool: True if the card is in LEE mode, False otherwise.
+        '''
+        return self._state.is_lee_mode
+
     def _require_secure_channel_v1(self, operation: str) -> None:
         version = self.secure_channel_version
         if version is not None and version != SecureChannelVersion.V1:
@@ -443,8 +455,8 @@ class KeyCard(CardInterface):
         Sends the FACTORY_RESET command to the card.
 
         The card closes any secure channel, forgets its credentials and drops
-        every pairing, so the session, PIN, initialization state and pairing
-        are reset.
+        every pairing, so the session, PIN, initialization state, pairing
+        and LEE Mode are reset.
 
         Raises:
             APDUError: If the card returns a failure status word.
@@ -462,7 +474,9 @@ class KeyCard(CardInterface):
         Raises:
             APDUError: If the response status word is not 0x9000
         '''
-        return commands.generate_key(self)
+        key_uid = commands.generate_key(self)
+        self._state.key_generated()
+        return key_uid
 
     def change_pin(self, new_value: str) -> None:
         '''
@@ -548,6 +562,7 @@ class KeyCard(CardInterface):
             APDUError: If the response status word is not 0x9000.
         '''
         commands.remove_key(self)
+        self._state.key_removed()
 
     def store_data(
         self,
@@ -828,7 +843,7 @@ class KeyCard(CardInterface):
             ValueError: If an argument does not fit the key type or has the
                 wrong length, or the public key is not the private key's.
         """
-        return commands.load_key(
+        key_uid = commands.load_key(
             self,
             key_type=key_type,
             public_key=public_key,
@@ -836,6 +851,8 @@ class KeyCard(CardInterface):
             chain_code=chain_code,
             bip39_seed=bip39_seed
         )
+        self._state.key_loaded(key_type == constants.LoadKeyType.LEE_SEED)
+        return key_uid
 
     def export_lee(self, path: str = 'm') -> LeeKeys:
         """

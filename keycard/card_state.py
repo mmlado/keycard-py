@@ -8,7 +8,8 @@ from .secure_channel import SecureChannel
 class CardState:
     '''
     What is known of a card: its answer to SELECT, the session, the Pairing,
-    and the state of the PIN. Events change it; everything else reads it.
+    the state of the PIN, and LEE Mode. Events change it; everything else
+    reads it.
     '''
 
     def __init__(self) -> None:
@@ -19,6 +20,7 @@ class CardState:
         self._is_pin_verified = False
         self._pin_tries_left: Optional[int] = None
         self._puk_tries_left: Optional[int] = None
+        self._is_lee_mode = False
 
     @property
     def application_info(self) -> Optional[ApplicationInfo]:
@@ -54,6 +56,11 @@ class CardState:
     def puk_tries_left(self) -> Optional[int]:
         '''PUK tries the card allows after a wrong PUK, else None.'''
         return self._puk_tries_left
+
+    @property
+    def is_lee_mode(self) -> bool:
+        '''Whether the card holds a LEE seed (applet 4.0 and later).'''
+        return self._is_lee_mode
 
     @property
     def is_selected(self) -> bool:
@@ -97,6 +104,7 @@ class CardState:
         self._pin_tries_left = None
         self._puk_tries_left = None
         self._is_initialized = info.is_initialized
+        self._is_lee_mode = info.is_lee_mode
 
     def initialized(self) -> None:
         '''The card accepted INIT.'''
@@ -144,6 +152,18 @@ class CardState:
         if self._pairing is not None and self._pairing.slot == slot:
             self._pairing = None
 
+    def key_loaded(self, is_lee_seed: bool) -> None:
+        '''The card accepted LOAD KEY, with a LEE seed or another key.'''
+        self._is_lee_mode = is_lee_seed
+
+    def key_generated(self) -> None:
+        '''The card accepted GENERATE KEY.'''
+        self._is_lee_mode = False
+
+    def key_removed(self) -> None:
+        '''The card accepted REMOVE KEY.'''
+        self._is_lee_mode = False
+
     def factory_reset_done(self) -> None:
         '''The card accepted FACTORY RESET.'''
         self._session = None
@@ -152,3 +172,4 @@ class CardState:
         self._puk_tries_left = None
         self._is_initialized = False
         self._pairing = None
+        self._is_lee_mode = False

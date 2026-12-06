@@ -221,8 +221,11 @@ Loading a seed in LEE mode also derives the [LEE](https://github.com/logos-block
 
 ```python
 card.load_key(LoadKeyType.LEE_SEED, bip39_seed=seed)
+assert card.is_lee_mode
 keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 ```
+
+`card.is_lee_mode` says whether the card is in LEE mode. SELECT reports it, `load_key` with `LEE_SEED` turns it on, and loading another key type, `generate_key`, `remove_key` and `factory_reset` turn it off.
 
 ### Differences between 3.x and 4.x
 

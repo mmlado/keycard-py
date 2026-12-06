@@ -306,6 +306,85 @@ def test_factory_reset_refused_keeps_the_pairing():
     assert kc.pairing == Pairing(0, bytes(32))
 
 
+@pytest.mark.parametrize('status,lee_mode', [(0x33, True), (0x13, False)])
+def test_select_reports_lee_mode(status, lee_mode):
+    info = application_info((4, 0), status=status)
+    with patch('keycard.keycard.commands.select', return_value=info):
+        kc = KeyCard(MagicMock())
+        kc.select()
+
+    assert kc.is_lee_mode is lee_mode
+
+
+def _card_in_lee_mode(lee_mode):
+    kc = KeyCard(MagicMock())
+    kc.state.selected(
+        application_info((4, 0), status=0x33 if lee_mode else 0x13))
+    return kc
+
+
+@pytest.mark.parametrize('key_type,lee_mode', [
+    (constants.LoadKeyType.LEE_SEED, True),
+    (constants.LoadKeyType.BIP39_SEED, False),
+    (constants.LoadKeyType.ECC, False),
+])
+def test_load_key_sets_lee_mode(key_type, lee_mode):
+    kc = _card_in_lee_mode(not lee_mode)
+
+    with patch('keycard.keycard.commands.load_key'):
+        kc.load_key(key_type)
+
+    assert kc.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('lee_mode', [True, False])
+def test_refused_load_key_keeps_lee_mode(lee_mode):
+    kc = _card_in_lee_mode(lee_mode)
+    key_type = (
+        constants.LoadKeyType.ECC if lee_mode
+        else constants.LoadKeyType.LEE_SEED)
+
+    with patch(
+        'keycard.keycard.commands.load_key', side_effect=APDUError(0x6A80)
+    ):
+        with pytest.raises(APDUError):
+            kc.load_key(key_type)
+
+    assert kc.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('method', [
+    'generate_key', 'remove_key', 'factory_reset'])
+def test_key_change_leaves_lee_mode(method):
+    kc = _card_in_lee_mode(True)
+
+    with patch(f'keycard.keycard.commands.{method}'):
+        getattr(kc, method)()
+
+    assert not kc.is_lee_mode
+
+
+@pytest.mark.parametrize('method', [
+    'generate_key', 'remove_key', 'factory_reset'])
+def test_refused_key_change_keeps_lee_mode(method):
+    kc = _card_in_lee_mode(True)
+
+    with patch(
+        f'keycard.keycard.commands.{method}', side_effect=APDUError(0x6985)
+    ):
+        with pytest.raises(APDUError):
+            getattr(kc, method)()
+
+    assert kc.is_lee_mode
+
+
+def test_is_lee_mode_is_read_only():
+    kc = KeyCard(MagicMock())
+
+    with pytest.raises(AttributeError):
+        kc.is_lee_mode = True
+
+
 def _card_with_version(major, minor):
     kc = KeyCard(MagicMock())
     kc.state.selected(application_info((major, minor)))
