@@ -141,6 +141,13 @@ exported = card.export_key(
 exported.public_key  # 65-byte uncompressed point
 ```
 
+An extended public key adds the chain code, which derives the public keys of the non-hardened children without the card. The card gives none for the master key:
+
+```python
+exported = card.export_extended_public_key("m/44'/60'/0'")
+exported.public_key, exported.chain_code
+```
+
 ### Sign
 
 ```python

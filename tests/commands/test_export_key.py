@@ -1,6 +1,9 @@
 import pytest
 from keycard import constants
-from keycard.commands.export_key import export_key
+from keycard.commands.export_key import (
+    export_extended_public_key,
+    export_key,
+)
 from keycard.constants import (
     DerivationOption,
     DerivationSource,
@@ -171,3 +174,47 @@ def test_export_key_on_applet_4_from_master(card):
     export_key(card, DerivationOption.DERIVE, True, 'm/0')
 
     assert card.send_secure_apdu.call_args.kwargs['p1'] == 0x01
+
+
+@pytest.mark.parametrize('keypath', [
+    "m/44'/60'/0'",
+    bytes.fromhex('8000002c8000003c80000000'),
+], ids=['string', 'bytes'])
+def test_export_extended_public_key(card, keypath):
+    public_key = b'\x04' + b'\x01' * 64
+    chain_code = b'\x02' * 32
+    card.send_secure_apdu.return_value = (
+        b'\xA1\x65\x80\x41' + public_key + b'\x82\x20' + chain_code)
+
+    result = export_extended_public_key(card, keypath)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_EXPORT_KEY,
+        p1=DerivationOption.DERIVE,
+        p2=KeyExportOption.EXTENDED_PUBLIC,
+        data=bytes.fromhex('8000002c8000003c80000000')
+    )
+    assert result == ExportedKey(public_key=public_key, chain_code=chain_code)
+    assert result.is_extended
+
+
+def test_export_extended_public_key_from_the_current_key(card):
+    card.version = (3, 1)
+    card.send_secure_apdu.return_value = KEY_TEMPLATE
+
+    export_extended_public_key(card, './0')
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_EXPORT_KEY,
+        p1=DerivationOption.DERIVE | DerivationSource.CURRENT,
+        p2=KeyExportOption.EXTENDED_PUBLIC,
+        data=bytes(4)
+    )
+
+
+@pytest.mark.parametrize('keypath', ['m', '.', '..', b''])
+def test_export_extended_public_key_needs_a_component(card, keypath):
+    with pytest.raises(ValueError, match='at least one component'):
+        export_extended_public_key(card, keypath)
+
+    card.send_secure_apdu.assert_not_called()

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `export_extended_public_key(keypath)` exports the public key at a path with its chain code. It raises `ValueError` for a path without a component, since no applet gives a usable extended public key for the master key
+
 ### Fixed
 
 - A path string took any number as a component: `m/2147483648'` gave the bytes of `m/0'`, `m/4294967296` raised `OverflowError`, and digits of other scripts counted. A component is now the ASCII digits of a number below 2^31, with or without `'`, and anything else raises `ValueError`; `m/2147483648`, which the card derived as `m/0'`, is refused too

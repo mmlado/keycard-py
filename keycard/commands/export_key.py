@@ -44,6 +44,62 @@ def export_key(
             does, or the path does not start at the master key on applet
             4.0 and later, which exports from the master key only.
     """
+    return _export(
+        card,
+        derivation_option,
+        (
+            KeyExportOption.PUBLIC_ONLY if public_only
+            else KeyExportOption.PRIVATE_AND_PUBLIC
+        ),
+        keypath,
+        make_current,
+        source
+    )
+
+
+@require_pin_verified
+def export_extended_public_key(
+    card: CardInterface,
+    keypath: Union[str, bytes, bytearray]
+) -> ExportedKey:
+    """
+    Export the public key at a path with its chain code, from which the
+    public keys of its non-hardened children derive without the card.
+
+    Args:
+        card: The card object
+        keypath: BIP32-style string or packed bytes, of at least one
+            component. A string says where it starts, as in `export_key`;
+            bytes start at the master key.
+
+    Returns:
+        ExportedKey: The public key and the chain code.
+
+    Raises:
+        ValueError: If the path has no component: applet 4.0 and later
+            refuse the master key, and earlier applets answer for it with
+            a chain code that is not its own.
+        APDUError: If the card refuses the path, as it does for five or
+            more components under m/43'/60'/1581'.
+    """
+    return _export(
+        card,
+        DerivationOption.DERIVE,
+        KeyExportOption.EXTENDED_PUBLIC,
+        keypath,
+        False,
+        DerivationSource.MASTER
+    )
+
+
+def _export(
+    card: CardInterface,
+    derivation_option: constants.DerivationOption,
+    export_option: KeyExportOption,
+    keypath: Optional[Union[str, bytes, bytearray]],
+    make_current: bool,
+    source: DerivationSource
+) -> ExportedKey:
     if keypath is None:
         if derivation_option != constants.DerivationOption.CURRENT:
             raise ValueError(
@@ -64,6 +120,10 @@ def export_key(
     else:
         raise TypeError("Keypath must be a string or bytes")
 
+    if export_option == KeyExportOption.EXTENDED_PUBLIC and not data:
+        raise ValueError(
+            "An extended public key needs a path of at least one component")
+
     if (
         source != DerivationSource.MASTER
         and channel_version(card.version) == SecureChannelVersion.V2
@@ -78,15 +138,10 @@ def export_key(
         p1 = derivation_option
     p1 |= source
 
-    if public_only:
-        p2 = KeyExportOption.PUBLIC_ONLY
-    else:
-        p2 = KeyExportOption.PRIVATE_AND_PUBLIC
-
     response = card.send_secure_apdu(
         ins=constants.INS_EXPORT_KEY,
         p1=p1,
-        p2=p2,
+        p2=export_option,
         data=data
     )
 

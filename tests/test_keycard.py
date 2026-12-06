@@ -561,6 +561,19 @@ def test_export_current_key_delegates_and_returns_result():
         assert result is mock_exported
 
 
+def test_export_extended_public_key_delegates_and_returns_result():
+    mock_exported = MagicMock(spec=ExportedKey)
+    with patch(
+        'keycard.keycard.commands.export_extended_public_key',
+        return_value=mock_exported
+    ) as mock_cmd:
+        kc = KeyCard(MagicMock())
+        result = kc.export_extended_public_key("m/44'/60'/0'")
+
+        mock_cmd.assert_called_once_with(kc, "m/44'/60'/0'")
+        assert result is mock_exported
+
+
 def test_sign_current_key():
     with patch("keycard.keycard.commands.sign") as mock_sign:
         card = KeyCard(MagicMock())

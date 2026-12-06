@@ -625,6 +625,30 @@ class KeyCard(CardInterface):
             public_only=public_only
         )
 
+    def export_extended_public_key(
+        self,
+        keypath: Union[str, bytes, bytearray]
+    ) -> ExportedKey:
+        """
+        Exports the public key at a path with its chain code, from which
+        the public keys of its non-hardened children derive without the
+        card.
+
+        Args:
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'") or packed
+                bytes, of at least one component.
+
+        Returns:
+            ExportedKey: The public key and the chain code.
+
+        Raises:
+            ValueError: If the path has no component: the card gives no
+                extended public key for the master key.
+            APDUError: If the card refuses the path, as it does for five or
+                more components under m/43'/60'/1581'.
+        """
+        return commands.export_extended_public_key(self, keypath)
+
     def sign(
         self,
         digest: bytes,
