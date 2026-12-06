@@ -37,7 +37,7 @@ The encrypted session used by applet 4.x; pairing-less, and the card proves its 
 _Avoid_: new channel, CCM channel
 
 **Pairing**:
-A long-lived shared secret between one client and one 3.x card, stored in one of the card's pairing slots. Does not exist on 4.x.
+A long-lived shared secret between one client and one 3.x card, stored in one of the card's pairing slots; a factory reset drops every one. Does not exist on 4.x.
 
 ### Credentials
 

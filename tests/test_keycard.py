@@ -274,6 +274,32 @@ def test_factory_reset_forgets_the_tries_left():
     assert (kc.pin_tries_left, kc.puk_tries_left) == (None, None)
 
 
+def test_factory_reset_drops_the_pairing():
+    transport = MagicMock()
+    transport.send_apdu.return_value = APDUResponse(b'\x80\x00', 0x9000)
+    kc = KeyCard(transport)
+    kc.select()
+    kc.pairing = Pairing(0, bytes(32))
+
+    kc.factory_reset()
+
+    assert kc.pairing is None
+
+
+def test_factory_reset_refused_keeps_the_pairing():
+    transport = MagicMock()
+    transport.send_apdu.side_effect = [
+        APDUResponse(b'\x80\x00', 0x9000), APDUResponse(b'', 0x6D00)]
+    kc = KeyCard(transport)
+    kc.select()
+    kc.pairing = Pairing(0, bytes(32))
+
+    with pytest.raises(APDUError):
+        kc.factory_reset()
+
+    assert kc.pairing == Pairing(0, bytes(32))
+
+
 def _card_with_version(major, minor):
     kc = KeyCard(MagicMock())
     kc._application_info = MagicMock(

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
+
 ## [0.6.0] - 2026-12-06
 
 ### Added

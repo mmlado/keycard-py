@@ -383,13 +383,15 @@ class KeyCard(CardInterface):
         '''
         Sends the FACTORY_RESET command to the card.
 
-        The card closes any secure channel and forgets its credentials, so
-        the session, PIN and initialization state are reset.
+        The card closes any secure channel, forgets its credentials and drops
+        every pairing, so the session, PIN, initialization state and pairing
+        are reset.
 
         Raises:
             APDUError: If the card returns a failure status word.
         '''
         commands.factory_reset(self)
+        self.pairing = None
         self.session = None
         self._is_pin_verified = False
         self._is_initialized = False

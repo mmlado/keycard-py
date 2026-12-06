@@ -124,7 +124,7 @@ card.pairing = Pairing(slot, key)
 card.open_secure_channel()
 ```
 
-The card has a limited number of pairing slots; `card.unpair(slot)` frees one.
+The card has a limited number of pairing slots; `card.unpair(slot)` frees one. A factory reset drops every pairing on the card: `factory_reset()` sets `pairing` to `None`, so pair again after `init`.
 
 ### Keys
 
