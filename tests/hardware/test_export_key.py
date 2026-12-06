@@ -1,4 +1,13 @@
+import hmac
+from hashlib import sha512
+
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+)
+from ecdsa import SECP256k1
 
 from keycard.constants import DerivationOption, LoadKeyType
 from keycard.secure_channel import SecureChannelVersion
@@ -6,6 +15,28 @@ from keycard.secure_channel import SecureChannelVersion
 pytestmark = [pytest.mark.card, pytest.mark.destructive]
 
 SEED = bytes(range(64))
+HARDENED = 0x80000000
+
+
+def bip32_hardened(seed, *indexes):
+    """The public key and chain code at a path of hardened indexes."""
+    key = hmac.new(b'Bitcoin seed', seed, sha512).digest()
+    for index in indexes:
+        child = hmac.new(
+            key[32:],
+            b'\x00' + key[:32] + (HARDENED | index).to_bytes(4, 'big'),
+            sha512
+        ).digest()
+        private_key = (
+            int.from_bytes(child[:32], 'big') + int.from_bytes(key[:32], 'big')
+        ) % SECP256k1.order
+        key = private_key.to_bytes(32, 'big') + child[32:]
+    public_key = ec.derive_private_key(
+        int.from_bytes(key[:32], 'big'), ec.SECP256K1()).public_key()
+    return (
+        public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint),
+        key[32:],
+    )
 
 
 def test_export_key_from_the_current_key(verified_keycard):
@@ -25,3 +56,15 @@ def test_export_key_from_the_current_key(verified_keycard):
 
     assert public_key('./0') == public_key("m/1'/0")
     assert public_key('./0') != public_key('m/0')
+
+
+def test_export_extended_public_key(verified_keycard):
+    keycard = verified_keycard
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+
+    exported = keycard.export_extended_public_key("m/44'/60'/0'")
+
+    public_key, chain_code = bip32_hardened(SEED, 44, 60, 0)
+    assert exported.public_key == public_key
+    assert exported.chain_code == chain_code
+    assert exported.private_key is None

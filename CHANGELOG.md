@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `export_extended_public_key(keypath)` exports the public key at a path with its chain code. It raises `ValueError` for a path without a component, since no applet gives a usable extended public key for the master key
+
 ### Fixed
 
 - `init` took `pin_retries` of 7 to 10 on a Secure Channel V2 card, which applets 4.0 and 4.0.1 answer with 6F00; it now raises `ValueError` above 6 there
