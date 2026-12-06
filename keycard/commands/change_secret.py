@@ -1,10 +1,10 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 from ..crypto.generate_pairing_token import generate_pairing_token
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def change_secret(
     card: CardInterface,
     new_value: bytes | str,

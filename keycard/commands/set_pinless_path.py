@@ -1,10 +1,10 @@
 from ..card_interface import CardInterface
 from ..constants import INS_SET_PINLESS_PATH, DerivationSource
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def set_pinless_path(card: CardInterface, path: str) -> None:
     """
     Set a PIN-less path on the card. Allows signing without PIN/auth if the

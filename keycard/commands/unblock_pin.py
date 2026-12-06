@@ -1,10 +1,10 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..exceptions import APDUError, PUKBlockedError, WrongPUKError
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
     """
     Unblocks the user PIN using the provided PUK and sets a new PIN.

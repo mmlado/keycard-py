@@ -5,11 +5,11 @@ from .. import constants
 from ..card_interface import CardInterface
 from ..exceptions import InvalidStateError
 from ..parsing.identity import parse
-from ..preconditions import require_selected
+from ..preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
-@require_selected
+@requires(Need.SELECTED)
 def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
     '''
     Sends a challenge to the card to receive a signed identity response,

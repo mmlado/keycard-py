@@ -4,7 +4,7 @@ from .. import constants
 from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import NotSelectedError
-from ..preconditions import require_selected
+from ..preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 from ..secure_channel.v1 import one_shot_encrypt
 
@@ -17,7 +17,7 @@ PUK_RETRIES_RANGE = range(3, 13)
 PIN_LENGTH = 6
 
 
-@require_selected
+@requires(Need.SELECTED)
 def init(
     card: CardInterface,
     pin: str | bytes,

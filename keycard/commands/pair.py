@@ -5,10 +5,10 @@ from .. import constants
 from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import InvalidResponseError
-from ..preconditions import require_initialized
+from ..preconditions import Need, requires
 
 
-@require_initialized
+@requires(Need.INITIALIZED)
 def pair(
     card: CardInterface,
     shared_secret: str | bytes,

@@ -23,6 +23,7 @@ Each of these can break code written for 0.6.0.
 - `CardInterface` gives the card's state as `state`, a `CardState`, in place of `card_public_key`, `pairing`, `is_initialized`, `is_secure_channel_open`, `is_pin_verified`, `is_selected`, `version`, `identity_certificate`, `pin_tries_left` and `puk_tries_left`, and the commands read `card.state`; a card object of your own needs `state`
 - `KeyCard.session`, `card_public_key`, `pin_tries_left` and `puk_tries_left` can no longer be assigned; `pairing` still can
 - `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
+- `keycard.preconditions` offers `requires` and `Need` in place of `make_precondition` and the four `require_` decorators `require_selected`, `require_initialized`, `require_secure_channel` and `require_pin_verified`; `check` checks one `Need` against a `CardState`
 
 ### Fixed
 

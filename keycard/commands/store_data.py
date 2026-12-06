@@ -1,6 +1,6 @@
 from ..card_interface import CardInterface
 from ..constants import INS_STORE_DATA, StorageSlot
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
 MAX_DATA_SIZE = 127
@@ -24,7 +24,7 @@ def _store_ndef_chunked(card: CardInterface, data: bytes) -> None:
         )
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def store_data(
     card: CardInterface,
     data: bytes,

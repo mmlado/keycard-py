@@ -1,9 +1,9 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import require_selected
+from ..preconditions import Need, requires
 
 
-@require_selected
+@requires(Need.SELECTED)
 def factory_reset(card: CardInterface) -> None:
     '''
     Sends the FACTORY_RESET command to the card.

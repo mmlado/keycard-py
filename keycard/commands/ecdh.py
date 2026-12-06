@@ -4,10 +4,10 @@ from ..constants import DerivationOption, DerivationSource
 from ..crypto.ecdh import uncompressed_public_key
 from ..exceptions import InvalidResponseError
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def ecdh(card: CardInterface, public_key: bytes, path: str) -> bytes:
     '''
     Computes an ECDH shared secret with the key at a path (applet 4.0).

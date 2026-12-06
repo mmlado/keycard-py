@@ -1,11 +1,11 @@
 import os
 from ..card_interface import CardInterface
 from .. import constants
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 from typing import Optional
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def mutually_authenticate(
     card: CardInterface,
     client_challenge: Optional[bytes] = None

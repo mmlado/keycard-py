@@ -1,10 +1,10 @@
 from ..card_interface import CardInterface
 from ..constants import INS_DERIVE_KEY
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def derive_key(card: CardInterface, path: str = '') -> None:
     """
     Set the derivation path for subsequent SIGN and EXPORT KEY commands.

@@ -1,10 +1,10 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..parsing import tlv
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def get_status(
     card: CardInterface,
     key_path: bool = False

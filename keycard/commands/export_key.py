@@ -6,11 +6,11 @@ from ..constants import DerivationOption, KeyExportOption, DerivationSource
 from ..parsing import tlv
 from ..parsing.exported_key import ExportedKey
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def export_key(
     card: CardInterface,
     derivation_option: constants.DerivationOption,
@@ -57,7 +57,7 @@ def export_key(
     )
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def export_extended_public_key(
     card: CardInterface,
     keypath: Union[str, bytes, bytearray]

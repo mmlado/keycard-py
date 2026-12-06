@@ -9,7 +9,7 @@ from ..exceptions import (
     NotSelectedError,
 )
 from ..parsing.certificate import IdentityCertificate
-from ..preconditions import require_selected
+from ..preconditions import Need, requires
 from ..secure_channel import (
     SecureChannel,
     SecureChannelV1,
@@ -25,7 +25,7 @@ SALT_SIZE = 32
 IV_SIZE = 16
 
 
-@require_selected
+@requires(Need.SELECTED)
 def open_secure_channel(card: CardInterface) -> SecureChannel:
     '''
     Opens a secure channel with the selected card, using the channel version

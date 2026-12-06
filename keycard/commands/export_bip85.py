@@ -3,10 +3,10 @@ from ..card_interface import CardInterface
 from ..constants import DerivationSource
 from ..exceptions import InvalidResponseError
 from ..parsing.keypath import KeyPath
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def export_bip85(card: CardInterface, path: str, length: int) -> bytes:
     '''
     Exports BIP-85 entropy derived from the loaded key (applet 4.0).

@@ -1,7 +1,7 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..exceptions import InvalidResponseError, InvalidStateError
-from ..preconditions import NOT_INITIALIZED, require_selected
+from ..preconditions import NOT_INITIALIZED, Need, requires
 
 
 SEGMENTED_NDEF_VERSION = (4, 0)
@@ -48,7 +48,7 @@ def _get_ndef_segmented(card: CardInterface) -> bytes:
     return data[:total]
 
 
-@require_selected
+@requires(Need.SELECTED)
 def get_data(
     card: CardInterface,
     slot: constants.StorageSlot = constants.StorageSlot.PUBLIC

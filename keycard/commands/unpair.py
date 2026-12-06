@@ -1,9 +1,9 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import require_pin_verified
+from ..preconditions import Need, requires
 
 
-@require_pin_verified
+@requires(Need.PIN_VERIFIED)
 def unpair(card: CardInterface, index: int) -> None:
     '''
     Sends the UNPAIR command to remove a pairing index from the card.

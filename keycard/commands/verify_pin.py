@@ -1,10 +1,10 @@
 from .. import constants
 from ..card_interface import CardInterface
 from ..exceptions import APDUError, PINBlockedError, WrongPINError
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
     '''
     Verifies the user PIN with the card, through the secure channel.

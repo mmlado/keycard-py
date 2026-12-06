@@ -1,9 +1,9 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import require_secure_channel
+from ..preconditions import Need, requires
 
 
-@require_secure_channel
+@requires(Need.SECURE_CHANNEL)
 def generate_key(card: CardInterface) -> bytes:
     '''
     Generates a new key on the card and returns the key UID.
