@@ -60,6 +60,8 @@ class KeyCard(CardInterface):
         self._is_pin_verified: bool = False
         self._is_initialized: bool = False
         self._application_info: Optional[ApplicationInfo] = None
+        self.pin_tries_left: Optional[int] = None
+        self.puk_tries_left: Optional[int] = None
 
     def __enter__(self) -> 'KeyCard':
         self.transport.connect()
@@ -185,6 +187,8 @@ class KeyCard(CardInterface):
         self._is_initialized = info.is_initialized
         self.session = None
         self._is_pin_verified = False
+        self.pin_tries_left = None
+        self.puk_tries_left = None
         return info
 
     def init(
@@ -307,10 +311,14 @@ class KeyCard(CardInterface):
             pin (str): The user-entered PIN.
 
         A failed attempt also clears a previous verification, as it does on
-        the card.
+        the card. After a wrong PIN the number of tries left is in
+        ``pin_tries_left``, which is None until then and after a right PIN.
 
         Returns:
             bool: True if PIN is valid, otherwise False.
+
+        Raises:
+            PINBlockedError: If the PIN has no tries left.
         '''
         self._is_pin_verified = False
         result = commands.verify_pin(self, pin.encode('utf-8'))
@@ -330,10 +338,10 @@ class KeyCard(CardInterface):
                   the card is initialized is ``is_initialized``
 
         Raises:
-            RuntimeError: If the secure session is not open.
+            InvalidStateError: If the secure session is not open.
         '''
         if self.session is None:
-            raise RuntimeError('Secure session not established')
+            raise InvalidStateError('Secure session not established')
 
         return commands.get_status(self)
 
@@ -348,10 +356,10 @@ class KeyCard(CardInterface):
             list of int: List of 32-bit integers representing the key path.
 
         Raises:
-            RuntimeError: If the secure session is not open.
+            InvalidStateError: If the secure session is not open.
         '''
         if self.session is None:
-            raise RuntimeError('Secure session not established')
+            raise InvalidStateError('Secure session not established')
 
         self._require_secure_channel_v1('The current key path')
         return commands.get_status(self, key_path=True)
@@ -385,6 +393,8 @@ class KeyCard(CardInterface):
         self.session = None
         self._is_pin_verified = False
         self._is_initialized = False
+        self.pin_tries_left = None
+        self.puk_tries_left = None
 
     def generate_key(self) -> bytes:
         '''
@@ -442,15 +452,18 @@ class KeyCard(CardInterface):
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
-        The card leaves the new PIN verified.
+        The card leaves the new PIN verified. After a wrong PUK the number
+        of tries left is in ``puk_tries_left``.
 
         Args:
-            puk_and_pin (str | bytes): Concatenation of PUK (12 digits) +
-                new PIN (6 digits)
+            puk (str | bytes): The PUK (12 digits).
+            new_pin (str | bytes): The new PIN (6 digits).
 
         Raises:
             ValueError: If the format is invalid.
-            APDUError: If the card returns an error.
+            PUKBlockedError: If the PUK has no tries left.
+            APDUError: If the card returns an error; 63Cx for a wrong PUK,
+                6985 while the PIN is not blocked.
         '''
         if isinstance(puk, str):
             puk = puk.encode("utf-8")
@@ -868,7 +881,7 @@ class KeyCard(CardInterface):
     ) -> bytes:
         session = self.session
         if session is None or not session.is_open:
-            raise RuntimeError('Secure channel not established')
+            raise InvalidStateError('Secure channel not established')
 
         apdu = session.wrap(ins, p1, p2, data)
         try:

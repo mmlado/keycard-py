@@ -1,33 +1,27 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import APDUError
+from ..exceptions import APDUError, PINBlockedError
 from ..preconditions import require_secure_channel
 
 
 @require_secure_channel
 def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
     '''
-    Verifies the user PIN with the card using a secure session.
+    Verifies the user PIN with the card, through the secure channel.
 
-    Preconditions:
-        - Secure Channel must be opened
-        - PIN must be verified
-
-    Sends the VERIFY PIN APDU command through the secure session. Returns
-    True if the PIN is correct, False if incorrect with remaining attempts,
-    and raises an error if blocked or another APDU error occurs.
+    A wrong PIN leaves the number of tries left in ``card.pin_tries_left``,
+    and a right one sets it to None.
 
     Args:
-        transport: The transport instance used to send the command.
-        session: An established SecureChannel object.
-        pin (str): The PIN string to be verified.
+        card: The card interface.
+        pin (str | bytes): The PIN to be verified.
 
     Returns:
         bool: True if the PIN is correct, False if incorrect but still allowed.
 
     Raises:
-        ValueError: If no secure session is provided.
-        RuntimeError: If the PIN is blocked (no attempts remaining).
+        InvalidStateError: If no secure channel is open.
+        PINBlockedError: If the PIN is blocked (no attempts remaining).
         APDUError: For other status word errors returned by the card.
     '''
     if not isinstance(pin, bytes):
@@ -39,11 +33,12 @@ def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
             data=pin
         )
     except APDUError as e:
-        if (e.sw & 0xFFF0) == 0x63C0:
-            attempts = e.sw & 0x000F
-            if attempts == 0:
-                raise RuntimeError('PIN is blocked')
-            return False
-        raise e
+        if (e.sw & 0xFFF0) != constants.SW_WRONG_SECRET:
+            raise
+        card.pin_tries_left = e.sw & 0x000F
+        if card.pin_tries_left == 0:
+            raise PINBlockedError(e.sw) from e
+        return False
 
+    card.pin_tries_left = None
     return True

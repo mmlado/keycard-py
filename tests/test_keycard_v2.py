@@ -92,6 +92,25 @@ def test_commands_after_init_use_the_channel():
     assert card.counter == 4
 
 
+def test_tries_left_after_a_wrong_pin_and_a_wrong_puk():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    assert keycard.pin_tries_left is None
+
+    assert keycard.verify_pin('000000') is False
+    assert keycard.pin_tries_left == 2
+    assert keycard.verify_pin(PIN) is True
+    assert keycard.pin_tries_left is None
+
+    card.pin_blocked = True
+    with pytest.raises(APDUError):
+        keycard.unblock_pin('000000000000', '654321')
+    assert keycard.puk_tries_left == 4
+    keycard.unblock_pin(PUK, '654321')
+    assert keycard.puk_tries_left is None
+
+
 def test_card_error_comes_back_as_apdu_error():
     card = V4Card()
     keycard = keycard_for(card)
