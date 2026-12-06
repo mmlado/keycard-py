@@ -81,6 +81,8 @@ def load_key(
         UID of the loaded key (SHA-256 of public key).
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If an argument does not fit the key type or has the
             wrong length, or the public key is not the private key's.
     """

@@ -247,6 +247,19 @@ def test_send_secure_apdu_requires_a_channel_that_is_open():
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
 
 
+def test_status_after_the_channel_closed_raises():
+    transport = MagicMock()
+    kc = KeyCard(transport)
+    kc.state.selected(application_info((3, 2)))
+    kc.state.pin_verified()
+    kc.state.channel_opened(MagicMock(is_open=False))
+
+    with pytest.raises(InvalidStateError, match='Secure Channel'):
+        kc.status
+
+    transport.send_apdu.assert_not_called()
+
+
 @pytest.mark.parametrize('name', ['status', 'get_key_path'])
 def test_status_requires_open_channel(name):
     transport = MagicMock()
@@ -403,19 +416,41 @@ def test_secure_channel_version(version, expected):
     assert _card_with_version(*version).secure_channel_version == expected
 
 
-@pytest.mark.parametrize('method,args,command', [
-    ('pair', (b'secret',), 'pair'),
-    ('unpair', (0,), 'unpair'),
-    ('mutually_authenticate', (), 'mutually_authenticate'),
+@pytest.mark.parametrize('method,args', [
+    ('pair', (b'secret',)),
+    ('unpair', (0,)),
+    ('mutually_authenticate', ()),
 ])
-def test_v1_operations_raise_on_v2(method, args, command):
+def test_v1_operations_raise_on_v2(method, args):
     kc = _card_with_version(4, 0)
 
-    with patch(f'keycard.keycard.commands.{command}') as mock_command:
-        with pytest.raises(InvalidStateError, match='Secure Channel V1'):
-            getattr(kc, method)(*args)
+    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+        getattr(kc, method)(*args)
 
-    mock_command.assert_not_called()
+    kc.transport.send_apdu.assert_not_called()
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.change_pairing_secret('secret'),
+    lambda kc: kc.get_key_path,
+    lambda kc: kc.export_key(
+        constants.DerivationOption.DERIVE, True, "m/44'", make_current=True),
+    lambda kc: kc.export_key(
+        constants.DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
+], ids=[
+    'change_pairing_secret', 'get_key_path', 'export_key-make_current',
+    'export_key-derive_and_make_current',
+])
+@pytest.mark.parametrize('initialized', [True, False])
+def test_v1_options_raise_on_v2_before_other_needs(call, initialized):
+    kc = KeyCard(MagicMock())
+    kc.state.selected(application_info((4, 0), initialized=initialized))
+    kc.state.channel_opened(open_session())
+
+    with pytest.raises(InvalidStateError, match='Secure Channel V1'):
+        call(kc)
+
+    kc.transport.send_apdu.assert_not_called()
 
 
 @pytest.mark.parametrize('call,command', [

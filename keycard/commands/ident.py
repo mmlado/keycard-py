@@ -25,8 +25,8 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
         bytes: The public key extracted from the card's identity response.
 
     Raises:
-        InvalidStateError: If the applet is 4.0 or later, which has no such
-            command.
+        InvalidStateError: If the card is not selected, or the applet is 4.0
+            or later, which has no such command.
         APDUError: If the response status word is not successful (0x9000).
     '''
     if channel_version(card.state.version) == SecureChannelVersion.V2:

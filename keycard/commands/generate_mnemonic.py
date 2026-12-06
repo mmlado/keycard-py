@@ -21,6 +21,8 @@ def generate_mnemonic(
             indexes.
 
     Raises:
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
         ValueError: If checksum size is outside the allowed range.
         APDUError: If the card rejects the request.
     """

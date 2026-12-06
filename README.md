@@ -237,7 +237,7 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 
 Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `InvalidStateError`.
 
-Calls that 4.x does not have raise `InvalidStateError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, and `sign_with_path` or `export_key` with `make_current=True`. `export_current_key` and `sign` without a path use the master key on 4.x.
+Calls that 4.x does not have raise `InvalidStateError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. The functions in `keycard.commands` refuse them the same way: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_secret` with `PinType.PAIRING`, `get_status` with `key_path=True`, `sign` with `PINLESS` or `DERIVE_AND_MAKE_CURRENT`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 

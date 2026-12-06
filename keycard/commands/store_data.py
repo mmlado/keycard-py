@@ -43,6 +43,8 @@ def store_data(
         slot (StorageSlot): Where to store the data (PUBLIC, NDEF, CASH)
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the data is too long.
     """
     if (

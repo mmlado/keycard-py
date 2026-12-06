@@ -1,10 +1,9 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..preconditions import Need, requires
+from ..preconditions import Need, check
 from ..crypto.generate_pairing_token import generate_pairing_token
 
 
-@requires(Need.PIN_VERIFIED)
 def change_secret(
     card: CardInterface,
     new_value: bytes | str,
@@ -13,19 +12,22 @@ def change_secret(
     """
     Changes the specified secret (PIN, PUK, PAIRING) or secret on the card.
 
-    Preconditions:
-        - Secure Channel must be opened
-        - User PIN must be verified
-
     Args:
         card: The card session object.
         new_value (bytes | str): The new PIN/PUK/secret.
         pin_type (PinType): Type of PIN (USER, PUK, or PAIRING)
 
     Raises:
+        InvalidStateError: If the PIN is not verified, the card is not
+            initialized, or the pairing secret is to change on a card that
+            does not use Secure Channel V1.
         ValueError: If input format is invalid.
         APDUError: If the card returns an error status word.
     """
+    if pin_type == constants.PinType.PAIRING:
+        check(card.state, Need.SECURE_CHANNEL_V1, 'A pairing secret')
+    check(card.state, Need.PIN_VERIFIED)
+
     if pin_type == constants.PinType.PAIRING:
         if isinstance(new_value, str):
             new_value = generate_pairing_token(new_value)

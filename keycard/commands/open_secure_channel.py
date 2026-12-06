@@ -9,7 +9,7 @@ from ..exceptions import (
     NotSelectedError,
 )
 from ..parsing.certificate import IdentityCertificate
-from ..preconditions import Need, requires
+from ..preconditions import Need, check, requires
 from ..secure_channel import (
     SecureChannel,
     SecureChannelV1,
@@ -42,7 +42,9 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
         SecureChannel: The open channel.
 
     Raises:
-        InvalidStateError: If a V1 card has no pairing or is not initialized.
+        InvalidStateError: If the card is not selected, or a V1 card has no
+            pairing or is not initialized.
+        NotSelectedError: If a V1 card reported no public key.
         UntrustedCardError: If a V2 card is not trusted.
         InvalidResponseError: If the handshake does not verify.
         APDUError: If the card returns a failure status word.
@@ -53,8 +55,7 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
 
 
 def _open_v1(card: CardInterface) -> SecureChannelV1:
-    if not card.state.is_initialized:
-        raise InvalidStateError('Card Initialization must be satisfied.')
+    check(card.state, Need.INITIALIZED)
     pairing = card.state.pairing
     if pairing is None:
         raise InvalidStateError(

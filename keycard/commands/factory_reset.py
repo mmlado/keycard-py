@@ -7,6 +7,9 @@ from ..preconditions import Need, requires
 def factory_reset(card: CardInterface) -> None:
     '''
     Sends the FACTORY_RESET command to the card.
+
+    Raises:
+        InvalidStateError: If the card is not selected.
     '''
     card.send_apdu(
         ins=constants.INS_FACTORY_RESET,

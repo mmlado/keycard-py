@@ -24,6 +24,8 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.session`, `card_public_key`, `pin_tries_left` and `puk_tries_left` can no longer be assigned; `pairing` still can
 - `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
 - `keycard.preconditions` offers `requires` and `Need` in place of `make_precondition` and the four `require_` decorators `require_selected`, `require_initialized`, `require_secure_channel` and `require_pin_verified`; `check` checks one `Need` against a `CardState`
+- The functions in `keycard.commands` refuse the Secure Channel V1 commands and options on a Secure Channel V2 card before sending, as `KeyCard` did: `derive_key`, `pair`, `unpair`, `set_pinless_path`, `mutually_authenticate`, `change_secret` with `PinType.PAIRING`, `get_status` with `key_path=True`, `sign` with `PINLESS` or `DERIVE_AND_MAKE_CURRENT`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`
+- `generate_key` needs a verified PIN and raises `InvalidStateError` before sending without one
 
 ### Fixed
 

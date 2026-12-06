@@ -4,7 +4,7 @@ from ..parsing.keypath import KeyPath
 from ..preconditions import Need, requires
 
 
-@requires(Need.PIN_VERIFIED)
+@requires(Need.SECURE_CHANNEL_V1, Need.PIN_VERIFIED)
 def derive_key(card: CardInterface, path: str = '') -> None:
     """
     Set the derivation path for subsequent SIGN and EXPORT KEY commands.
@@ -15,6 +15,8 @@ def derive_key(card: CardInterface, path: str = '') -> None:
                     "../0/1" (parent) or "./0" (current).
 
     Raises:
+        InvalidStateError: If the card does not use Secure Channel V1, the
+            PIN is not verified, or the card is not initialized.
         APDUError: if the derivation fails or the format is invalid.
     """
     keypath = KeyPath(path)

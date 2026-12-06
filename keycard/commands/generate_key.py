@@ -3,23 +3,20 @@ from ..card_interface import CardInterface
 from ..preconditions import Need, requires
 
 
-@requires(Need.SECURE_CHANNEL)
+@requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
 def generate_key(card: CardInterface) -> bytes:
     '''
     Generates a new key on the card and returns the key UID.
 
-    Preconditions:
-        - Secure Channel must be opened
-        - PIN must be verified
-
     Args:
-        transport: Transport instance for APDU communication
-        session: SecureChannel instance for wrapping/unwrapping
+        card: The card interface.
 
     Returns:
         bytes: Key UID (SHA-256 of the public key)
 
     Raises:
+        InvalidStateError: If no secure channel is open, the PIN is not
+            verified, or the card is not initialized.
         APDUError: If the response status word is not 0x9000
     '''
     return card.send_secure_apdu(

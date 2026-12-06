@@ -7,10 +7,13 @@ from keycard.card_interface import CardInterface
 from keycard.exceptions import APDUError
 from keycard.commands.change_secret import change_secret
 
+from tests.states import card_state
+
 
 @pytest.fixture
 def mock_card():
     card = Mock(spec=CardInterface)
+    card.state = card_state()
     card.send_secure_apdu = Mock()
     return card
 

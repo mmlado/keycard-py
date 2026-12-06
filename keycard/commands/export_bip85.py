@@ -22,6 +22,8 @@ def export_bip85(card: CardInterface, path: str, length: int) -> bytes:
         bytes: The first `length` bytes of the BIP-85 entropy.
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the length is out of range or the path does not
             start at the master key.
         InvalidResponseError: If the card returns a different length.

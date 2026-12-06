@@ -17,7 +17,8 @@ def verify_pin(card: CardInterface, pin: str | bytes) -> bool:
         bool: True for a right PIN; a wrong one raises.
 
     Raises:
-        InvalidStateError: If no secure channel is open.
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
         WrongPINError: If the PIN is wrong; ``tries_left`` is how many tries
             the card still allows.
         PINBlockedError: If the PIN has no tries left; it is a WrongPINError.

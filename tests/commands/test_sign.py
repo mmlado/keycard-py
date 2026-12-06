@@ -102,10 +102,7 @@ def test_sign_requires_pin(card):
     card.state = card_state(pin=False)
     digest = b'\xCC' * 32
 
-    with pytest.raises(
-        InvalidStateError,
-        match="PIN must be verified to sign with this derivation option"
-    ):
+    with pytest.raises(InvalidStateError, match="PIN verification"):
         sign(card, digest)
 
 

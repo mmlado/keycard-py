@@ -8,7 +8,7 @@ from ..exceptions import InvalidResponseError
 from ..preconditions import Need, requires
 
 
-@requires(Need.INITIALIZED)
+@requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
 def pair(
     card: CardInterface,
     shared_secret: str | bytes,
@@ -26,6 +26,8 @@ def pair(
         tuple[int, bytes]: Pairing index and derived 32-byte pairing key.
 
     Raises:
+        InvalidStateError: If the card does not use Secure Channel V1 or is
+            not initialized.
         ValueError: If the shared secret is not 32 bytes.
         APDUError: If the card returns a non-success status word.
         InvalidResponseError: If response lengths or values are unexpected.

@@ -11,6 +11,7 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 
+NOT_SELECTED = 'Card Selection must be satisfied.'
 NOT_INITIALIZED = 'Card Initialization must be satisfied.'
 
 
@@ -42,7 +43,7 @@ def check(
     '''
     if need is Need.SELECTED:
         if not state.is_selected:
-            raise InvalidStateError('Card Selection must be satisfied.')
+            raise InvalidStateError(NOT_SELECTED)
     elif need is Need.INITIALIZED:
         if not state.is_initialized:
             raise InvalidStateError(NOT_INITIALIZED)

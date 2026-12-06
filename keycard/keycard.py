@@ -230,11 +230,6 @@ class KeyCard(CardInterface):
         '''
         return self._state.is_lee_mode
 
-    def _require_secure_channel_v1(self, operation: str) -> None:
-        version = self.secure_channel_version
-        if version is not None and version != SecureChannelVersion.V1:
-            raise InvalidStateError(f'{operation} requires Secure Channel V1')
-
     def select(self) -> 'ApplicationInfo':
         '''
         Selects the Keycard applet and retrieves application metadata.
@@ -338,7 +333,6 @@ class KeyCard(CardInterface):
             APDUError: If the authentication fails.
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        self._require_secure_channel_v1('Mutual authentication')
         commands.mutually_authenticate(self)
 
     def pair(
@@ -360,7 +354,6 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        self._require_secure_channel_v1('Pairing')
         pairing = Pairing(*commands.pair(self, shared_secret, pairing_mode))
         self._state.paired(pairing)
         return pairing
@@ -412,9 +405,6 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the secure session is not open.
         '''
-        if self._state.session is None:
-            raise InvalidStateError('Secure session not established')
-
         return commands.get_status(self)
 
     @property
@@ -430,10 +420,6 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the secure session is not open.
         '''
-        if self._state.session is None:
-            raise InvalidStateError('Secure session not established')
-
-        self._require_secure_channel_v1('The current key path')
         return commands.get_status(self, key_path=True)
 
     def unpair(self, index: int) -> None:
@@ -446,7 +432,6 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        self._require_secure_channel_v1('Unpairing')
         commands.unpair(self, index)
         self._state.unpaired(index)
 
@@ -472,6 +457,8 @@ class KeyCard(CardInterface):
             bytes: Key UID (SHA-256 of the public key)
 
         Raises:
+            InvalidStateError: If no secure channel is open or the PIN is not
+                verified.
             APDUError: If the response status word is not 0x9000
         '''
         key_uid = commands.generate_key(self)
@@ -516,7 +503,6 @@ class KeyCard(CardInterface):
             APDUError: If the response status word is not 0x9000.
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        self._require_secure_channel_v1('A pairing secret')
         commands.change_secret(self, new_value, constants.PinType.PAIRING)
 
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
@@ -667,11 +653,6 @@ class KeyCard(CardInterface):
             - :class:`keycard.types.ExportedKey` - return value
                 structure
         """
-        if (
-            make_current
-            or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
-        ):
-            self._require_secure_channel_v1('Making a key current')
         return commands.export_key(
             self,
             derivation_option=derivation_option,
@@ -780,8 +761,6 @@ class KeyCard(CardInterface):
             InvalidStateError: If make_current is set on applet 4.0 or
                 later.
         """
-        if make_current:
-            self._require_secure_channel_v1('Making a key current')
         p1 = (
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
@@ -810,7 +789,6 @@ class KeyCard(CardInterface):
             APDUError: if no PIN-less path is set
             InvalidStateError: If the card does not use Secure Channel V1.
         """
-        self._require_secure_channel_v1('PIN-less signing')
         return commands.sign(self, digest, DerivationOption.PINLESS)
 
     def load_key(
@@ -912,7 +890,6 @@ class KeyCard(CardInterface):
             ValueError: If the path does not start at the master key.
             InvalidStateError: If the card does not use Secure Channel V1.
         """
-        self._require_secure_channel_v1('A PIN-less path')
         commands.set_pinless_path(self, path)
 
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
@@ -942,7 +919,6 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
         """
-        self._require_secure_channel_v1('Deriving the current key')
         commands.derive_key(self, path)
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:

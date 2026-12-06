@@ -15,6 +15,8 @@ def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
             (6 digits)
 
     Raises:
+        InvalidStateError: If no secure channel is open or the card is not
+            initialized.
         ValueError: If the format is invalid.
         WrongPUKError: If the PUK is wrong; ``tries_left`` is how many tries
             the card still allows.

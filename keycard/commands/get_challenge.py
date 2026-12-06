@@ -1,7 +1,7 @@
 from .. import constants
 from ..card_interface import CardInterface
-from ..exceptions import InvalidResponseError, InvalidStateError
-from ..preconditions import Need, requires
+from ..exceptions import InvalidResponseError
+from ..preconditions import Need, check, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
 
@@ -24,7 +24,8 @@ def get_challenge(card: CardInterface, length: int) -> bytes:
 
     Raises:
         ValueError: If the length does not fit in P1.
-        InvalidStateError: If a Secure Channel V2 card has no open channel.
+        InvalidStateError: If the card is not selected, or a Secure Channel
+            V2 card has no open channel.
         InvalidResponseError: If the card returns a different length.
         APDUError: If the card returns a failure status word.
     '''
@@ -34,8 +35,9 @@ def get_challenge(card: CardInterface, length: int) -> bytes:
     if card.state.is_secure_channel_open:
         response = card.send_secure_apdu(
             ins=constants.INS_GET_CHALLENGE, p1=length)
+    # Only when closed: applet 4.0 answers in the channel also before INIT.
     elif channel_version(card.state.version) == SecureChannelVersion.V2:
-        raise InvalidStateError('Secure Channel must be satisfied.')
+        check(card.state, Need.SECURE_CHANNEL)
     else:
         response = card.send_apdu(
             ins=constants.INS_GET_CHALLENGE, p1=length)

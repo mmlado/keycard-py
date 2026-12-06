@@ -27,6 +27,8 @@ def export_lee(card: CardInterface, path: str = 'm') -> LeeKeys:
         LeeKeys: ASK, NSK, VSK_D and VSK_Z, 32 bytes each.
 
     Raises:
+        InvalidStateError: If the PIN is not verified or the card is not
+            initialized.
         ValueError: If the path does not start at the master key.
         InvalidResponseError: If a key is missing or not 32 bytes.
         APDUError: If the card returns a failure status word.
