@@ -253,11 +253,15 @@ class KeyCard(CardInterface):
         an Identity Certificate signed by one of ``ca_public_keys``, or an
         Identity Key in ``trusted_identity_keys``.
 
+        A session that was open ends, also when this raises.
+
         Raises:
             InvalidStateError: If a V1 card has no pairing.
             UntrustedCardError: If a V2 card is not trusted.
             InvalidResponseError: If the handshake does not verify.
         '''
+        # The card drops the channel it had, also when the handshake fails.
+        self.session = None
         self.session = commands.open_secure_channel(self)
 
     def mutually_authenticate(self) -> None:

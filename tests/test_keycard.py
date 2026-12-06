@@ -60,6 +60,26 @@ def test_open_secure_channel_stores_session():
     assert kc.session == 'session'
 
 
+def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
+    transport = MagicMock()
+    transport.send_apdu.side_effect = ConnectionError('reader gone')
+    kc = KeyCard(transport)
+    kc._application_info = MagicMock(version_major=3, version_minor=2)
+    kc._is_initialized = True
+    kc.card_public_key = b'\x04' + b'\x01' * 64
+    kc.pairing = Pairing(0, bytes(32))
+    kc.session = SecureChannelV1(
+        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
+        authenticated=True)
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        kc.open_secure_channel()
+
+    assert kc.session is None
+    assert not kc.is_secure_channel_open
+    transport.send_apdu.assert_called_once()
+
+
 def test_mutually_authenticate_calls_command():
     with patch('keycard.keycard.commands.mutually_authenticate') as mock_auth:
         kc = KeyCard(MagicMock())
