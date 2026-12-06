@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `init` took `pin_retries` of 7 to 10 on a Secure Channel V2 card, which applets 4.0 and 4.0.1 answer with 6F00; it now raises `ValueError` above 6 there
+- `load_key` dropped arguments that did not fit the key type, and the card then held a key that could not derive: a chain code with `ECC`, no chain code with `EXTENDED_ECC`, a seed with either, a key with `BIP39_SEED` or `LEE_SEED`. Each now raises `ValueError`, as do a private key or chain code that is not 32 bytes and a public key that is not the private key's
 - On a Secure Channel V2 card before INIT, `verify_pin` returned `True` and other commands an empty answer, because the applet answers there with an empty success; every command through the secure channel but `init` and `get_challenge` now raises `InvalidStateError`
 - `sign` with `SCHNORR_BIP340` on an applet before 4.0 could return an ECDSA signature by another key, labelled Schnorr; it now raises `InvalidStateError` without sending, and an answer to a Schnorr request with no Schnorr signature raises `InvalidResponseError`
 - `is_pin_verified` was `False` after `unblock_pin`, although the card leaves the new PIN verified
