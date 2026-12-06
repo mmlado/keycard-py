@@ -52,6 +52,11 @@ def load_key(
             elements.append((0x82, chain_code))
         data = bytes(Tlv.build([(0xA1, elements)]))
 
+    # The card looks for a chain code right after the private key, where a
+    # template without one leaves a byte of the encrypted command: send one.
+    if key_type == constants.LoadKeyType.ECC:
+        data += b'\x00'
+
     response = card.send_secure_apdu(
         ins=constants.INS_LOAD_KEY,
         p1=key_type,
