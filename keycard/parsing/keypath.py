@@ -2,6 +2,8 @@ from typing import Union
 
 from ..constants import DerivationSource
 
+HARDENED = 0x80000000
+
 
 class KeyPath:
     MAX_COMPONENTS = 10
@@ -51,18 +53,16 @@ class KeyPath:
         return source, components
 
     def _parse_component(self, token: str) -> int:
-        if token.endswith("'"):
-            token = token[:-1]
-            hardened = True
-        else:
-            hardened = False
-
-        if not token.isdigit():
+        digits = token.removesuffix("'")
+        if (
+            not (digits.isascii() and digits.isdigit())
+            or int(digits) >= HARDENED
+        ):
             raise ValueError(f"Invalid component: {token}")
 
-        value = int(token)
-        if hardened:
-            value |= 0x80000000
+        value = int(digits)
+        if digits != token:
+            value |= HARDENED
         return value
 
     def _encode_components(self, components: list[int]) -> bytes:
