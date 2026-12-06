@@ -11,6 +11,7 @@ import java.net.Socket;
 /**
  * Serves a card in jCardSim to tests/hardware/simulator.py over TCP: each APDU after its length
  * in four bytes, each answer as the length of its data in four bytes, the data and the status word.
+ * An APDU of no bytes swaps in a card that nothing was done to.
  */
 public class KeycardSimulator {
   private static void install(CardSimulator card, int applet, String name) {
@@ -23,10 +24,14 @@ public class KeycardSimulator {
         AIDUtil.create(aid), "im.status.keycard." + name, parameters, (short) 0, (byte) parameters.length);
   }
 
-  public static void main(String[] args) throws Exception {
-    CardSimulator card = new CardSimulator();
+  private static void installApplets(CardSimulator card) {
     install(card, 1, "KeycardApplet");
     install(card, 4, "IdentApplet");
+  }
+
+  public static void main(String[] args) throws Exception {
+    CardSimulator card = new CardSimulator();
+    installApplets(card);
 
     ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
     System.out.println("listening " + server.getInetAddress().getHostAddress() + ":" + server.getLocalPort());
@@ -47,7 +52,14 @@ public class KeycardSimulator {
             break;
           }
           in.readFully(apdu);
-          byte[] answer = card.transmitCommand(apdu);
+          byte[] answer;
+          if (apdu.length == 0) {
+            card.resetRuntime();
+            installApplets(card);
+            answer = new byte[] {(byte) 0x90, 0x00};
+          } else {
+            answer = card.transmitCommand(apdu);
+          }
           out.writeInt(answer.length - 2);
           out.write(answer);
           out.flush();

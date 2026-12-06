@@ -8,6 +8,7 @@ from enum import IntEnum
 
 # Applet AID
 KEYCARD_AID: bytes = bytes.fromhex('A000000804000101')
+IDENT_AID: bytes = bytes.fromhex('A00000080400010401')
 
 CLAISO7816: int = 0x00
 CLA_PROPRIETARY: int = 0x80
