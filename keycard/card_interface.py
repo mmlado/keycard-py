@@ -13,8 +13,6 @@ class CardInterface(Protocol):
     pairing: Optional[Pairing]
     ca_public_keys: list[bytes]
     trusted_identity_keys: list[bytes]
-    pin_tries_left: Optional[int]
-    puk_tries_left: Optional[int]
 
     @property
     def is_initialized(self) -> bool: ...

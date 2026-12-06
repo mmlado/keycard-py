@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `WrongPINError` and `WrongPUKError` for a wrong PIN or PUK: both are an `APDUError`, and `tries_left` says how many tries the card still allows. `PINBlockedError` and `PUKBlockedError` derive from them, with `tries_left` 0
+
+### Changed
+
+Each of these can break code written for 0.6.0.
+
+- `keycard.commands.verify_pin` returned `False` for a wrong PIN; it now raises `WrongPINError`, and still returns `True` for a right one. `KeyCard.verify_pin` still returns `False` for a wrong PIN while tries are left
+- `KeyCard.unblock_pin` and `keycard.commands.unblock_pin` raised a plain `APDUError` for a wrong PUK; they now raise `WrongPUKError`, which is still an `APDUError`
+- `CardInterface` no longer has `pin_tries_left` and `puk_tries_left`, and `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set them on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both
+
 ### Fixed
 
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it

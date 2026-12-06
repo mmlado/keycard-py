@@ -6,7 +6,13 @@ from . import commands
 from .apdu import APDUResponse
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
 from .card_interface import CardInterface
-from .exceptions import APDUError, InvalidStateError
+from .exceptions import (
+    APDUError,
+    InvalidStateError,
+    PINBlockedError,
+    WrongPINError,
+    WrongPUKError,
+)
 from .parsing.application_info import ApplicationInfo
 from .parsing.exported_key import ExportedKey
 from .parsing.lee_keys import LeeKeys
@@ -315,15 +321,24 @@ class KeyCard(CardInterface):
         ``pin_tries_left``, which is None until then and after a right PIN.
 
         Returns:
-            bool: True if PIN is valid, otherwise False.
+            bool: True if PIN is valid, False if it is wrong and the card
+                allows more tries.
 
         Raises:
             PINBlockedError: If the PIN has no tries left.
         '''
         self._is_pin_verified = False
-        result = commands.verify_pin(self, pin.encode('utf-8'))
-        self._is_pin_verified = result
-        return result
+        try:
+            commands.verify_pin(self, pin.encode('utf-8'))
+        except PINBlockedError:
+            self.pin_tries_left = 0
+            raise
+        except WrongPINError as error:
+            self.pin_tries_left = error.tries_left
+            return False
+        self._is_pin_verified = True
+        self.pin_tries_left = None
+        return True
 
     @property
     def status(self) -> dict[str, int | bool] | list[int]:
@@ -463,9 +478,11 @@ class KeyCard(CardInterface):
 
         Raises:
             ValueError: If the format is invalid.
-            PUKBlockedError: If the PUK has no tries left.
-            APDUError: If the card returns an error; 63Cx for a wrong PUK,
-                6985 while the PIN is not blocked.
+            WrongPUKError: If the PUK is wrong.
+            PUKBlockedError: If the PUK has no tries left; it is a
+                WrongPUKError.
+            APDUError: If the card returns another error, such as 6985 while
+                the PIN is not blocked.
         '''
         if isinstance(puk, str):
             puk = puk.encode("utf-8")
@@ -474,12 +491,18 @@ class KeyCard(CardInterface):
 
         try:
             commands.unblock_pin(self, puk + new_pin)
+        except WrongPUKError as error:
+            self._is_pin_verified = False
+            self.puk_tries_left = error.tries_left
+            raise
         except APDUError as error:
             # The card answers this while the PIN is not blocked.
             if error.sw != SW_PIN_NOT_BLOCKED:
                 self._is_pin_verified = False
             raise
         self._is_pin_verified = True
+        self.pin_tries_left = None
+        self.puk_tries_left = None
 
     def remove_key(self) -> None:
         '''

@@ -1,6 +1,6 @@
 import pytest
 
-from keycard.exceptions import APDUError, PINBlockedError
+from keycard.exceptions import PINBlockedError, WrongPUKError
 
 from tests.hardware.conftest import PIN, PUK
 
@@ -34,7 +34,7 @@ def test_tries_left_after_a_wrong_pin_and_a_wrong_puk(verified_keycard):
     with pytest.raises(PINBlockedError):
         keycard.verify_pin(PIN)
 
-    with pytest.raises(APDUError):
+    with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', PIN)
     assert keycard.puk_tries_left == status['puk_retry_count'] - 1
     keycard.unblock_pin(PUK, PIN)

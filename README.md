@@ -239,7 +239,8 @@ Calls that 4.x does not have raise `InvalidStateError` there, before anything is
 All errors derive from `keycard.exceptions.KeyCardError`:
 
 - `APDUError`: the card returned a failure; the status word is in `.sw`
-- `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; both are an `APDUError`. A wrong PIN makes `verify_pin` return `False`, a wrong PUK makes `unblock_pin` raise `APDUError`, and the tries left are then in `pin_tries_left` and `puk_tries_left`
+- `WrongPINError`, `WrongPUKError`: the PIN or the PUK is wrong; both are an `APDUError`, and `tries_left` says how many tries the card still allows. A wrong PUK makes `unblock_pin` raise `WrongPUKError`. A wrong PIN makes `verify_pin` return `False` while tries are left, and `keycard.commands.verify_pin` raise `WrongPINError`. `KeyCard` then also keeps the tries left in `pin_tries_left` or `puk_tries_left`
+- `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; they are a `WrongPINError` and a `WrongPUKError` with `tries_left` 0
 - `InvalidStateError`: a precondition isn't met, such as no secure channel or PIN not verified
 - `UntrustedCardError`: the card's Identity Certificate isn't signed by a trusted CA
 - `InvalidResponseError`: the card's response is malformed

@@ -7,6 +7,8 @@ from keycard.exceptions import (
     APDUError,
     InvalidStateError,
     PINBlockedError,
+    WrongPINError,
+    WrongPUKError,
 )
 from keycard.parsing.exported_key import ExportedKey
 from keycard.keycard import KeyCard
@@ -131,10 +133,14 @@ def test_verify_pin_delegates_call_and_returns_result():
 def test_verify_pin_rejected_leaves_pin_unverified():
     kc = KeyCard(MagicMock())
 
-    with patch('keycard.keycard.commands.verify_pin', return_value=False):
+    with patch(
+        'keycard.keycard.commands.verify_pin',
+        side_effect=WrongPINError(0x63C2)
+    ):
         assert kc.verify_pin('000000') is False
 
     assert not kc.is_pin_verified
+    assert kc.pin_tries_left == 2
 
 
 def test_verify_pin_rejected_clears_previous_verification():
@@ -142,7 +148,10 @@ def test_verify_pin_rejected_clears_previous_verification():
 
     with patch('keycard.keycard.commands.verify_pin', return_value=True):
         kc.verify_pin('123456')
-    with patch('keycard.keycard.commands.verify_pin', return_value=False):
+    with patch(
+        'keycard.keycard.commands.verify_pin',
+        side_effect=WrongPINError(0x63C2)
+    ):
         kc.verify_pin('000000')
 
     assert not kc.is_pin_verified
@@ -458,10 +467,13 @@ def test_unblock_pin_refused_while_not_blocked_keeps_verification(verified):
         assert kc.is_pin_verified is verified
 
 
-@pytest.mark.parametrize('sw', [0x63C4, 0x6A80], ids=hex)
-def test_unblock_pin_refused_otherwise_clears_verification(sw):
+@pytest.mark.parametrize('error', [
+    WrongPUKError(0x63C4),
+    APDUError(0x6A80),
+], ids=['wrong_puk', 'other_error'])
+def test_unblock_pin_refused_otherwise_clears_verification(error):
     with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        mock_unblock.side_effect = APDUError(sw)
+        mock_unblock.side_effect = error
         kc = KeyCard(MagicMock())
         kc._is_pin_verified = True
 

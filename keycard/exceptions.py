@@ -51,13 +51,33 @@ class UntrustedCardError(KeyCardError):
     pass
 
 
-class PINBlockedError(APDUError):
+class WrongPINError(APDUError):
+    """Raised for a wrong PIN; tries_left says how many tries remain."""
+    def __init__(self, sw: int, message: str | None = None):
+        super().__init__(sw, message or f'Wrong PIN, tries left: {sw & 0x0F}')
+
+    @property
+    def tries_left(self) -> int:
+        return self.sw & 0x0F
+
+
+class WrongPUKError(APDUError):
+    """Raised for a wrong PUK; tries_left says how many tries remain."""
+    def __init__(self, sw: int, message: str | None = None):
+        super().__init__(sw, message or f'Wrong PUK, tries left: {sw & 0x0F}')
+
+    @property
+    def tries_left(self) -> int:
+        return self.sw & 0x0F
+
+
+class PINBlockedError(WrongPINError):
     """Raised when the PIN has no tries left; unblock_pin() frees it."""
     def __init__(self, sw: int = 0x63C0):
         super().__init__(sw, 'PIN is blocked')
 
 
-class PUKBlockedError(APDUError):
+class PUKBlockedError(WrongPUKError):
     """Raised when the PUK has no tries left; factory_reset() remains."""
     def __init__(self, sw: int = 0x63C0):
         super().__init__(sw, 'PUK is blocked')
