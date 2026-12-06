@@ -188,6 +188,32 @@ def test_bad_handshake_signature_is_rejected():
     assert not keycard.is_secure_channel_open
 
 
+def test_failed_handshake_ends_the_session_that_was_open():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+    card.sign_transcript = False
+
+    with pytest.raises(InvalidResponseError, match='signature is invalid'):
+        keycard.open_secure_channel()
+
+    assert keycard.session is None
+    assert not keycard.is_secure_channel_open
+
+
+def test_transport_error_while_opening_ends_the_session_that_was_open():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.open_secure_channel()
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError, match='reader gone'):
+        keycard.open_secure_channel()
+
+    assert keycard.session is None
+    assert not keycard.is_secure_channel_open
+
+
 def test_pairing_secret_rejected_on_v2():
     keycard = keycard_for(V4Card())
 

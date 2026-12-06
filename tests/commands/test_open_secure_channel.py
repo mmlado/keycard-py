@@ -96,6 +96,16 @@ def test_v1_open_rejects_short_mutual_authentication(v1_card):
         open_secure_channel(v1_card)
 
 
+@pytest.mark.parametrize('length', [0, 47, 49])
+def test_v1_open_rejects_answer_of_wrong_length(v1_card, length):
+    v1_card.send_apdu.return_value = bytes(length)
+
+    with pytest.raises(InvalidResponseError, match='not 48 bytes'):
+        open_secure_channel(v1_card)
+
+    v1_card.send_raw_apdu.assert_not_called()
+
+
 def test_v1_open_requires_pairing(v1_card):
     v1_card.pairing = None
 
