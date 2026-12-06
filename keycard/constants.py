@@ -48,6 +48,8 @@ INS_GENERATE_MNEMONIC = 0xD2
 
 # Status words
 SW_SUCCESS: int = 0x9000
+# A wrong PIN or PUK; the last digit is the number of tries left.
+SW_WRONG_SECRET: int = 0x63C0
 
 
 class PinType(IntEnum):
