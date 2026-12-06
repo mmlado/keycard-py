@@ -316,6 +316,41 @@ def test_unblock_pin_calls_command_with_mixed_types():
         mock_unblock.assert_called_once_with(kc, puk.encode('utf-8') + new_pin)
 
 
+def test_unblock_pin_leaves_the_pin_verified():
+    with patch('keycard.keycard.commands.unblock_pin'):
+        kc = KeyCard(MagicMock())
+
+        kc.unblock_pin('123456789012', '654321')
+
+        assert kc.is_pin_verified
+
+
+@pytest.mark.parametrize('verified', [True, False])
+def test_unblock_pin_refused_while_not_blocked_keeps_verification(verified):
+    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
+        mock_unblock.side_effect = APDUError(0x6985)
+        kc = KeyCard(MagicMock())
+        kc._is_pin_verified = verified
+
+        with pytest.raises(APDUError):
+            kc.unblock_pin('123456789012', '654321')
+
+        assert kc.is_pin_verified is verified
+
+
+@pytest.mark.parametrize('sw', [0x63C4, 0x6A80], ids=hex)
+def test_unblock_pin_refused_otherwise_clears_verification(sw):
+    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
+        mock_unblock.side_effect = APDUError(sw)
+        kc = KeyCard(MagicMock())
+        kc._is_pin_verified = True
+
+        with pytest.raises(APDUError):
+            kc.unblock_pin('123456789012', '654321')
+
+        assert not kc.is_pin_verified
+
+
 def test_remove_key_calls_command():
     with patch('keycard.keycard.commands.remove_key') as mock_remove_key:
         kc = KeyCard(MagicMock())
