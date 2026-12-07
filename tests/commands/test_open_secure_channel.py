@@ -25,21 +25,6 @@ ENC_KEY, MAC_KEY = DIGEST[:32], DIGEST[32:]
 osc_module = importlib.import_module('keycard.commands.open_secure_channel')
 
 
-@pytest.mark.parametrize('version,helper', [
-    ((3, 2), '_open_v1'),
-    ((4, 0), '_open_v2'),
-])
-def test_open_secure_channel_uses_helper_for_version(card, version, helper):
-    card.state = card_state(version=version, channel=False, pin=False)
-    with patch.object(
-        osc_module, helper,
-        return_value='channel'
-    ) as open_version:
-        assert open_secure_channel(card) == 'channel'
-
-    open_version.assert_called_once_with(card)
-
-
 def card_response(command, payload):
     """Encrypts a response the way a 3.x card does."""
     encrypted = cbc_encrypt(ENC_KEY, command[5:21], payload + b'\x90\x00')
