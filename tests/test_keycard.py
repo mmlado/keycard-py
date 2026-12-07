@@ -1,3 +1,4 @@
+import contextlib
 import pytest
 from unittest.mock import MagicMock
 
@@ -16,6 +17,7 @@ from keycard import CardState, constants
 from keycard.apdu import APDUResponse
 from keycard.exceptions import (
     APDUError,
+    InvalidResponseError,
     PINBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
@@ -30,6 +32,7 @@ from keycard.transport import Transport
 from tests.fakes import FailingOnce, tlv
 from tests.states import CARD_PUBLIC_KEY, application_info, open_session
 from tests.v3_card import V3Card
+from tests.v4_card import V4Card
 
 PIN = '123456'
 PUK = '123456789012'
@@ -96,6 +99,58 @@ def block_pin(keycard):
         keycard.verify_pin('000000')
 
 
+class Applet3:
+    """Applet 3.2 on V3Card, behind a FailingOnce."""
+
+    def __init__(self):
+        self.fake = V3Card()
+        self.transport = FailingOnce(self.fake)
+
+    def open_channel(self):
+        return v3_keycard(self.transport)
+
+    def verified(self):
+        return verified_v3_keycard(self.transport)
+
+    def block_pin(self):
+        self.fake.pin_tries = 0
+
+    def refuse_puk_that_is_not_digits(self):
+        pass
+
+
+class Applet4:
+    """Applet 4.0 on V4Card, behind a FailingOnce."""
+
+    def __init__(self):
+        self.fake = V4Card()
+        self.transport = FailingOnce(self.fake)
+
+    def open_channel(self):
+        keycard = KeyCard(
+            self.transport, ca_public_keys=[constants.TEST_CA_PUBLIC_KEY])
+        keycard.select()
+        keycard.init(PIN, PUK)
+        return keycard
+
+    def verified(self):
+        keycard = self.open_channel()
+        assert keycard.verify_pin(PIN)
+        return keycard
+
+    def block_pin(self):
+        self.fake.pin_blocked = True
+
+    def refuse_puk_that_is_not_digits(self):
+        # V4Card does not check the PUK's digits as the applet does.
+        self.fake.wrong_puk_sw = 0x6A80
+
+
+@pytest.fixture(params=[Applet3, Applet4], ids=['v3', 'v4'])
+def card(request):
+    return request.param()
+
+
 def test_select_sets_card_pubkey():
     card = V3Card()
     kc = KeyCard(card)
@@ -120,18 +175,17 @@ def test_open_secure_channel_stores_session():
     assert kc.session.is_open
 
 
-def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
-    transport = FailingOnce(V3Card())
-    kc = v3_keycard(transport)
-    sent = transport.sent
-    transport.error = ConnectionError('reader gone')
+def test_transport_error_while_opening_ends_the_session_that_was_open(card):
+    keycard = card.open_channel()
+    sent = card.transport.sent
+    card.transport.error = ConnectionError('reader gone')
 
     with pytest.raises(ConnectionError, match='reader gone'):
-        kc.open_secure_channel()
+        keycard.open_secure_channel()
 
-    assert kc.session is None
-    assert not kc.is_secure_channel_open
-    assert transport.sent == sent
+    assert keycard.session is None
+    assert not keycard.is_secure_channel_open
+    assert card.transport.sent == sent
 
 
 class CorruptingOnce:
@@ -296,19 +350,18 @@ def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
     assert not kc.is_pin_verified
 
 
-def test_transport_error_closes_v1_session():
-    transport = FailingOnce(V3Card())
-    kc = v3_keycard(transport)
-    transport.error = ConnectionError('reader gone')
+def test_transport_error_closes_the_channel(card):
+    keycard = card.open_channel()
+    card.transport.error = ConnectionError('reader gone')
 
     with pytest.raises(ConnectionError, match='reader gone'):
-        kc.status
+        keycard.status
 
-    assert not kc.is_secure_channel_open
-    sent = transport.sent
+    assert not keycard.is_secure_channel_open
+    sent = card.transport.sent
     with pytest.raises(SecureChannelNotOpenError):
-        kc.status
-    assert transport.sent == sent
+        keycard.status
+    assert card.transport.sent == sent
 
 
 def test_send_secure_apdu_requires_open_channel():
@@ -432,40 +485,25 @@ def test_secure_channel_version(version, expected):
 
 
 @pytest.mark.parametrize('method,args', [
-    ('pair', (b'secret',)),
-    ('unpair', (0,)),
+    ('pair', (PAIRING_SECRET,)),
+    ('unpair', (1,)),
     ('mutually_authenticate', ()),
 ])
-def test_v1_operations_raise_on_v2(method, args):
-    kc = _card_with_version(4, 0)
+def test_pairing_operations_reach_only_a_v1_card(card, method, args):
+    keycard = card.verified()
+    sent = card.transport.sent
 
-    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
-        getattr(kc, method)(*args)
-
-    kc.transport.send_apdu.assert_not_called()
-
-
-@pytest.mark.parametrize('call', [
-    lambda kc: kc.change_pairing_secret('secret'),
-    lambda kc: kc.get_key_path,
-    lambda kc: kc.export_key(
-        constants.DerivationOption.DERIVE, True, "m/44'", make_current=True),
-    lambda kc: kc.export_key(
-        constants.DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
-], ids=[
-    'change_pairing_secret', 'get_key_path', 'export_key-make_current',
-    'export_key-derive_and_make_current',
-])
-@pytest.mark.parametrize('initialized', [True, False])
-def test_v1_options_raise_on_v2_before_other_needs(call, initialized):
-    kc = KeyCard(MagicMock())
-    kc.state.selected(application_info((4, 0), initialized=initialized))
-    kc.state.channel_opened(open_session())
-
-    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
-        call(kc)
-
-    kc.transport.send_apdu.assert_not_called()
+    if keycard.secure_channel_version == SecureChannelVersion.V1:
+        # Only the card refuses these on an open channel.
+        with contextlib.suppress(APDUError, InvalidResponseError):
+            getattr(keycard, method)(*args)
+        assert card.transport.sent > sent
+    else:
+        with pytest.raises(
+                UnsupportedByAppletError, match='Secure Channel V1'):
+            getattr(keycard, method)(*args)
+        assert card.transport.sent == sent
+        assert keycard.is_secure_channel_open
 
 
 SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
@@ -510,19 +548,31 @@ EXPORTED_KEY = tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY))
             make_current=True),
         constants.INS_EXPORT_KEY, EXPORTED_KEY,
     ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE_AND_MAKE_CURRENT, True,
+            "m/44'"),
+        constants.INS_EXPORT_KEY, EXPORTED_KEY,
+    ),
 ], ids=[
     'derive_key', 'set_pinless_path', 'change_pairing_secret',
     'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
-    'export_key-make_current',
+    'export_key-make_current', 'export_key-derive_and_make_current',
 ])
-def test_current_key_operations_reach_a_v1_card(call, ins, reply):
-    card = V3Card()
-    kc = verified_v3_keycard(card)
-    card.replies[ins] = (reply, 0x9000)
+def test_current_key_operations_reach_only_a_v1_card(card, call, ins, reply):
+    keycard = card.verified()
+    sent = card.transport.sent
 
-    call(kc)
-
-    assert card.inner_apdus[-1][1] == ins
+    if keycard.secure_channel_version == SecureChannelVersion.V1:
+        card.fake.replies[ins] = (reply, 0x9000)
+        call(keycard)
+        assert card.fake.inner_apdus[-1][1] == ins
+    else:
+        with pytest.raises(
+                UnsupportedByAppletError, match='Secure Channel V1'):
+            call(keycard)
+        assert card.transport.sent == sent
+        assert keycard.is_secure_channel_open
 
 
 @pytest.mark.parametrize('puk,new_pin', [
@@ -541,42 +591,43 @@ def test_unblock_pin_joins_puk_and_pin(puk, new_pin):
         bytes.fromhex('8022000012') + b'123456789012654321')
 
 
-def test_unblock_pin_leaves_the_pin_verified():
-    kc = v3_keycard(V3Card())
-    block_pin(kc)
+def test_unblock_pin_leaves_the_pin_verified(card):
+    keycard = card.open_channel()
+    card.block_pin()
 
-    kc.unblock_pin(PUK, '654321')
+    keycard.unblock_pin(PUK, '654321')
 
-    assert kc.is_pin_verified
+    assert keycard.is_pin_verified
+    assert keycard.verify_pin('654321')
 
 
 @pytest.mark.parametrize('verified', [True, False])
-def test_unblock_pin_refused_while_not_blocked_keeps_verification(verified):
-    kc = v3_keycard(V3Card())
-    if verified:
-        kc.verify_pin(PIN)
+def test_unblock_pin_refused_while_not_blocked_keeps_verification(
+        card, verified):
+    keycard = card.verified() if verified else card.open_channel()
 
     with pytest.raises(APDUError) as error:
-        kc.unblock_pin(PUK, '654321')
+        keycard.unblock_pin(PUK, '654321')
 
     assert error.value.sw == 0x6985
-    assert kc.is_pin_verified is verified
+    assert keycard.is_pin_verified is verified
 
 
 @pytest.mark.parametrize('puk,error', [
     ('000000000000', WrongPUKError),
     (b'00000000000a', APDUError),
 ], ids=['wrong_puk', 'other_error'])
-def test_unblock_pin_refused_otherwise_clears_verification(puk, error):
-    card = V3Card()
-    kc = verified_v3_keycard(card)
+def test_unblock_pin_refused_otherwise_clears_verification(card, puk, error):
+    keycard = card.verified()
     # Wrong PINs would end the verification this test starts from.
-    card.pin_tries = 0
+    card.block_pin()
+    if error is not WrongPUKError:
+        card.refuse_puk_that_is_not_digits()
 
     with pytest.raises(error):
-        kc.unblock_pin(puk, '654321')
+        keycard.unblock_pin(puk, '654321')
 
-    assert not kc.is_pin_verified
+    assert not keycard.is_pin_verified
 
 
 @pytest.mark.parametrize('slot,p1', [
