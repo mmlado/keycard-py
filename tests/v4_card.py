@@ -13,16 +13,11 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard.apdu import APDUResponse
 
+from tests.fakes import tlv
 from tests.identity_helpers import CardIdentity, make_card_identity
 
 LABEL = b'sc_v2_ccm'
 MASTER_PUBLIC_KEY = b'\x04' + bytes(range(64))
-
-
-def tlv(tag: int, value: bytes) -> bytes:
-    length = bytes([len(value)]) if len(value) < 0x80 else bytes(
-        [0x81, len(value)])
-    return bytes([tag]) + length + value
 
 
 class V4Card:

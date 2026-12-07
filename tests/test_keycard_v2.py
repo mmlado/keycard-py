@@ -17,34 +17,13 @@ from keycard.exceptions import (
 from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
+from tests.fakes import FailingOnce
 from tests.identity_helpers import make_card_identity
 from tests.states import application_info
 from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
 
 PIN = '123456'
 PUK = '123456789012'
-
-
-class FailingOnce:
-    """A transport that raises its error once in place of sending."""
-
-    def __init__(self, card):
-        self.card = card
-        self.error = None
-        self.sent = 0
-
-    def connect(self):
-        self.card.connect()
-
-    def disconnect(self):
-        self.card.disconnect()
-
-    def send_apdu(self, apdu):
-        if self.error is not None:
-            error, self.error = self.error, None
-            raise error
-        self.sent += 1
-        return self.card.send_apdu(apdu)
 
 
 def keycard_for(card, **kwargs):
