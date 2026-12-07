@@ -18,6 +18,11 @@ from keycard.secure_channel import SecureChannelVersion
 from keycard.transport import Transport
 
 from tests.states import CARD_PUBLIC_KEY, application_info, open_session
+from tests.v3_card import V3Card
+
+PIN = '123456'
+PUK = '123456789012'
+PAIRING_SECRET = bytes(range(32))
 
 
 def test_keycard_init_with_transport():
@@ -107,12 +112,107 @@ def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
     transport.send_apdu.assert_called_once()
 
 
-def test_mutually_authenticate_calls_command():
-    with patch('keycard.keycard.commands.mutually_authenticate') as mock_auth:
-        kc = KeyCard(MagicMock())
-        kc.secure_session = 'sess'
-        kc.mutually_authenticate()
-        mock_auth.assert_called_once()
+def v3_keycard(card):
+    keycard = KeyCard(card)
+    keycard.select()
+    keycard.init(PIN, PUK, PAIRING_SECRET)
+    keycard.select()
+    keycard.pair(PAIRING_SECRET)
+    keycard.open_secure_channel()
+    return keycard
+
+
+class CorruptingOnce:
+    """A transport that flips one bit of the next command's MAC."""
+
+    def __init__(self, card):
+        self.card = card
+        self.corrupt = False
+        self.responses = []
+
+    def connect(self):
+        self.card.connect()
+
+    def disconnect(self):
+        self.card.disconnect()
+
+    def send_apdu(self, apdu):
+        if self.corrupt:
+            self.corrupt = False
+            apdu = apdu[:5] + bytes([apdu[5] ^ 0x01]) + apdu[6:]
+        response = self.card.send_apdu(apdu)
+        self.responses.append(response)
+        return response
+
+
+def test_v1_flow_by_bytes():
+    card = V3Card()
+    keycard = KeyCard(card)
+
+    keycard.select()
+    assert keycard.is_selected
+    assert not keycard.is_initialized
+    assert keycard.secure_channel_version == SecureChannelVersion.V1
+    key_before_init = keycard.card_public_key
+
+    keycard.init(PIN, PUK, PAIRING_SECRET)
+    assert keycard.is_initialized
+
+    keycard.select()
+    assert keycard.is_initialized
+    assert keycard.version == (3, 2)
+    assert keycard.card_public_key != key_before_init
+
+    pairing = keycard.pair(PAIRING_SECRET)
+    assert pairing.slot == 0
+    assert keycard.pairing == pairing
+    assert not keycard.is_secure_channel_open
+
+    keycard.open_secure_channel()
+    assert keycard.is_secure_channel_open
+    assert not keycard.is_pin_verified
+
+    assert keycard.verify_pin(PIN)
+    assert keycard.is_pin_verified
+    assert card.inner_apdus[-1] == b'\x80\x20\x00\x00\x06' + PIN.encode()
+
+
+def test_instruction_the_card_rejects_is_answered_under_the_previous_iv():
+    card = V3Card()
+    keycard = v3_keycard(card)
+    decrypted = len(card.inner_apdus)
+
+    with pytest.raises(APDUError) as error:
+        keycard.get_challenge(16)
+
+    assert error.value.sw == 0x6D00
+    assert len(card.inner_apdus) == decrypted
+    assert keycard.verify_pin(PIN)
+
+
+def test_bad_command_mac_is_answered_with_a_plain_6982():
+    transport = CorruptingOnce(V3Card())
+    keycard = v3_keycard(transport)
+    transport.corrupt = True
+
+    with pytest.raises(APDUError) as error:
+        keycard.verify_pin(PIN)
+
+    assert error.value.sw == 0x6982
+    assert transport.responses[-1] == APDUResponse(b'', 0x6982)
+    with pytest.raises(APDUError) as error:
+        keycard.verify_pin(PIN)
+    assert error.value.sw == 0x6985
+
+
+def test_mutually_authenticate_on_an_open_channel_raises_6985():
+    keycard = v3_keycard(V3Card())
+
+    with pytest.raises(APDUError) as error:
+        keycard.mutually_authenticate()
+
+    assert error.value.sw == 0x6985
+    assert keycard.verify_pin(PIN)
 
 
 def test_pair_stores_and_returns_pairing():
