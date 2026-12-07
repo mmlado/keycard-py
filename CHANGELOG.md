@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Each of these can break code written for 0.6.0.
 
 - `KeyCard` and `IdentApplet` accept any `CardTransport`, and fall back to `Transport()` only when the argument is `None`; an object that is falsy but is a transport is no longer replaced
+- `Transport.send_apdu`, and so `KeyCard.send_raw_apdu`, return the response data as `bytes`, not a list of ints
 - `keycard.commands.verify_pin` returned `False` for a wrong PIN; it now raises `WrongPINError`, and still returns `True` for a right one. `KeyCard.verify_pin` still returns `False` for a wrong PIN while tries are left
 - `KeyCard.unblock_pin` and `keycard.commands.unblock_pin` raised a plain `APDUError` for a wrong PUK; they now raise `WrongPUKError`, which is still an `APDUError`
 - `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set `pin_tries_left` and `puk_tries_left` on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both

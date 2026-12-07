@@ -107,4 +107,4 @@ class Transport:
         response, sw1, sw2 = self.connection.transmit(apdu_list)
 
         sw = (sw1 << 8) | sw2
-        return APDUResponse(response, sw)
+        return APDUResponse(bytes(response), sw)

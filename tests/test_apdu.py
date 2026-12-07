@@ -33,19 +33,19 @@ def test_encode_lv_max_length():
 
 
 def test_apdu_response_success():
-    r = APDUResponse([0x01, 0x02], 0x9000)
-    assert r.data == [0x01, 0x02]
+    r = APDUResponse(b'\x01\x02', 0x9000)
+    assert r.data == b'\x01\x02'
     assert r.status_word == 0x9000
 
 
 def test_apdu_response_error_status():
-    r = APDUResponse([], 0x6A82)
+    r = APDUResponse(b'', 0x6A82)
     assert r.status_word == 0x6A82
     assert isinstance(r.status_word, int)
 
 
 def test_apdu_response_all_status_range():
     for sw in [0x9000, 0x6A80, 0x6A84, 0x6982]:
-        r = APDUResponse([0x00], sw)
+        r = APDUResponse(b'\x00', sw)
         assert r.status_word == sw
-        assert r.data == [0x00]
+        assert r.data == b'\x00'
