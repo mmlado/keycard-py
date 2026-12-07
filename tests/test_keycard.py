@@ -1,6 +1,17 @@
 import pytest
 from unittest.mock import MagicMock, patch
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import (
+    Prehashed,
+    decode_dss_signature,
+)
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+)
+
 from keycard import CardState, constants
 from keycard.apdu import APDUResponse
 from keycard.exceptions import (
@@ -8,21 +19,22 @@ from keycard.exceptions import (
     PINBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
-    WrongPINError,
     WrongPUKError,
 )
 from keycard.parsing.exported_key import ExportedKey
 from keycard.keycard import KeyCard
 from keycard.pairing import Pairing
-from keycard.secure_channel import SecureChannelVersion
+from keycard.secure_channel import SecureChannelV1, SecureChannelVersion
 from keycard.transport import Transport
 
+from tests.fakes import FailingOnce, tlv
 from tests.states import CARD_PUBLIC_KEY, application_info, open_session
 from tests.v3_card import V3Card
 
 PIN = '123456'
 PUK = '123456789012'
 PAIRING_SECRET = bytes(range(32))
+SEED = bytes(range(32))
 
 
 def test_keycard_init_with_transport():
@@ -56,14 +68,44 @@ def test_keycard_connects_and_disconnects_its_transport():
     assert transport.calls == ['connect', 'disconnect']
 
 
+def selected_v3_keycard(card):
+    keycard = KeyCard(card)
+    keycard.select()
+    return keycard
+
+
+def v3_keycard(card):
+    keycard = selected_v3_keycard(card)
+    keycard.init(PIN, PUK, PAIRING_SECRET)
+    keycard.select()
+    keycard.pair(PAIRING_SECRET)
+    keycard.open_secure_channel()
+    return keycard
+
+
+def verified_v3_keycard(card):
+    keycard = v3_keycard(card)
+    assert keycard.verify_pin(PIN)
+    return keycard
+
+
+def block_pin(keycard):
+    assert not keycard.verify_pin('000000')
+    assert not keycard.verify_pin('000000')
+    with pytest.raises(PINBlockedError):
+        keycard.verify_pin('000000')
+
+
 def test_select_sets_card_pubkey():
-    mock_info = MagicMock()
-    mock_info.ecc_public_key = b'pubkey'
-    with patch('keycard.keycard.commands.select', return_value=mock_info):
-        kc = KeyCard(MagicMock())
-        result = kc.select()
-        assert kc.card_public_key == b'pubkey'
-        assert result == mock_info
+    card = V3Card()
+    kc = KeyCard(card)
+
+    result = kc.select()
+
+    public_key = card.key.public_key().public_bytes(
+        Encoding.X962, PublicFormat.UncompressedPoint)
+    assert kc.card_public_key == public_key
+    assert result.ecc_public_key == public_key
 
 
 def test_init_calls_command():
@@ -85,41 +127,29 @@ def test_ident_calls_command():
 
 
 def test_open_secure_channel_stores_session():
-    with patch(
-        'keycard.keycard.commands.open_secure_channel',
-        return_value='session'
-    ) as mock_osc:
-        kc = KeyCard(MagicMock())
-        kc.open_secure_channel()
+    kc = selected_v3_keycard(V3Card())
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+    kc.pair(PAIRING_SECRET)
 
-    mock_osc.assert_called_once_with(kc)
-    assert kc.session == 'session'
+    kc.open_secure_channel()
+
+    assert isinstance(kc.session, SecureChannelV1)
+    assert kc.session.is_open
 
 
 def test_failed_open_secure_channel_ends_the_v1_session_that_was_open():
-    transport = MagicMock()
-    transport.send_apdu.side_effect = ConnectionError('reader gone')
-    kc = KeyCard(transport)
-    kc.state.selected(application_info((3, 2)))
-    kc.pairing = Pairing(0, bytes(32))
-    kc.state.channel_opened(open_session())
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+    transport.error = ConnectionError('reader gone')
 
     with pytest.raises(ConnectionError, match='reader gone'):
         kc.open_secure_channel()
 
     assert kc.session is None
     assert not kc.is_secure_channel_open
-    transport.send_apdu.assert_called_once()
-
-
-def v3_keycard(card):
-    keycard = KeyCard(card)
-    keycard.select()
-    keycard.init(PIN, PUK, PAIRING_SECRET)
-    keycard.select()
-    keycard.pair(PAIRING_SECRET)
-    keycard.open_secure_channel()
-    return keycard
+    assert transport.sent == sent
 
 
 class CorruptingOnce:
@@ -216,24 +246,26 @@ def test_mutually_authenticate_on_an_open_channel_raises_6985():
 
 
 def test_pair_stores_and_returns_pairing():
-    with patch('keycard.keycard.commands.pair', return_value=(1, b'key')):
-        kc = KeyCard(MagicMock())
-        result = kc.pair(b'shared')
+    kc = selected_v3_keycard(V3Card())
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
 
-    assert result == Pairing(1, b'key')
+    result = kc.pair(PAIRING_SECRET)
+
     assert kc.pairing == result
     slot, key = result
-    assert (slot, key) == (1, b'key')
+    assert slot == 0
+    assert len(key) == 32
 
 
 def test_unpair_clears_own_pairing():
-    kc = KeyCard(MagicMock())
-    kc.pairing = Pairing(2, b'key')
+    kc = verified_v3_keycard(V3Card())
+    pairing = kc.pairing
+    assert pairing is not None
 
-    with patch('keycard.keycard.commands.unpair'):
-        kc.unpair(1)
-        assert kc.pairing == Pairing(2, b'key')
-        kc.unpair(2)
+    kc.unpair(pairing.slot + 1)
+    assert kc.pairing == pairing
+    kc.unpair(pairing.slot)
 
     assert kc.pairing is None
 
@@ -252,44 +284,35 @@ def test_verify_pin_delegates_call_and_returns_result():
 
 
 def test_verify_pin_rejected_leaves_pin_unverified():
-    kc = KeyCard(MagicMock())
+    kc = v3_keycard(V3Card())
 
-    with patch(
-        'keycard.keycard.commands.verify_pin',
-        side_effect=WrongPINError(0x63C2)
-    ):
-        assert kc.verify_pin('000000') is False
+    assert kc.verify_pin('000000') is False
 
     assert not kc.is_pin_verified
     assert kc.pin_tries_left == 2
 
 
 def test_verify_pin_rejected_clears_previous_verification():
-    kc = KeyCard(MagicMock())
+    kc = verified_v3_keycard(V3Card())
 
-    with patch('keycard.keycard.commands.verify_pin', return_value=True):
-        kc.verify_pin('123456')
-    with patch(
-        'keycard.keycard.commands.verify_pin',
-        side_effect=WrongPINError(0x63C2)
-    ):
-        kc.verify_pin('000000')
+    kc.verify_pin('000000')
 
     assert not kc.is_pin_verified
 
 
-@pytest.mark.parametrize('error', [
-    PINBlockedError(),
-    APDUError(0x6A80),
-])
-def test_verify_pin_error_leaves_pin_unverified(error):
-    kc = KeyCard(MagicMock())
+@pytest.mark.parametrize('blocked,pin,error', [
+    (True, PIN, PINBlockedError),
+    (False, '12345', APDUError),
+], ids=['blocked', 'other_error'])
+def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    if blocked:
+        # Wrong PINs would end the verification this test starts from.
+        card.pin_tries = 0
 
-    with patch('keycard.keycard.commands.verify_pin', return_value=True):
-        kc.verify_pin('123456')
-    with patch('keycard.keycard.commands.verify_pin', side_effect=error):
-        with pytest.raises(type(error)):
-            kc.verify_pin('123456')
+    with pytest.raises(error):
+        kc.verify_pin(pin)
 
     assert not kc.is_pin_verified
 
@@ -303,126 +326,99 @@ def test_unpair_delegates_call():
         mock_unpair.assert_called_once_with(kc,  2)
 
 
-def _open_channel():
-    channel = MagicMock()
-    channel.is_open = True
-    channel.wrap.return_value = b'wrapped apdu'
-    channel.unwrap.return_value = b'plaintext'
-    return channel
-
-
-def test_send_secure_apdu_success():
-    channel = _open_channel()
-    mock_transport = MagicMock()
-    response = APDUResponse(b'ciphertext', status_word=0x9000)
-    mock_transport.send_apdu.return_value = response
-
-    kc = KeyCard(mock_transport)
-    kc.state.channel_opened(channel)
-
-    result = kc.send_secure_apdu(0xA4, 0x01, 0x02, b'data')
-
-    channel.wrap.assert_called_once_with(0xA4, 0x01, 0x02, b'data')
-    mock_transport.send_apdu.assert_called_once_with(b'wrapped apdu')
-    channel.unwrap.assert_called_once_with(response)
-    assert result == b'plaintext'
-
-
-def test_send_secure_apdu_propagates_channel_error():
-    channel = _open_channel()
-    channel.unwrap.side_effect = APDUError(0x6A84)
-
-    kc = KeyCard(MagicMock())
-    kc.state.channel_opened(channel)
-
-    with pytest.raises(APDUError) as exc:
-        kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
-    assert exc.value.sw == 0x6A84
-
-
 def test_transport_error_closes_v1_session():
-    transport = MagicMock()
-    transport.send_apdu.side_effect = ConnectionError('reader gone')
-    kc = KeyCard(transport)
-    kc.state.selected(application_info((3, 2)))
-    kc.state.channel_opened(open_session())
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    transport.error = ConnectionError('reader gone')
 
     with pytest.raises(ConnectionError, match='reader gone'):
         kc.status
 
     assert not kc.is_secure_channel_open
+    sent = transport.sent
     with pytest.raises(SecureChannelNotOpenError):
         kc.status
-    transport.send_apdu.assert_called_once()
+    assert transport.sent == sent
 
 
 def test_send_secure_apdu_requires_open_channel():
-    kc = KeyCard(MagicMock())
+    transport = FailingOnce(V3Card())
+    kc = KeyCard(transport)
 
     with pytest.raises(SecureChannelNotOpenError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
+
+    assert transport.sent == 0
 
 
 def test_send_secure_apdu_requires_a_channel_that_is_open():
-    kc = KeyCard(MagicMock())
-    kc.state.channel_opened(MagicMock(is_open=False))
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        kc.status
+    sent = transport.sent
 
     with pytest.raises(SecureChannelNotOpenError, match='not established'):
         kc.send_secure_apdu(0xA4, 0x00, 0x00, b'data')
 
+    assert kc.session is not None
+    assert transport.sent == sent
+
 
 def test_status_after_the_channel_closed_raises():
-    transport = MagicMock()
-    kc = KeyCard(transport)
-    kc.state.selected(application_info((3, 2)))
-    kc.state.pin_verified()
-    kc.state.channel_opened(MagicMock(is_open=False))
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        kc.get_data()
+    sent = transport.sent
 
     with pytest.raises(SecureChannelNotOpenError, match='Secure Channel'):
         kc.status
 
-    transport.send_apdu.assert_not_called()
+    assert transport.sent == sent
 
 
 @pytest.mark.parametrize('name', ['status', 'get_key_path'])
 def test_status_requires_open_channel(name):
-    transport = MagicMock()
+    transport = FailingOnce(V3Card())
     kc = KeyCard(transport)
 
     with pytest.raises(SecureChannelNotOpenError):
         getattr(kc, name)
 
-    transport.send_apdu.assert_not_called()
+    assert transport.sent == 0
+
+
+def reject_pin_and_puk(keycard):
+    block_pin(keycard)
+    with pytest.raises(WrongPUKError):
+        keycard.unblock_pin('000000000000', '654321')
+    assert (keycard.pin_tries_left, keycard.puk_tries_left) == (0, 4)
 
 
 def test_select_forgets_the_tries_left():
-    kc = KeyCard(MagicMock())
-    kc.state.pin_rejected(1)
-    kc.state.puk_rejected(2)
+    kc = v3_keycard(V3Card())
+    reject_pin_and_puk(kc)
 
-    with patch('keycard.keycard.commands.select'):
-        kc.select()
+    kc.select()
 
     assert (kc.pin_tries_left, kc.puk_tries_left) == (None, None)
 
 
 def test_factory_reset_forgets_the_tries_left():
-    kc = KeyCard(MagicMock())
-    kc.state.pin_rejected(1)
-    kc.state.puk_rejected(2)
+    kc = v3_keycard(V3Card())
+    reject_pin_and_puk(kc)
 
-    with patch('keycard.keycard.commands.factory_reset'):
-        kc.factory_reset()
+    kc.factory_reset()
 
     assert (kc.pin_tries_left, kc.puk_tries_left) == (None, None)
 
 
 def test_factory_reset_drops_the_pairing():
-    transport = MagicMock()
-    transport.send_apdu.return_value = APDUResponse(b'\x80\x00', 0x9000)
-    kc = KeyCard(transport)
-    kc.select()
-    kc.pairing = Pairing(0, bytes(32))
+    kc = v3_keycard(V3Card())
+    assert kc.pairing is not None
 
     kc.factory_reset()
 
@@ -430,89 +426,14 @@ def test_factory_reset_drops_the_pairing():
 
 
 def test_factory_reset_refused_keeps_the_pairing():
-    transport = MagicMock()
-    transport.send_apdu.side_effect = [
-        APDUResponse(b'\x80\x00', 0x9000), APDUResponse(b'', 0x6D00)]
-    kc = KeyCard(transport)
-    kc.select()
+    # 3.2 refuses FACTORY RESET before INIT.
+    kc = selected_v3_keycard(V3Card())
     kc.pairing = Pairing(0, bytes(32))
 
     with pytest.raises(APDUError):
         kc.factory_reset()
 
     assert kc.pairing == Pairing(0, bytes(32))
-
-
-@pytest.mark.parametrize('status,lee_mode', [(0x33, True), (0x13, False)])
-def test_select_reports_lee_mode(status, lee_mode):
-    info = application_info((4, 0), status=status)
-    with patch('keycard.keycard.commands.select', return_value=info):
-        kc = KeyCard(MagicMock())
-        kc.select()
-
-    assert kc.is_lee_mode is lee_mode
-
-
-def _card_in_lee_mode(lee_mode):
-    kc = KeyCard(MagicMock())
-    kc.state.selected(
-        application_info((4, 0), status=0x33 if lee_mode else 0x13))
-    return kc
-
-
-@pytest.mark.parametrize('key_type,lee_mode', [
-    (constants.LoadKeyType.LEE_SEED, True),
-    (constants.LoadKeyType.BIP39_SEED, False),
-    (constants.LoadKeyType.ECC, False),
-])
-def test_load_key_sets_lee_mode(key_type, lee_mode):
-    kc = _card_in_lee_mode(not lee_mode)
-
-    with patch('keycard.keycard.commands.load_key'):
-        kc.load_key(key_type)
-
-    assert kc.is_lee_mode is lee_mode
-
-
-@pytest.mark.parametrize('lee_mode', [True, False])
-def test_refused_load_key_keeps_lee_mode(lee_mode):
-    kc = _card_in_lee_mode(lee_mode)
-    key_type = (
-        constants.LoadKeyType.ECC if lee_mode
-        else constants.LoadKeyType.LEE_SEED)
-
-    with patch(
-        'keycard.keycard.commands.load_key', side_effect=APDUError(0x6A80)
-    ):
-        with pytest.raises(APDUError):
-            kc.load_key(key_type)
-
-    assert kc.is_lee_mode is lee_mode
-
-
-@pytest.mark.parametrize('method', [
-    'generate_key', 'remove_key', 'factory_reset'])
-def test_key_change_leaves_lee_mode(method):
-    kc = _card_in_lee_mode(True)
-
-    with patch(f'keycard.keycard.commands.{method}'):
-        getattr(kc, method)()
-
-    assert not kc.is_lee_mode
-
-
-@pytest.mark.parametrize('method', [
-    'generate_key', 'remove_key', 'factory_reset'])
-def test_refused_key_change_keeps_lee_mode(method):
-    kc = _card_in_lee_mode(True)
-
-    with patch(
-        f'keycard.keycard.commands.{method}', side_effect=APDUError(0x6985)
-    ):
-        with pytest.raises(APDUError):
-            getattr(kc, method)()
-
-    assert kc.is_lee_mode
 
 
 def test_is_lee_mode_is_read_only():
@@ -577,35 +498,59 @@ def test_v1_options_raise_on_v2_before_other_needs(call, initialized):
     kc.transport.send_apdu.assert_not_called()
 
 
-@pytest.mark.parametrize('call,command', [
-    (lambda kc: kc.derive_key("m/44'"), 'derive_key'),
-    (lambda kc: kc.set_pinless_path("m/44'"), 'set_pinless_path'),
-    (lambda kc: kc.change_pairing_secret('secret'), 'change_secret'),
-    (lambda kc: kc.get_key_path, 'get_status'),
-    (lambda kc: kc.sign_pinless(bytes(32)), 'sign'),
+SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
+
+
+def signature(digest):
+    r, s = decode_dss_signature(
+        SIGNING_KEY.sign(digest, ec.ECDSA(Prehashed(hashes.SHA256()))))
+    public_key = SIGNING_KEY.public_key().public_bytes(
+        Encoding.X962, PublicFormat.UncompressedPoint)
+    integers = tlv(0x02, r.to_bytes(33, 'big')) + tlv(
+        0x02, s.to_bytes(33, 'big'))
+    return tlv(0xA0, tlv(0x80, public_key) + tlv(0x30, integers))
+
+
+DIGEST = bytes(32)
+SIGNATURE = signature(DIGEST)
+EXPORTED_KEY = tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY))
+
+
+@pytest.mark.parametrize('call,ins,reply', [
+    (lambda kc: kc.derive_key("m/44'"), constants.INS_DERIVE_KEY, b''),
     (
-        lambda kc: kc.sign_with_path(bytes(32), "m/44'", make_current=True),
-        'sign',
+        lambda kc: kc.set_pinless_path("m/44'"),
+        constants.INS_SET_PINLESS_PATH, b'',
+    ),
+    (
+        lambda kc: kc.change_pairing_secret('secret'),
+        constants.INS_CHANGE_SECRET, b'',
+    ),
+    (lambda kc: kc.get_key_path, constants.INS_GET_STATUS, b''),
+    (lambda kc: kc.sign_pinless(DIGEST), constants.INS_SIGN, SIGNATURE),
+    (
+        lambda kc: kc.sign_with_path(DIGEST, "m/44'", make_current=True),
+        constants.INS_SIGN, SIGNATURE,
     ),
     (
         lambda kc: kc.export_key(
             constants.DerivationOption.DERIVE, True, "m/44'",
             make_current=True),
-        'export_key',
+        constants.INS_EXPORT_KEY, EXPORTED_KEY,
     ),
 ], ids=[
     'derive_key', 'set_pinless_path', 'change_pairing_secret',
     'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
     'export_key-make_current',
 ])
-def test_current_key_operations_reach_a_v1_card(call, command):
-    kc = _card_with_version(3, 2)
-    kc.state.channel_opened(open_session())
+def test_current_key_operations_reach_a_v1_card(call, ins, reply):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[ins] = (reply, 0x9000)
 
-    with patch(f'keycard.keycard.commands.{command}') as mock_command:
-        call(kc)
+    call(kc)
 
-    mock_command.assert_called_once()
+    assert card.inner_apdus[-1][1] == ins
 
 
 def test_unblock_pin_calls_command_with_bytes():
@@ -639,42 +584,41 @@ def test_unblock_pin_calls_command_with_mixed_types():
 
 
 def test_unblock_pin_leaves_the_pin_verified():
-    with patch('keycard.keycard.commands.unblock_pin'):
-        kc = KeyCard(MagicMock())
+    kc = v3_keycard(V3Card())
+    block_pin(kc)
 
-        kc.unblock_pin('123456789012', '654321')
+    kc.unblock_pin(PUK, '654321')
 
-        assert kc.is_pin_verified
+    assert kc.is_pin_verified
 
 
 @pytest.mark.parametrize('verified', [True, False])
 def test_unblock_pin_refused_while_not_blocked_keeps_verification(verified):
-    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        mock_unblock.side_effect = APDUError(0x6985)
-        kc = KeyCard(MagicMock())
-        if verified:
-            kc.state.pin_verified()
+    kc = v3_keycard(V3Card())
+    if verified:
+        kc.verify_pin(PIN)
 
-        with pytest.raises(APDUError):
-            kc.unblock_pin('123456789012', '654321')
+    with pytest.raises(APDUError) as error:
+        kc.unblock_pin(PUK, '654321')
 
-        assert kc.is_pin_verified is verified
+    assert error.value.sw == 0x6985
+    assert kc.is_pin_verified is verified
 
 
-@pytest.mark.parametrize('error', [
-    WrongPUKError(0x63C4),
-    APDUError(0x6A80),
+@pytest.mark.parametrize('puk,error', [
+    ('000000000000', WrongPUKError),
+    (b'00000000000a', APDUError),
 ], ids=['wrong_puk', 'other_error'])
-def test_unblock_pin_refused_otherwise_clears_verification(error):
-    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        mock_unblock.side_effect = error
-        kc = KeyCard(MagicMock())
-        kc.state.pin_verified()
+def test_unblock_pin_refused_otherwise_clears_verification(puk, error):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    # Wrong PINs would end the verification this test starts from.
+    card.pin_tries = 0
 
-        with pytest.raises(APDUError):
-            kc.unblock_pin('123456789012', '654321')
+    with pytest.raises(error):
+        kc.unblock_pin(puk, '654321')
 
-        assert not kc.is_pin_verified
+    assert not kc.is_pin_verified
 
 
 def test_remove_key_calls_command():

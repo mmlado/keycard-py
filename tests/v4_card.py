@@ -30,9 +30,11 @@ class V4Card:
         self.pin: Optional[bytes] = None
         self.puk: Optional[bytes] = None
         self.pin_blocked = False
+        self.lee_mode = False
         self.wrong_pin_sw = 0x63C2
         self.wrong_puk_sw = 0x63C4
         self.inner_apdus: list[bytes] = []
+        self.replies: dict[int, tuple[bytes, int]] = {}
         self.sign_transcript = True
 
     def connect(self) -> None:
@@ -42,7 +44,9 @@ class V4Card:
         pass
 
     def select_response(self) -> bytes:
-        status = 0x13 if self.pin is not None else 0x00
+        status = 0x00
+        if self.pin is not None:
+            status = 0x33 if self.lee_mode else 0x13
         inner = (
             tlv(0x02, b'\x04\x00') + tlv(0x8C, bytes([status]))
             + tlv(0x8E, b'') + tlv(0x8D, b'\x1f')
@@ -119,4 +123,6 @@ class V4Card:
             status = tlv(0x02, b'\x03') + tlv(0x02, b'\x05') + tlv(
                 0x01, b'\x00')
             return tlv(0xA3, status), 0x9000
+        if ins in self.replies:
+            return self.replies[ins]
         return b'', 0x6D00

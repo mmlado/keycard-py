@@ -42,6 +42,101 @@ def test_select_reports_v2():
     assert not keycard.is_initialized
 
 
+@pytest.mark.parametrize('lee_mode', [True, False])
+def test_select_reports_lee_mode(lee_mode):
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    card.lee_mode = lee_mode
+
+    keycard.select()
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+SEED = bytes(range(32))
+LOAD_KEY_ARGS = {
+    LoadKeyType.LEE_SEED: {'bip39_seed': SEED},
+    LoadKeyType.BIP39_SEED: {'bip39_seed': SEED},
+    LoadKeyType.ECC: {'private_key': bytes(31) + b'\x01'},
+}
+
+
+def keycard_in_lee_mode(card, lee_mode, transport=None):
+    for ins in (constants.INS_LOAD_KEY, constants.INS_GENERATE_KEY, 0xD3):
+        card.replies[ins] = (b'', 0x9000)
+    keycard = keycard_for(transport or card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    if lee_mode:
+        keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=SEED)
+    assert keycard.is_lee_mode is lee_mode
+    return keycard
+
+
+@pytest.mark.parametrize('key_type,lee_mode', [
+    (LoadKeyType.LEE_SEED, True),
+    (LoadKeyType.BIP39_SEED, False),
+    (LoadKeyType.ECC, False),
+])
+def test_load_key_sets_lee_mode(key_type, lee_mode):
+    keycard = keycard_in_lee_mode(V4Card(), not lee_mode)
+
+    keycard.load_key(key_type, **LOAD_KEY_ARGS[key_type])
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('lee_mode', [True, False])
+def test_refused_load_key_keeps_lee_mode(lee_mode):
+    card = V4Card()
+    keycard = keycard_in_lee_mode(card, lee_mode)
+    key_type = LoadKeyType.ECC if lee_mode else LoadKeyType.LEE_SEED
+    card.replies[constants.INS_LOAD_KEY] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError):
+        keycard.load_key(key_type, **LOAD_KEY_ARGS[key_type])
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('method', [
+    'generate_key', 'remove_key', 'factory_reset'])
+def test_key_change_leaves_lee_mode(method):
+    keycard = keycard_in_lee_mode(V4Card(), True)
+
+    getattr(keycard, method)()
+
+    assert not keycard.is_lee_mode
+
+
+@pytest.mark.parametrize('method,ins', [
+    ('generate_key', constants.INS_GENERATE_KEY),
+    ('remove_key', 0xD3),
+])
+def test_refused_key_change_keeps_lee_mode(method, ins):
+    card = V4Card()
+    keycard = keycard_in_lee_mode(card, True)
+    card.replies[ins] = (b'', 0x6985)
+
+    with pytest.raises(APDUError):
+        getattr(keycard, method)()
+
+    assert keycard.is_lee_mode
+
+
+def test_failed_factory_reset_keeps_lee_mode():
+    card = V4Card()
+    transport = FailingOnce(card)
+    keycard = keycard_in_lee_mode(card, True, transport)
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError):
+        keycard.factory_reset()
+
+    assert keycard.is_lee_mode
+
+
 def test_open_secure_channel():
     keycard = keycard_for(V4Card())
 
