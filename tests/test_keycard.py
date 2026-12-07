@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -106,24 +106,6 @@ def test_select_sets_card_pubkey():
         Encoding.X962, PublicFormat.UncompressedPoint)
     assert kc.card_public_key == public_key
     assert result.ecc_public_key == public_key
-
-
-def test_init_calls_command():
-    transport = MagicMock()
-    with patch('keycard.keycard.commands.init') as mock_init:
-        kc = KeyCard(transport)
-        kc.init(b'pin', b'puk', b'secret')
-        mock_init.assert_called_once_with(
-            kc, b'pin', b'puk', b'secret',
-            pin_retries=None, puk_retries=None, alt_pin=None)
-
-
-def test_ident_calls_command():
-    with patch('keycard.keycard.commands.ident', return_value='identity') as m:
-        kc = KeyCard(MagicMock())
-        result = kc.ident(b'challenge')
-        m.assert_called_once()
-        assert result == 'identity'
 
 
 def test_open_secure_channel_stores_session():
@@ -270,17 +252,14 @@ def test_unpair_clears_own_pairing():
     assert kc.pairing is None
 
 
-def test_verify_pin_delegates_call_and_returns_result():
-    with patch(
-        'keycard.keycard.commands.verify_pin',
-        return_value=True
-    ) as mock_cmd:
-        kc = KeyCard(MagicMock())
-        kc.secure_session = 'sess'
-        result = kc.verify_pin('1234')
-        mock_cmd.assert_called_once_with(kc, b'1234')
-        assert result is True
-        assert kc.is_pin_verified
+def test_verify_pin_sends_the_pin_as_bytes():
+    card = V3Card()
+    kc = v3_keycard(card)
+
+    assert kc.verify_pin(PIN) is True
+
+    assert card.inner_apdus[-1] == bytes.fromhex('8020000006') + b'123456'
+    assert kc.is_pin_verified
 
 
 def test_verify_pin_rejected_leaves_pin_unverified():
@@ -315,15 +294,6 @@ def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
         kc.verify_pin(pin)
 
     assert not kc.is_pin_verified
-
-
-def test_unpair_delegates_call():
-    transport = MagicMock()
-    with patch('keycard.keycard.commands.unpair') as mock_unpair:
-        kc = KeyCard(transport)
-        kc.secure_session = 'sess'
-        kc.unpair(2)
-        mock_unpair.assert_called_once_with(kc,  2)
 
 
 def test_transport_error_closes_v1_session():
@@ -501,14 +471,16 @@ def test_v1_options_raise_on_v2_before_other_needs(call, initialized):
 SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
 
 
+SIGNING_PUBLIC_KEY = SIGNING_KEY.public_key().public_bytes(
+    Encoding.X962, PublicFormat.UncompressedPoint)
+
+
 def signature(digest):
     r, s = decode_dss_signature(
         SIGNING_KEY.sign(digest, ec.ECDSA(Prehashed(hashes.SHA256()))))
-    public_key = SIGNING_KEY.public_key().public_bytes(
-        Encoding.X962, PublicFormat.UncompressedPoint)
     integers = tlv(0x02, r.to_bytes(33, 'big')) + tlv(
         0x02, s.to_bytes(33, 'big'))
-    return tlv(0xA0, tlv(0x80, public_key) + tlv(0x30, integers))
+    return tlv(0xA0, tlv(0x80, SIGNING_PUBLIC_KEY) + tlv(0x30, integers))
 
 
 DIGEST = bytes(32)
@@ -553,34 +525,20 @@ def test_current_key_operations_reach_a_v1_card(call, ins, reply):
     assert card.inner_apdus[-1][1] == ins
 
 
-def test_unblock_pin_calls_command_with_bytes():
-    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        kc = KeyCard(MagicMock())
-        puk = b'123456789012'
-        new_pin = b'654321'
-        kc.unblock_pin(puk, new_pin)
-        mock_unblock.assert_called_once_with(kc, puk + new_pin)
+@pytest.mark.parametrize('puk,new_pin', [
+    (PUK.encode(), b'654321'),
+    (PUK, '654321'),
+    (PUK, b'654321'),
+], ids=['bytes', 'str', 'mixed'])
+def test_unblock_pin_joins_puk_and_pin(puk, new_pin):
+    card = V3Card()
+    kc = v3_keycard(card)
+    block_pin(kc)
 
+    kc.unblock_pin(puk, new_pin)
 
-def test_unblock_pin_calls_command_with_str():
-    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        kc = KeyCard(MagicMock())
-        puk = '123456789012'
-        new_pin = '654321'
-        kc.unblock_pin(puk, new_pin)
-        mock_unblock.assert_called_once_with(
-            kc,
-            (puk + new_pin).encode('utf-8')
-        )
-
-
-def test_unblock_pin_calls_command_with_mixed_types():
-    with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
-        kc = KeyCard(MagicMock())
-        puk = '123456789012'
-        new_pin = b'654321'
-        kc.unblock_pin(puk, new_pin)
-        mock_unblock.assert_called_once_with(kc, puk.encode('utf-8') + new_pin)
+    assert card.inner_apdus[-1] == (
+        bytes.fromhex('8022000012') + b'123456789012654321')
 
 
 def test_unblock_pin_leaves_the_pin_verified():
@@ -621,358 +579,144 @@ def test_unblock_pin_refused_otherwise_clears_verification(puk, error):
     assert not kc.is_pin_verified
 
 
-def test_remove_key_calls_command():
-    with patch('keycard.keycard.commands.remove_key') as mock_remove_key:
-        kc = KeyCard(MagicMock())
-        kc.remove_key()
-        mock_remove_key.assert_called_once_with(kc)
-
-
-def test_store_data_calls_command_with_default_slot():
-    with patch('keycard.keycard.commands.store_data') as mock_store_data:
-        kc = KeyCard(MagicMock())
-        data = b'testdata'
-        kc.store_data(data)
-        mock_store_data.assert_called_once_with(
-            kc, data, constants.StorageSlot.PUBLIC
-        )
-
-
-def test_store_data_calls_command_with_custom_slot():
-    with patch('keycard.keycard.commands.store_data') as mock_store_data:
-        kc = KeyCard(MagicMock())
-        data = b'testdata'
-        slot = MagicMock()
-        kc.store_data(data, slot)
-        mock_store_data.assert_called_once_with(kc, data, slot)
-
-
-def test_store_data_raises_value_error_on_invalid_slot():
-    with patch(
-        'keycard.keycard.commands.store_data',
-        side_effect=ValueError("Invalid slot")
-    ):
-        kc = KeyCard(MagicMock())
-        with pytest.raises(ValueError, match="Invalid slot"):
-            kc.store_data(b'testdata', slot="INVALID")
-
-
-def test_store_data_raises_value_error_on_data_too_long():
-    with patch(
-        'keycard.keycard.commands.store_data',
-        side_effect=ValueError("data is too long")
-    ):
-        kc = KeyCard(MagicMock())
-        long_data = b'a' * 128
-        with pytest.raises(ValueError, match="data is too long"):
-            kc.store_data(long_data)
-
-
-def test_get_data_calls_command_with_default_slot():
-    with patch(
-        'keycard.keycard.commands.get_data',
-        return_value=b'data'
-    ) as mock_get_data:
-        kc = KeyCard(MagicMock())
-        result = kc.get_data()
-        mock_get_data.assert_called_once_with(kc, constants.StorageSlot.PUBLIC)
-        assert result == b'data'
-
-
-def test_get_data_calls_command_with_custom_slot():
-    with patch(
-        'keycard.keycard.commands.get_data',
-        return_value=b'data'
-    ) as mock_get_data:
-        kc = KeyCard(MagicMock())
-        slot = MagicMock()
-        result = kc.get_data(slot)
-        mock_get_data.assert_called_once_with(kc, slot)
-        assert result == b'data'
-
-
-def test_export_key_delegates_and_returns_result():
-    mock_exported = MagicMock(spec=ExportedKey)
-    with patch(
-        'keycard.keycard.commands.export_key',
-        return_value=mock_exported
-    ) as mock_cmd:
-        kc = KeyCard(MagicMock())
-        result = kc.export_key(
-            derivation_option=constants.DerivationOption.DERIVE,
-            public_only=True,
-            keypath="m/44'/60'/0'/0/0",
-            make_current=True,
-            source=constants.DerivationSource.PARENT
-        )
-
-        mock_cmd.assert_called_once_with(
-            kc,
-            derivation_option=constants.DerivationOption.DERIVE,
-            public_only=True,
-            keypath="m/44'/60'/0'/0/0",
-            make_current=True,
-            source=constants.DerivationSource.PARENT
-        )
-        assert result is mock_exported
-
-
-def test_export_current_key_delegates_and_returns_result():
-    mock_exported = MagicMock(spec=ExportedKey)
-    with patch(
-        'keycard.keycard.commands.export_key',
-        return_value=mock_exported
-    ) as mock_cmd:
-        kc = KeyCard(MagicMock())
-        result = kc.export_current_key(public_only=False)
-
-        mock_cmd.assert_called_once_with(
-            kc,
-            derivation_option=constants.DerivationOption.CURRENT,
-            public_only=False,
-            keypath=None,
-            make_current=False,
-            source=constants.DerivationSource.MASTER
-        )
-        assert result is mock_exported
-
-
-def test_export_extended_public_key_delegates_and_returns_result():
-    mock_exported = MagicMock(spec=ExportedKey)
-    with patch(
-        'keycard.keycard.commands.export_extended_public_key',
-        return_value=mock_exported
-    ) as mock_cmd:
-        kc = KeyCard(MagicMock())
-        result = kc.export_extended_public_key("m/44'/60'/0'")
-
-        mock_cmd.assert_called_once_with(kc, "m/44'/60'/0'")
-        assert result is mock_exported
-
-
-def test_sign_current_key():
-    with patch("keycard.keycard.commands.sign") as mock_sign:
-        card = KeyCard(MagicMock())
-        digest = b"\xAA" * 32
-        mock_sign.return_value = "signed"
-
-        result = card.sign(digest)
-
-        mock_sign.assert_called_once_with(
-            card,
-            digest,
-            constants.DerivationOption.CURRENT,
-            constants.SigningAlgorithm.ECDSA_SECP256K1,
-            tweak=None
-        )
-        assert result == "signed"
-
-
-def test_sign_schnorr_with_tweak():
-    with patch("keycard.keycard.commands.sign") as mock_sign:
-        card = KeyCard(MagicMock())
-        digest = b"\xAA" * 32
-        tweak = b"\x01" * 32
-
-        card.sign(digest, constants.SigningAlgorithm.SCHNORR_BIP340, tweak)
-
-        mock_sign.assert_called_once_with(
-            card,
-            digest,
-            constants.DerivationOption.CURRENT,
-            constants.SigningAlgorithm.SCHNORR_BIP340,
-            tweak=tweak
-        )
-
-
-def test_sign_with_path():
-    with patch("keycard.keycard.commands.sign") as mock_sign:
-        card = KeyCard(MagicMock())
-        digest = b"\xBB" * 32
-        path = [0x8000002C, 0x8000003C, 0, 0, 0]  # m/44'/60'/0'/0/0
-        mock_sign.return_value = "sig"
-
-        result = card.sign_with_path(digest, path)
-
-        mock_sign.assert_called_once_with(
-            card,
-            digest,
-            constants.DerivationOption.DERIVE,
-            constants.SigningAlgorithm.ECDSA_SECP256K1,
-            derivation_path=path,
-            tweak=None
-        )
-        assert result == "sig"
-
-
-def test_sign_with_path_make_current():
-    with patch("keycard.keycard.commands.sign") as mock_sign:
-        card = KeyCard(MagicMock())
-        digest = b"\xCC" * 32
-        path = [0x8000002C, 0x8000003C, 0, 0, 0]
-        mock_sign.return_value = "sig"
-
-        result = card.sign_with_path(digest, path, make_current=True)
-
-        mock_sign.assert_called_once_with(
-            card,
-            digest,
-            constants.DerivationOption.DERIVE_AND_MAKE_CURRENT,
-            constants.SigningAlgorithm.ECDSA_SECP256K1,
-            derivation_path=path,
-            tweak=None
-        )
-        assert result == "sig"
-
-
-def test_sign_pinless():
-    with patch("keycard.keycard.commands.sign") as mock_sign:
-        card = KeyCard(MagicMock())
-        digest = b"\xDD" * 32
-        mock_sign.return_value = "sig"
-
-        result = card.sign_pinless(digest)
-
-        mock_sign.assert_called_once_with(
-            card,
-            digest,
-            constants.DerivationOption.PINLESS
-        )
-        assert result == "sig"
-
-
-def test_ecdh():
-    with patch("keycard.keycard.commands.ecdh") as mock_ecdh:
-        card = KeyCard(MagicMock())
-        public_key = b"\x04" + b"\x11" * 64
-        mock_ecdh.return_value = b"secret"
-
-        result = card.ecdh(public_key, "m/44'/1237'/0'/0/0")
-
-        mock_ecdh.assert_called_once_with(
-            card, public_key, "m/44'/1237'/0'/0/0")
-        assert result == b"secret"
-
-
-def test_export_bip85():
-    with patch("keycard.keycard.commands.export_bip85") as mock_export:
-        card = KeyCard(MagicMock())
-        mock_export.return_value = b"entropy"
-
-        result = card.export_bip85("m/83696968'/0'/0'", 32)
-
-        mock_export.assert_called_once_with(card, "m/83696968'/0'/0'", 32)
-        assert result == b"entropy"
-
-
-def test_export_lee():
-    with patch("keycard.keycard.commands.export_lee") as mock_export_lee:
-        card = KeyCard(MagicMock())
-        mock_export_lee.return_value = "keys"
-
-        result = card.export_lee("m/44'/60'")
-
-        mock_export_lee.assert_called_once_with(card, "m/44'/60'")
-        assert result == "keys"
-
-
-def test_load_key_bip39_seed():
-    with patch("keycard.keycard.commands.load_key") as mock_load_key:
-        card = KeyCard(MagicMock())
-        seed = b"\xAB" * 64
-        mock_load_key.return_value = b"uid"
-
-        result = card.load_key(
-            key_type=constants.LoadKeyType.BIP39_SEED,
-            bip39_seed=seed
-        )
-
-        mock_load_key.assert_called_once_with(
-            card,
-            key_type=constants.LoadKeyType.BIP39_SEED,
-            public_key=None,
-            private_key=None,
-            chain_code=None,
-            bip39_seed=seed
-        )
-        assert result == b"uid"
-
-
-def test_load_key_ecc_pair():
-    with patch("keycard.keycard.commands.load_key") as mock_load_key:
-        card = KeyCard(MagicMock())
-        pub = b"\x04" + b"\x01" * 64
-        priv = b"\x02" * 32
-        mock_load_key.return_value = b"uid"
-
-        result = card.load_key(
-            key_type=constants.LoadKeyType.ECC,
-            public_key=pub,
-            private_key=priv
-        )
-
-        mock_load_key.assert_called_once_with(
-            card,
-            key_type=constants.LoadKeyType.ECC,
-            public_key=pub,
-            private_key=priv,
-            chain_code=None,
-            bip39_seed=None
-        )
-        assert result == b"uid"
-
-
-def test_load_key_extended():
-    with patch("keycard.keycard.commands.load_key") as mock_load_key:
-        card = KeyCard(MagicMock())
-        pub = b"\x04" + b"\x01" * 64
-        priv = b"\x02" * 32
-        chain = b"\x00" * 32
-        mock_load_key.return_value = b"uid"
-
-        result = card.load_key(
-            key_type=constants.LoadKeyType.EXTENDED_ECC,
-            public_key=pub,
-            private_key=priv,
-            chain_code=chain
-        )
-
-        mock_load_key.assert_called_once_with(
-            card,
-            key_type=constants.LoadKeyType.EXTENDED_ECC,
-            public_key=pub,
-            private_key=priv,
-            chain_code=chain,
-            bip39_seed=None
-        )
-        assert result == b"uid"
-
-
-def test_keycard_set_pinless_path():
-    with patch("keycard.keycard.commands.set_pinless_path") as mock_cmd:
-        card = KeyCard(MagicMock())
-        card.set_pinless_path("m/44'/60'/0'/0/0")
-
-        mock_cmd.assert_called_once_with(card, "m/44'/60'/0'/0/0")
-
-
-def test_keycard_generate_mnemonic():
-    with patch("keycard.keycard.commands.generate_mnemonic") as mock_cmd:
-        card = KeyCard(None)
-        mock_cmd.return_value = [0, 2047, 1337, 42]
-
-        result = card.generate_mnemonic(checksum_size=6)
-
-        mock_cmd.assert_called_once_with(card, 6)
-        assert result == [0, 2047, 1337, 42]
-
-
-def test_keycard_derive_key():
-    with patch("keycard.keycard.commands.derive_key") as mock_cmd:
-        card = KeyCard(MagicMock())
-        card.derive_key("m/44'/60'/0'/0/0")
-
-        mock_cmd.assert_called_once_with(card, "m/44'/60'/0'/0/0")
+@pytest.mark.parametrize('slot,p1', [
+    ((), 0x00),
+    ((constants.StorageSlot.CASH,), 0x02),
+], ids=['default', 'cash'])
+def test_store_data_sends_the_slot(slot, p1):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    kc.store_data(b'testdata', *slot)
+
+    assert card.inner_apdus[-1] == (
+        bytes([0x80, 0xE2, p1, 0x00, 8]) + b'testdata')
+
+
+@pytest.mark.parametrize('slot,p1', [
+    ((), 0x00),
+    ((constants.StorageSlot.CASH,), 0x02),
+], ids=['default', 'cash'])
+def test_get_data_reads_the_slot(slot, p1):
+    card = V3Card()
+    kc = v3_keycard(card)
+    card.replies[constants.INS_GET_DATA] = (b'data', 0x9000)
+
+    assert kc.get_data(*slot) == b'data'
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xCA, p1, 0x00, 0x00])
+
+
+PATH = "m/44'/60'/0'/0/0"
+PATH_DATA = bytes.fromhex('8000002c8000003c800000000000000000000000')
+
+
+@pytest.mark.parametrize('call,p1,p2,data', [
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, PATH,
+            make_current=True),
+        0x02, 0x01, PATH_DATA,
+    ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, False, '../0/0',
+            source=constants.DerivationSource.PARENT),
+        0x41, 0x00, bytes(8),
+    ),
+    (lambda kc: kc.export_current_key(), 0x00, 0x00, b''),
+    (lambda kc: kc.export_current_key(public_only=True), 0x00, 0x01, b''),
+], ids=[
+    'derive-make_current', 'from_parent', 'current', 'current-public_only',
+])
+def test_export_key_sends_the_options(call, p1, p2, data):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_EXPORT_KEY] = (EXPORTED_KEY, 0x9000)
+
+    assert call(kc) == ExportedKey(public_key=CARD_PUBLIC_KEY)
+
+    assert card.inner_apdus[-1] == (
+        bytes([0x80, 0xC2, p1, p2, len(data)]) + data)
+
+
+@pytest.mark.parametrize('call,p1,path', [
+    (lambda kc: kc.sign(DIGEST), 0x00, b''),
+    (lambda kc: kc.sign_with_path(DIGEST, PATH), 0x01, PATH_DATA),
+    (
+        lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
+        0x02, PATH_DATA,
+    ),
+    (lambda kc: kc.sign_pinless(DIGEST), 0x03, b''),
+], ids=['current', 'with_path', 'with_path-make_current', 'pinless'])
+def test_sign_sends_the_derivation_option(call, p1, path):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+
+    result = call(kc)
+
+    data = DIGEST + path
+    assert card.inner_apdus[-1] == (
+        bytes([0x80, 0xC0, p1, 0x00, len(data)]) + data)
+    assert result.public_key == SIGNING_PUBLIC_KEY
+    SIGNING_KEY.public_key().verify(
+        result.signature_der, DIGEST, ec.ECDSA(Prehashed(hashes.SHA256())))
+
+
+def test_sign_schnorr_is_refused_on_applet_3():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
+        kc.sign(DIGEST, constants.SigningAlgorithm.SCHNORR_BIP340, bytes(32))
+
+    assert len(card.inner_apdus) == sent
+
+
+PRIVATE_KEY = (1).to_bytes(32, 'big')
+CHAIN_CODE = bytes(range(32))
+
+
+@pytest.mark.parametrize('key_type,keys,data', [
+    (constants.LoadKeyType.BIP39_SEED, {'bip39_seed': SEED}, SEED),
+    (
+        constants.LoadKeyType.ECC,
+        {'public_key': SIGNING_PUBLIC_KEY, 'private_key': PRIVATE_KEY},
+        tlv(0xA1, tlv(0x80, SIGNING_PUBLIC_KEY) + tlv(0x81, PRIVATE_KEY))
+        + b'\x00',
+    ),
+    (
+        constants.LoadKeyType.EXTENDED_ECC,
+        {
+            'public_key': SIGNING_PUBLIC_KEY, 'private_key': PRIVATE_KEY,
+            'chain_code': CHAIN_CODE,
+        },
+        tlv(0xA1, tlv(0x80, SIGNING_PUBLIC_KEY) + tlv(0x81, PRIVATE_KEY)
+            + tlv(0x82, CHAIN_CODE)),
+    ),
+], ids=['bip39_seed', 'ecc', 'extended_ecc'])
+def test_load_key_sends_the_key(key_type, keys, data):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_LOAD_KEY] = (b'uid', 0x9000)
+
+    assert kc.load_key(key_type, **keys) == b'uid'
+
+    assert card.inner_apdus[-1] == (
+        bytes([0x80, 0xD0, key_type, 0x00, len(data)]) + data)
+
+
+def test_generate_mnemonic_reads_the_word_indexes():
+    card = V3Card()
+    kc = v3_keycard(card)
+    card.replies[constants.INS_GENERATE_MNEMONIC] = (
+        bytes.fromhex('000007ff0539002a'), 0x9000)
+
+    assert kc.generate_mnemonic(checksum_size=6) == [0, 2047, 1337, 42]
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xD2, 0x06, 0x00, 0x00])
 
 
 def test_state_is_a_card_state_that_cannot_be_replaced():
