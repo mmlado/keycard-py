@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.serialization import (
 from ecdsa import SECP256k1, VerifyingKey
 
 from . import constants
-from .exceptions import APDUError
+from .apdu import command, response_data
 from .parsing.certificate import CERTIFICATE_LENGTH
 from .transport import CardTransport, Transport
 
@@ -132,8 +132,5 @@ class IdentApplet:
             bytes(certificate) + bytes(private_key))
 
     def _send(self, cla: int, ins: int, p1: int, data: bytes) -> bytes:
-        response = self.transport.send_apdu(
-            bytes([cla, ins, p1, 0x00, len(data)]) + data)
-        if response.status_word != constants.SW_SUCCESS:
-            raise APDUError(response.status_word)
-        return bytes(response.data)
+        return response_data(
+            self.transport.send_apdu(command(cla, ins, p1, 0x00, data)))

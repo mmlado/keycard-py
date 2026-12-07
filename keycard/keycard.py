@@ -3,7 +3,7 @@ from typing import Iterable, Optional, Union
 
 from . import constants
 from . import commands
-from .apdu import APDUResponse
+from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
 from .card_interface import CardInterface
 from .card_state import CardState
@@ -942,14 +942,8 @@ class KeyCard(CardInterface):
         if cla is None:
             cla = constants.CLA_PROPRIETARY
 
-        response: APDUResponse = self.transport.send_apdu(
-            bytes([cla, ins, p1, p2, len(data)]) + data
-        )
-
-        if response.status_word != constants.SW_SUCCESS:
-            raise APDUError(response.status_word)
-
-        return bytes(response.data)
+        return response_data(
+            self.transport.send_apdu(command(cla, ins, p1, p2, data)))
 
     def send_secure_apdu(
         self,

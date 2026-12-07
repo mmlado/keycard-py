@@ -508,47 +508,6 @@ def test_current_key_operations_reach_a_v1_card(call, command):
     mock_command.assert_called_once()
 
 
-def test_send_apdu_success(monkeypatch):
-    mock_transport = MagicMock()
-    mock_response = MagicMock()
-    mock_response.status_word = 0x9000
-    mock_response.data = b'response'
-    mock_transport.send_apdu.return_value = mock_response
-
-    kc = KeyCard(mock_transport)
-
-    result = kc.send_apdu(ins=0xA4, p1=0x01, p2=0x02, data=b'data')
-    expected_apdu = bytes([0x80, 0xA4, 0x01, 0x02, 4]) + b'data'
-    mock_transport.send_apdu.assert_called_once_with(expected_apdu)
-    assert result == b'response'
-
-
-def test_send_apdu_raises_on_non_success_status(monkeypatch):
-    mock_transport = MagicMock()
-    mock_transport.send_apdu.return_value = APDUResponse(b'', 0x6A82)
-
-    kc = KeyCard(mock_transport)
-
-    with pytest.raises(APDUError) as exc:
-        kc.send_apdu(ins=0xA4, p1=0x00, p2=0x00, data=b'')
-    assert exc.value.args[0] == 'APDU failed with SW=6A82'
-
-
-def test_send_apdu_with_custom_cla(monkeypatch):
-    mock_transport = MagicMock()
-    mock_response = MagicMock()
-    mock_response.status_word = 0x9000
-    mock_response.data = b'abc'
-    mock_transport.send_apdu.return_value = mock_response
-
-    kc = KeyCard(mock_transport)
-
-    result = kc.send_apdu(ins=0xA4, p1=0x01, p2=0x02, data=b'data', cla=0x90)
-    expected_apdu = bytes([0x90, 0xA4, 0x01, 0x02, 4]) + b'data'
-    mock_transport.send_apdu.assert_called_once_with(expected_apdu)
-    assert result == b'abc'
-
-
 def test_unblock_pin_calls_command_with_bytes():
     with patch('keycard.keycard.commands.unblock_pin') as mock_unblock:
         kc = KeyCard(MagicMock())

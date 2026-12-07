@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `KeyCard.is_lee_mode` says whether the card is in LEE mode: SELECT reports it, `load_key` with `LoadKeyType.LEE_SEED` turns it on, and another key type, `generate_key`, `remove_key` and `factory_reset` turn it off. `CardState` has it as `is_lee_mode`
 - `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature before applet 4.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
+- `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
 
 ### Changed
 
@@ -21,6 +22,9 @@ Each of these can break code written for 0.6.0.
 
 - `KeyCard` and `IdentApplet` accept any `CardTransport`, and fall back to `Transport()` only when the argument is `None`; an object that is falsy but is a transport is no longer replaced
 - `Transport.send_apdu`, and so `KeyCard.send_raw_apdu`, return the response data as `bytes`, not a list of ints
+- A command with more than 255 bytes of data raises `ValueError` with its length, where it raised `ValueError: bytes must be in range(0, 256)`
+- `KeyCard`, `IdentApplet` and the secure channels no longer convert `APDUResponse.data` with `bytes(...)`: a transport of your own must return the response data as `bytes`; a list of ints, as `Transport` returned in 0.6.0, now fails
+- `keycard.apdu.encode_lv` is removed; `keycard.apdu.command` builds a command with its Lc
 - `keycard.commands.verify_pin` returned `False` for a wrong PIN; it now raises `WrongPINError`, and still returns `True` for a right one. `KeyCard.verify_pin` still returns `False` for a wrong PIN while tries are left
 - `KeyCard.unblock_pin` and `keycard.commands.unblock_pin` raised a plain `APDUError` for a wrong PUK; they now raise `WrongPUKError`, which is still an `APDUError`
 - `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set `pin_tries_left` and `puk_tries_left` on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both
