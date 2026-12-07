@@ -40,6 +40,12 @@ class V4Card:
         self.inner_apdus: list[bytes] = []
         self.sign_transcript = True
 
+    def connect(self) -> None:
+        pass
+
+    def disconnect(self) -> None:
+        pass
+
     def select_response(self) -> bytes:
         status = 0x13 if self.pin is not None else 0x00
         inner = (
@@ -85,6 +91,7 @@ class V4Card:
         return APDUResponse(card_public_key + signature, 0x9000)
 
     def _secured(self, data: bytes) -> APDUResponse:
+        assert self.channel is not None
         h2c, c2h = self.channel
         nonce = self.counter.to_bytes(13, 'big')
         inner = h2c.decrypt(nonce, data, None)

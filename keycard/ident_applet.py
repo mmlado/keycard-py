@@ -16,7 +16,7 @@ from ecdsa import SECP256k1, VerifyingKey
 from . import constants
 from .exceptions import APDUError
 from .parsing.certificate import CERTIFICATE_LENGTH
-from .transport import Transport
+from .transport import CardTransport, Transport
 
 IDENTITY_KEY_LENGTH = 32
 
@@ -75,12 +75,14 @@ class IdentApplet:
     that was in use needs ``select()`` again.
     '''
 
-    def __init__(self, transport: Optional[Transport] = None) -> None:
+    def __init__(self, transport: Optional[CardTransport] = None) -> None:
         '''
         Args:
-            transport (Transport): Instance used for APDU communication.
+            transport (CardTransport): Used for APDU communication. Defaults
+                to a PC/SC Transport on the first reader.
         '''
-        self.transport = transport if transport else Transport()
+        self.transport: CardTransport = (
+            Transport() if transport is None else transport)
 
     def select(self) -> Optional[bytes]:
         '''

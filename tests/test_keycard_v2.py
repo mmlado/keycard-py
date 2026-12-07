@@ -33,6 +33,12 @@ class FailingOnce:
         self.error = None
         self.sent = 0
 
+    def connect(self):
+        self.card.connect()
+
+    def disconnect(self):
+        self.card.disconnect()
+
     def send_apdu(self, apdu):
         if self.error is not None:
             error, self.error = self.error, None

@@ -26,6 +26,12 @@ _Avoid_: dev CA, fake CA
 A specific card's Identity Key that the client accepts even when its certificate is not signed by a trusted Keycard CA.
 _Avoid_: whitelisted card key
 
+### Communication
+
+**Transport**:
+The link that carries APDUs between the client and one card, such as a PC/SC reader or a card simulator; a secure channel runs on top of it.
+_Avoid_: reader, connection
+
 ### Secure channel
 
 **Secure Channel V1**:

@@ -58,7 +58,7 @@ jobs:
       run: flake8 keycard tests tools example
 
     - name: Type check
-      run: mypy keycard
+      run: mypy keycard tests/v4_card.py tests/hardware/simulator.py
 
   simulator:
     runs-on: ubuntu-24.04

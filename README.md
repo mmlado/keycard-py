@@ -54,6 +54,8 @@ transport.connect(1)
 card = KeyCard(transport)
 ```
 
+`KeyCard` and `IdentApplet` take any object with `connect`, `disconnect` and `send_apdu` (`keycard.transport.CardTransport`), so a transport of your own, such as one for a card simulator, works too.
+
 A `Transport` connects in shared mode, in which other programs can send APDUs to the card while the connection is open. `Transport(exclusive=True)` connects in exclusive mode: no other program can connect to the reader until it disconnects, and its own connect raises `CardInUseError` while another program has the card open. Disconnecting powers the card down in both modes.
 
 The examples below continue with a selected `card`.

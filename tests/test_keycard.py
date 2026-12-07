@@ -28,6 +28,29 @@ def test_keycard_init_with_transport():
     assert kc.session is None
 
 
+class RecordingTransport:
+    def __init__(self):
+        self.calls = []
+
+    def connect(self):
+        self.calls.append('connect')
+
+    def disconnect(self):
+        self.calls.append('disconnect')
+
+    def send_apdu(self, apdu):
+        raise AssertionError('no APDU expected')
+
+
+def test_keycard_connects_and_disconnects_its_transport():
+    transport = RecordingTransport()
+
+    with KeyCard(transport):
+        assert transport.calls == ['connect']
+
+    assert transport.calls == ['connect', 'disconnect']
+
+
 def test_select_sets_card_pubkey():
     mock_info = MagicMock()
     mock_info.ecc_public_key = b'pubkey'

@@ -19,7 +19,7 @@ from .parsing.exported_key import ExportedKey
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
 from .pairing import Pairing
-from .transport import Transport
+from .transport import CardTransport, Transport
 from .secure_channel import (
     SecureChannel,
     SecureChannelVersion,
@@ -39,7 +39,7 @@ class KeyCard(CardInterface):
 
     def __init__(
         self,
-        transport: Optional[Transport] = None,
+        transport: Optional[CardTransport] = None,
         ca_public_keys: Optional[Iterable[bytes]] = None,
         trusted_identity_keys: Optional[Iterable[bytes]] = None
     ):
@@ -47,13 +47,15 @@ class KeyCard(CardInterface):
         Initializes the KeyCard interface.
 
         Args:
-            transport (Transport): Instance used for APDU communication.
+            transport (CardTransport): Used for APDU communication. Defaults
+                to a PC/SC Transport on the first reader.
             ca_public_keys: Keycard CA public keys trusted to sign Identity
                 Certificates. Defaults to the official Keycard CA.
             trusted_identity_keys: Card Identity Keys trusted even without a
                 certificate from a trusted CA.
         '''
-        self.transport = transport if transport else Transport()
+        self.transport: CardTransport = (
+            Transport() if transport is None else transport)
         self.ca_public_keys: list[bytes] = (
             list(ca_public_keys)
             if ca_public_keys is not None
@@ -73,8 +75,7 @@ class KeyCard(CardInterface):
         value: BaseException | None,
         traceback: TracebackType | None
     ) -> None:
-        if self.transport:
-            self.transport.disconnect()
+        self.transport.disconnect()
 
     @property
     def state(self) -> CardState:
