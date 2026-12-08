@@ -40,6 +40,7 @@ Each of these can break code written for 0.6.0.
 ### Fixed
 
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
+- `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
 
 ## [0.6.0] - 2026-12-06
 

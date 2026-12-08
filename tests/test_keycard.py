@@ -633,7 +633,8 @@ def test_unblock_pin_refused_otherwise_clears_verification(card, puk, error):
 @pytest.mark.parametrize('slot,p1', [
     ((), 0x00),
     ((constants.StorageSlot.CASH,), 0x02),
-], ids=['default', 'cash'])
+    ((2,), 0x02),
+], ids=['default', 'cash', 'int'])
 def test_store_data_sends_the_slot(slot, p1):
     card = V3Card()
     kc = verified_v3_keycard(card)
@@ -647,7 +648,8 @@ def test_store_data_sends_the_slot(slot, p1):
 @pytest.mark.parametrize('slot,p1', [
     ((), 0x00),
     ((constants.StorageSlot.CASH,), 0x02),
-], ids=['default', 'cash'])
+    ((2,), 0x02),
+], ids=['default', 'cash', 'int'])
 def test_get_data_reads_the_slot(slot, p1):
     card = V3Card()
     kc = v3_keycard(card)
