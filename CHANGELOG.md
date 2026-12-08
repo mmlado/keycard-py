@@ -39,6 +39,7 @@ Each of these can break code written for 0.6.0.
 
 ### Fixed
 
+- `KeyCard.derive_key` and `keycard.commands.derive_key` raised `ValueError('Empty path')` when called without a path; `path` is now required, and `'m'` makes the master key current
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
 - `sign_pinless` and `keycard.commands.sign` with `PINLESS` raised `SecureChannelNotOpenError` when no secure channel was open, although applet 3.x signs PIN-less without one; they now send SIGN unencrypted when no channel is open, and through the channel when one is
 - `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
