@@ -736,9 +736,8 @@ class KeyCard(CardInterface):
             tweak (Optional[bytes]): 32-byte Schnorr tweak; zeros if omitted.
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
         """
         return commands.sign(
             self, digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
@@ -765,9 +764,8 @@ class KeyCard(CardInterface):
             tweak (Optional[bytes]): 32-byte Schnorr tweak; zeros if omitted.
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
 
         Raises:
             InvalidStateError: If make_current is set on applet 4.0 or
@@ -794,9 +792,8 @@ class KeyCard(CardInterface):
             digest (bytes): 32-byte hash to sign
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
 
         Raises:
             ValueError: If the digest is not 32 bytes.

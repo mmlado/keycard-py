@@ -52,3 +52,22 @@ class FailingOnce:
             raise error
         self.apdus.append(apdu)
         return self.card.send_apdu(apdu)
+
+
+def signature_template(*elements: bytes) -> bytes:
+    inner = b''.join(elements)
+    return b'\xA0\x81' + bytes([len(inner)]) + inner
+
+
+def der_integer(value: int, length: Optional[int] = None) -> bytes:
+    length = length or value.bit_length() // 8 + 1
+    return b'\x02' + bytes([length]) + value.to_bytes(length, 'big')
+
+
+def raw_signature_reply(
+    digest: bytes, nonce: int = RECOVERY_NONCES[1][1]
+) -> bytes:
+    """A raw SIGN reply by SIGNER: 0x80 with r || s || recovery ID."""
+    r, s, recovery_id = ecdsa_signature(SIGNER, digest, nonce)
+    raw = r.to_bytes(32, 'big') + s.to_bytes(32, 'big') + bytes([recovery_id])
+    return b'\x80\x41' + raw

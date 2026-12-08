@@ -3,27 +3,11 @@ from typing import Optional
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..card_interface import CardInterface
-from ..exceptions import InvalidResponseError, UnsupportedByAppletError
-from ..parsing import tlv
+from ..exceptions import UnsupportedByAppletError
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
 from ..preconditions import Need, check
 from ..secure_channel import SecureChannelVersion, channel_version
-
-
-def _ecdsa_integers(sequence: bytes) -> tuple[int, int]:
-    # The applet writes n - S into the 32 bytes S had, so a small one keeps
-    # leading zeros, which DER forbids; read the fields as plain numbers.
-    integers = tlv.parse_tlv(sequence).get(0x02, [])
-    if (
-        len(integers) != 2
-        or sum(len(value) + 2 for value in integers) != len(sequence)
-        or any(not value or value[0] & 0x80 for value in integers)
-    ):
-        raise ValueError(
-            "Expected two non-negative INTEGER fields in an ECDSA signature")
-    r, s = (int.from_bytes(value, "big") for value in integers)
-    return r, s
 
 
 def sign(
@@ -75,17 +59,17 @@ def sign(
             is the untweaked one.
 
     Returns:
-        SignatureResult: Parsed signature result, including the signature
-        (DER or raw), algorithm, and optional recovery ID or public key.
+        SignatureResult: The signature, its algorithm, the public key and,
+        for ECDSA, the recovery ID.
 
     Raises:
         ValueError: If the digest or tweak is not 32 bytes, a tweak is
-            given for ECDSA, the path is invalid, or a raw signature's
-            recovery ID gives no public key.
+            given for ECDSA, or the path is invalid.
         InvalidStateError: If a precondition above that is checked before
             sending is not met.
-        InvalidResponseError: If the card answers a Schnorr request with
-            another kind of signature.
+        InvalidResponseError: If the reply is malformed, holds another kind
+            of signature than asked for, or gives no public key or recovery
+            ID for the signature.
         APDUError: If the card returns an error (e.g., SW=0x6985).
     """
     if p1 == DerivationOption.PINLESS:
@@ -157,45 +141,4 @@ def sign(
             data=data
         )
 
-    if response.startswith(b'\xA0'):
-        outer = tlv.parse_tlv(response)
-        inner = tlv.parse_tlv(outer[0xA0][0])
-        pub = inner.get(0x80, [None])[0]
-
-        if p2 == SigningAlgorithm.SCHNORR_BIP340 and 0x88 not in inner:
-            raise InvalidResponseError(
-                "Card answered a Schnorr request without a Schnorr signature")
-        if 0x88 in inner:
-            raw = inner[0x88][0]
-            if len(raw) != 64:
-                raise ValueError("Expected 64-byte Schnorr signature (R.x||s)")
-            return SignatureResult(
-                algo=p2,
-                digest=digest,
-                r=int.from_bytes(raw[:32], "big"),
-                s=int.from_bytes(raw[32:], "big"),
-                public_key=pub
-            )
-
-        r, s = _ecdsa_integers(inner[0x30][0])
-        return SignatureResult(
-            algo=p2,
-            digest=digest,
-            r=r,
-            s=s,
-            public_key=pub
-        )
-    elif response.startswith(b'\x80'):
-        outer = tlv.parse_tlv(response)
-        raw = outer[0x80][0]
-        if len(raw) != 65:
-            raise ValueError("Expected 65-byte raw signature (r||s||recId)")
-        return SignatureResult(
-            algo=p2,
-            digest=digest,
-            r=int.from_bytes(raw[:32], "big"),
-            s=int.from_bytes(raw[32:64], "big"),
-            recovery_id=int(raw[64])
-        )
-
-    raise ValueError("Unexpected SIGN response format")
+    return SignatureResult.parse(response, digest, p2)
