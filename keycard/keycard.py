@@ -560,7 +560,7 @@ class KeyCard(CardInterface):
     def store_data(
         self,
         data: bytes,
-        slot: constants.StorageSlot = constants.StorageSlot.PUBLIC
+        slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
     ) -> None:
         """
         Stores data on the card in the specified slot.
@@ -570,10 +570,12 @@ class KeyCard(CardInterface):
         Args:
             data (bytes): The data to store (max 127 bytes, or 512 bytes for
                 NDEF from applet 3.2).
-            slot (StorageSlot): Where to store the data (PUBLIC, NDEF, CASH)
+            slot (StorageSlot | int): Where to store the data (PUBLIC, NDEF,
+                CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
-            ValueError: If the data is too long.
+            ValueError: If the slot is not a StorageSlot or one of its
+                values, or the data is too long.
         """
         commands.store_data(self, data, slot)
 
@@ -600,7 +602,7 @@ class KeyCard(CardInterface):
 
     def get_data(
         self,
-        slot: constants.StorageSlot = constants.StorageSlot.PUBLIC
+        slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
     ) -> bytes:
         """
         Gets the data on the card previously stored with the store data command
@@ -610,9 +612,12 @@ class KeyCard(CardInterface):
         Applets before 4.0 return at most the first 223 bytes.
 
         Args:
-            slot (StorageSlot): Where to retrieve the data (PUBLIC, NDEF, CASH)
+            slot (StorageSlot | int): Where to retrieve the data (PUBLIC, NDEF,
+                CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
+            ValueError: If the slot is not a StorageSlot or one of its
+                values.
             InvalidResponseError: If segmented NDEF data is malformed.
         """
         return commands.get_data(self, slot)

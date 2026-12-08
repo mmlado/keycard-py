@@ -33,9 +33,53 @@ def test_get_data_proprietary_channel(card):
     assert result == card.send_apdu.return_value
 
 
-def test_get_data_invalid_slot(card):
-    with pytest.raises(AttributeError):
-        get_data(card, slot="INVALID_SLOT")
+@pytest.mark.parametrize('slot', [0, 1, 2])
+def test_get_data_int_slot_sends_what_the_member_sends(card, slot):
+    card.state = card_state(version=(3, 2), channel=True)
+
+    get_data(card, slot=slot)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_GET_DATA,
+        p1=constants.StorageSlot(slot),
+        p2=0,
+    )
+
+
+def test_get_data_int_slot_on_the_proprietary_channel(card):
+    card.state = card_state(version=(3, 2), channel=False, pin=False)
+
+    get_data(card, slot=2)
+
+    card.send_apdu.assert_called_once_with(
+        ins=constants.INS_GET_DATA,
+        p1=constants.StorageSlot.CASH,
+        p2=0,
+        cla=constants.CLA_PROPRIETARY
+    )
+
+
+def test_get_ndef_segmented_with_int_slot(card):
+    card.state = card_state(version=(4, 0), channel=True)
+    ndef = (298).to_bytes(2, 'big') + bytes(range(256)) + bytes(42)
+    card.send_secure_apdu.side_effect = [ndef[:244], ndef[244:]]
+
+    assert get_data(card, slot=1) == ndef
+    assert card.send_secure_apdu.call_args_list == [
+        call(ins=constants.INS_GET_DATA, p1=constants.StorageSlot.NDEF, p2=0),
+        call(ins=constants.INS_GET_DATA, p1=constants.StorageSlot.NDEF, p2=61),
+    ]
+
+
+@pytest.mark.parametrize('slot', [3, -1, 256, "INVALID_SLOT", "1", None])
+def test_get_data_invalid_slot(card, slot):
+    card.state = card_state(version=(4, 0), channel=True)
+
+    with pytest.raises(ValueError):
+        get_data(card, slot=slot)
+
+    card.send_secure_apdu.assert_not_called()
+    card.send_apdu.assert_not_called()
 
 
 def test_get_ndef_segmented(card):

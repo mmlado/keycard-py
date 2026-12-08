@@ -88,3 +88,49 @@ def test_store_ndef_before_3_2_is_single_apdu(card):
         p1=constants.StorageSlot.NDEF.value,
         data=b'\x00\x03abc'
     )
+
+
+@pytest.mark.parametrize('slot', [0, 1, 2])
+def test_store_data_int_slot_sends_what_the_member_sends(card, slot):
+    card.state = card_state(version=(3, 1))
+
+    store_data(card, b'abc', slot)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_STORE_DATA,
+        p1=constants.StorageSlot(slot),
+        data=b'abc'
+    )
+
+
+def test_store_ndef_in_chunks_with_int_slot(card):
+    card.state = card_state(version=(3, 2))
+    data = bytes(range(256))[:300]
+
+    store_data(card, data, 1)
+
+    assert card.send_secure_apdu.call_args_list == [
+        call(
+            ins=constants.INS_STORE_DATA,
+            p1=constants.StorageSlot.NDEF,
+            p2=0,
+            data=data[:220]
+        ),
+        call(
+            ins=constants.INS_STORE_DATA,
+            p1=constants.StorageSlot.NDEF,
+            p2=55,
+            data=data[220:300]
+        ),
+    ]
+
+
+@pytest.mark.parametrize('slot', [3, -1, 256, 'PUBLIC', '0', None])
+@pytest.mark.parametrize('version', [(3, 1), (3, 2), (4, 0)])
+def test_store_data_invalid_slot_sends_nothing(card, slot, version):
+    card.state = card_state(version=version)
+
+    with pytest.raises(ValueError):
+        store_data(card, b'abc', slot)
+
+    card.send_secure_apdu.assert_not_called()
