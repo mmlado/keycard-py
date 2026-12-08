@@ -121,7 +121,7 @@ class V3Card:
             return self._factory_reset(p1, p2)
         if ins == 0x20:
             return self._respond(self._verify_pin(self._preprocess(apdu)))
-        if ins == 0x22:
+        if ins == 0x22 and ins not in self.replies:
             return self._respond(self._unblock_pin(self._preprocess(apdu)))
         # 3.2 masks off the derivation source bits of SIGN's P1.
         plain = ins in (0xCA, 0x14) or (ins == 0xC0 and p1 & 0x3F == 0x03)

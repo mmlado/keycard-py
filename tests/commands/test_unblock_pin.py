@@ -48,10 +48,14 @@ def test_unblock_pin_invalid_length(card, bad_input):
     '12345678901A123456',     # Non-digit in PUK
     '12345678901212345A',     # Non-digit in PIN
     'ABCDEFGHIJKL123456',     # All non-digits in PUK
+    b'12345678901A123456',
+    b'12345678901212345A',
 ])
 def test_unblock_pin_invalid_digits(card, bad_input):
     with pytest.raises(ValueError, match='must be numeric digits'):
         unblock_pin(card, bad_input)
+
+    card.send_secure_apdu.assert_not_called()
 
 
 @pytest.mark.parametrize('sw,tries_left', [

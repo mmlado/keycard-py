@@ -25,9 +25,9 @@ def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
             PIN is not blocked.
     """
     if isinstance(puk_and_pin, str):
-        if not puk_and_pin.isdigit():
-            raise ValueError("PUK and PIN must be numeric digits.")
         puk_and_pin = puk_and_pin.encode("utf-8")
+    if not puk_and_pin.isdigit():
+        raise ValueError("PUK and PIN must be numeric digits.")
 
     if len(puk_and_pin) != 18:
         raise ValueError(
