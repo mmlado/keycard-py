@@ -19,6 +19,16 @@ def test_derive_key_valid_master(card):
     )
 
 
+def test_derive_key_m_selects_the_master_key(card):
+    derive_key(card, 'm')
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=INS_DERIVE_KEY,
+        p1=DerivationSource.MASTER,
+        data=b''
+    )
+
+
 def test_derive_key_refused_on_v2_without_sending(card):
     card.state = card_state(version=(4, 0))
 

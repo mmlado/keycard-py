@@ -57,6 +57,10 @@ def test_export_key_from_the_current_key(verified_keycard):
     assert public_key('./0') == public_key("m/1'/0")
     assert public_key('./0') != public_key('m/0')
 
+    keycard.derive_key('m')
+
+    assert public_key('./0') == public_key('m/0')
+
 
 def test_export_extended_public_key(verified_keycard):
     keycard = verified_keycard

@@ -921,7 +921,7 @@ class KeyCard(CardInterface):
         """
         return commands.generate_mnemonic(self, checksum_size)
 
-    def derive_key(self, path: str = '') -> None:
+    def derive_key(self, path: str) -> None:
         """
         Set the derivation path for subsequent SIGN and EXPORT KEY commands.
         Applet 4.0 and later keep no current key: there every call names
@@ -929,7 +929,8 @@ class KeyCard(CardInterface):
 
         Args:
             path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0") or
-                        "../0/1" (parent) or "./0" (current).
+                        "../0/1" (parent) or "./0" (current). "m" makes
+                        the master key current.
 
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
