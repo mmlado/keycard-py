@@ -81,6 +81,18 @@ def test_v1_open_rejects_short_mutual_authentication(v1_card):
         open_secure_channel(v1_card)
 
 
+def test_v1_open_rejects_mutual_authentication_with_a_bad_mac(v1_card):
+    def send_raw_apdu(apdu):
+        response = card_response(apdu, bytes(32))
+        return APDUResponse(
+            bytes([response.data[0] ^ 1]) + response.data[1:], 0x9000)
+
+    v1_card.send_raw_apdu.side_effect = send_raw_apdu
+
+    with pytest.raises(InvalidResponseError, match='failed authentication'):
+        open_secure_channel(v1_card)
+
+
 @pytest.mark.parametrize('length', [0, 47, 49])
 def test_v1_open_rejects_answer_of_wrong_length(v1_card, length):
     v1_card.send_apdu.return_value = bytes(length)

@@ -93,6 +93,21 @@ def verified_v3_keycard(card):
     return keycard
 
 
+class TamperingOnce(FailingOnce):
+    """Flips a bit of the next response's MAC."""
+
+    tamper = False
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        response = super().send_apdu(apdu)
+        if not self.tamper:
+            return response
+        self.tamper = False
+        return APDUResponse(
+            bytes([response.data[0] ^ 1]) + response.data[1:],
+            response.status_word)
+
+
 def block_pin(keycard):
     assert not keycard.verify_pin('000000')
     assert not keycard.verify_pin('000000')
@@ -930,3 +945,16 @@ def test_assigning_pairing_reports_it_to_the_state():
     kc.pairing = Pairing(3, b'key')
 
     assert kc.state.pairing == Pairing(3, b'key')
+
+
+def test_v1_response_that_fails_verification_closes_the_channel():
+    transport = TamperingOnce(V3Card())
+    keycard = verified_v3_keycard(transport)
+    transport.tamper = True
+
+    with pytest.raises(InvalidResponseError, match='failed authentication'):
+        keycard.status
+
+    assert not keycard.is_secure_channel_open
+    with pytest.raises(SecureChannelNotOpenError):
+        keycard.status
