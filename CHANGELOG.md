@@ -40,6 +40,7 @@ Each of these can break code written for 0.6.0.
 ### Fixed
 
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
+- `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `ValueError` for a signature or recovery ID that gives no key
 
 ## [0.6.0] - 2026-12-06
 

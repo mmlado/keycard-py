@@ -78,7 +78,8 @@ def sign(
 
     Raises:
         ValueError: If the digest or tweak is not 32 bytes, a tweak is
-            given for ECDSA, or the path is invalid.
+            given for ECDSA, the path is invalid, or a raw signature's
+            recovery ID gives no public key.
         InvalidStateError: If a precondition above that is checked before
             sending is not met.
         InvalidResponseError: If the card answers a Schnorr request with
