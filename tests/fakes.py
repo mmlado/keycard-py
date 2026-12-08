@@ -29,12 +29,16 @@ RECOVERY_NONCES = [(0, 5), (1, 6)]
 
 
 class FailingOnce:
-    """A transport that raises its error once in place of sending."""
+    """A transport that raises its error once and keeps what it sends."""
 
     def __init__(self, card: CardTransport) -> None:
         self.card = card
         self.error: Optional[BaseException] = None
-        self.sent = 0
+        self.apdus: list[bytes] = []
+
+    @property
+    def sent(self) -> int:
+        return len(self.apdus)
 
     def connect(self) -> None:
         self.card.connect()
@@ -46,5 +50,5 @@ class FailingOnce:
         if self.error is not None:
             error, self.error = self.error, None
             raise error
-        self.sent += 1
+        self.apdus.append(apdu)
         return self.card.send_apdu(apdu)

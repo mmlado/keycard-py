@@ -45,6 +45,8 @@ def sign(
 
     Preconditions:
         - The card must be initialized
+        - A secure channel must be open, except for PINLESS, which is sent
+          unencrypted when none is open
         - PIN must be verified (unless using PINLESS)
         - PINLESS and DERIVE_AND_MAKE_CURRENT need Secure Channel V1
         - A Schnorr signature needs applet 4.0 or later
@@ -59,7 +61,7 @@ def sign(
               which has no current key, with the master key
             - DERIVE: Derive key for signing without changing current
             - DERIVE_AND_MAKE_CURRENT: Derive and load for future use
-            - PINLESS: Use pre-defined PIN-less key without SC/PIN
+            - PINLESS: Use the PIN-less path's key, without PIN or SC
             Applet 4.0 accepts only CURRENT and DERIVE from the master key.
         p2 (SigningAlgorithm): Signing algorithm. Defaults to
             ECDSA_SECP256K1. Applet 4.0 also supports SCHNORR_BIP340.
@@ -136,12 +138,24 @@ def sign(
         # 4.x has no current key; an empty path signs with the master key.
         p1 = DerivationOption.DERIVE
 
-    response = card.send_secure_apdu(
-        ins=constants.INS_SIGN,
-        p1=p1 | source,
-        p2=p2,
-        data=data
-    )
+    if (
+        p1 == DerivationOption.PINLESS and
+        not card.state.is_secure_channel_open
+    ):
+        response = card.send_apdu(
+            cla=constants.CLA_PROPRIETARY,
+            ins=constants.INS_SIGN,
+            p1=p1 | source,
+            p2=p2,
+            data=data
+        )
+    else:
+        response = card.send_secure_apdu(
+            ins=constants.INS_SIGN,
+            p1=p1 | source,
+            p2=p2,
+            data=data
+        )
 
     if response.startswith(b'\xA0'):
         outer = tlv.parse_tlv(response)
