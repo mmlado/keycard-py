@@ -28,7 +28,7 @@ def _store_ndef_chunked(card: CardInterface, data: bytes) -> None:
 def store_data(
     card: CardInterface,
     data: bytes,
-    slot: StorageSlot = StorageSlot.PUBLIC
+    slot: StorageSlot | int = StorageSlot.PUBLIC
 ) -> None:
     """
     Stores data on the card in the specified slot.
@@ -40,13 +40,17 @@ def store_data(
         card: The card session object.
         data (bytes): The data to store (max 127 bytes, or 512 bytes for
             NDEF from applet 3.2).
-        slot (StorageSlot): Where to store the data (PUBLIC, NDEF, CASH)
+        slot (StorageSlot | int): Where to store the data (PUBLIC, NDEF, CASH);
+            the int 0, 1 or 2 is read as the slot of that value.
 
     Raises:
         InvalidStateError: If the PIN is not verified or the card is not
             initialized.
-        ValueError: If the data is too long.
+        ValueError: If the slot is not a StorageSlot or one of its values, or
+            the data is too long.
     """
+    slot = StorageSlot(slot)
+
     if (
         slot == StorageSlot.NDEF
         and card.state.version >= CHUNKED_NDEF_VERSION
@@ -60,6 +64,6 @@ def store_data(
 
     card.send_secure_apdu(
         ins=INS_STORE_DATA,
-        p1=slot.value,
+        p1=slot,
         data=data
     )

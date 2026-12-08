@@ -16,14 +16,14 @@ def _send_get_data(
         check(card.state, Need.INITIALIZED)
         return card.send_secure_apdu(
             ins=constants.INS_GET_DATA,
-            p1=slot.value,
+            p1=slot,
             p2=p2
         )
 
     return card.send_apdu(
         cla=constants.CLA_PROPRIETARY,
         ins=constants.INS_GET_DATA,
-        p1=slot.value,
+        p1=slot,
         p2=p2
     )
 
@@ -50,7 +50,7 @@ def _get_ndef_segmented(card: CardInterface) -> bytes:
 @requires(Need.SELECTED)
 def get_data(
     card: CardInterface,
-    slot: constants.StorageSlot = constants.StorageSlot.PUBLIC
+    slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
 ) -> bytes:
     """
     Gets the data on the card previously stored with the store data command
@@ -65,14 +65,17 @@ def get_data(
 
     Args:
         card: The card session object.
-        slot (StorageSlot): Where to retrieve the data from (PUBLIC, NDEF,
-            CASH)
+        slot (StorageSlot | int): Where to retrieve the data from (PUBLIC,
+            NDEF, CASH); the int 0, 1 or 2 is read as the slot of that value.
 
     Raises:
         InvalidStateError: If the card is not selected, or a secure channel
             is open on a card that is not initialized.
+        ValueError: If the slot is not a StorageSlot or one of its values.
         InvalidResponseError: If segmented NDEF data is malformed.
     """
+    slot = constants.StorageSlot(slot)
+
     if (
         slot == constants.StorageSlot.NDEF and
         card.state.version >= SEGMENTED_NDEF_VERSION

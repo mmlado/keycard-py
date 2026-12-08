@@ -4,7 +4,7 @@ from os import urandom
 from .. import constants
 from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
-from ..exceptions import InvalidResponseError
+from ..exceptions import InvalidResponseError, InvalidStateError
 from ..preconditions import Need, requires
 
 
@@ -26,8 +26,9 @@ def pair(
         tuple[int, bytes]: Pairing index and derived 32-byte pairing key.
 
     Raises:
-        InvalidStateError: If the card does not use Secure Channel V1 or is
-            not initialized.
+        InvalidStateError: If the card does not use Secure Channel V1, is
+            not initialized, or has a secure channel session, open or
+            closed by a transport error; select the applet again first.
         ValueError: If the shared secret is not 32 bytes.
         APDUError: If the card returns a non-success status word.
         InvalidResponseError: If response lengths or values are unexpected.
@@ -37,6 +38,12 @@ def pair(
 
     if len(shared_secret) != 32:
         raise ValueError('Shared secret must be 32 bytes')
+
+    # A session closed by a transport error may still be open on the card.
+    if card.state.session is not None:
+        raise InvalidStateError(
+            'Pairing needs the secure channel closed: select the applet '
+            'again first')
 
     client_challenge = urandom(32)
 
