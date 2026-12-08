@@ -1,7 +1,4 @@
-import sys
 import pytest
-
-from unittest import mock
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -23,6 +20,12 @@ from keycard.exceptions import (
 )
 from keycard.parsing.keypath import KeyPath
 
+from tests.fakes import (
+    RECOVERY_NONCES,
+    SIGNER,
+    SIGNER_PUBLIC_KEY,
+    ecdsa_signature,
+)
 from tests.states import card_state
 
 SCHNORR = constants.SigningAlgorithm.SCHNORR_BIP340
@@ -50,6 +53,17 @@ def der_integer(value, length=None):
     return b'\x02' + bytes([length]) + value.to_bytes(length, 'big')
 
 
+def raw_reply(digest, nonce=RECOVERY_NONCES[1][1]):
+    r, s, recovery_id = ecdsa_signature(SIGNER, digest, nonce)
+    raw = r.to_bytes(32, 'big') + s.to_bytes(32, 'big') + bytes([recovery_id])
+    return b'\x80\x41' + raw
+
+
+def assert_signed_by_signer(result, digest):
+    assert result.public_key == SIGNER_PUBLIC_KEY
+    SIGNER.get_verifying_key().verify_digest(result.signature, digest)
+
+
 def sign_small(card, *fields):
     sequence = b''.join(fields)
     card.state = card_state(version=(4, 0))
@@ -60,46 +74,41 @@ def sign_small(card, *fields):
 
 
 def test_sign_current_key(card):
-    sign_module = sys.modules['keycard.commands.sign']
     digest = b'\xAA' * 32
-    raw = b'\x01' * 64 + b'\x1f'
-    encoded = b'\x80' + bytes([len(raw)]) + raw
-    card.send_secure_apdu.return_value = encoded
+    card.send_secure_apdu.return_value = raw_reply(digest)
     card.state = card_state(version=(3, 2))
-    with mock.patch.object(sign_module, "SignatureResult"):
-        sign(card, digest)
 
-        card.send_secure_apdu.assert_called_once_with(
-            ins=constants.INS_SIGN,
-            p1=constants.DerivationOption.CURRENT,
-            p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
-            data=digest,
-        )
+    result = sign(card, digest)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_SIGN,
+        p1=constants.DerivationOption.CURRENT,
+        p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
+        data=digest,
+    )
+    assert_signed_by_signer(result, digest)
 
 
 def test_sign_with_derivation_path(card):
-    sign_module = sys.modules['keycard.commands.sign']
     digest = bytes(32)
-    raw = bytes(65)
-    encoded = b'\x80' + bytes([len(raw)]) + raw
-    card.send_secure_apdu.return_value = encoded
+    card.send_secure_apdu.return_value = raw_reply(digest)
     key_path = KeyPath("m/44'/60'/0'/0/0")
     expected_data = digest + key_path.data
 
-    with mock.patch.object(sign_module, "SignatureResult"):
-        sign(
-            card,
-            digest,
-            p1=constants.DerivationOption.DERIVE,
-            derivation_path=key_path.to_string()
-        )
+    result = sign(
+        card,
+        digest,
+        p1=constants.DerivationOption.DERIVE,
+        derivation_path=key_path.to_string()
+    )
 
-        card.send_secure_apdu.assert_called_once_with(
-            ins=constants.INS_SIGN,
-            p1=constants.DerivationOption.DERIVE,
-            p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
-            data=expected_data,
-        )
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_SIGN,
+        p1=constants.DerivationOption.DERIVE,
+        p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
+        data=expected_data,
+    )
+    assert_signed_by_signer(result, digest)
 
 
 def test_sign_requires_pin(card):
@@ -150,13 +159,11 @@ def test_sign_raw_signature_wrong_length(card):
 
 
 def test_sign_current_key_on_v2_uses_master_key(card):
-    sign_module = sys.modules['keycard.commands.sign']
     digest = b'\xAA' * 32
     card.state = card_state(version=(4, 0))
-    card.send_secure_apdu.return_value = b'\x80\x41' + bytes(65)
+    card.send_secure_apdu.return_value = raw_reply(digest)
 
-    with mock.patch.object(sign_module, "SignatureResult"):
-        sign(card, digest)
+    result = sign(card, digest)
 
     card.send_secure_apdu.assert_called_once_with(
         ins=constants.INS_SIGN,
@@ -164,20 +171,19 @@ def test_sign_current_key_on_v2_uses_master_key(card):
         p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
         data=digest,
     )
+    assert_signed_by_signer(result, digest)
 
 
 def test_sign_master_path_sends_empty_path(card):
-    sign_module = sys.modules['keycard.commands.sign']
     digest = b'\xAA' * 32
-    card.send_secure_apdu.return_value = b'\x80\x41' + bytes(65)
+    card.send_secure_apdu.return_value = raw_reply(digest)
 
-    with mock.patch.object(sign_module, "SignatureResult"):
-        sign(
-            card,
-            digest,
-            p1=constants.DerivationOption.DERIVE,
-            derivation_path='m'
-        )
+    result = sign(
+        card,
+        digest,
+        p1=constants.DerivationOption.DERIVE,
+        derivation_path='m'
+    )
 
     card.send_secure_apdu.assert_called_once_with(
         ins=constants.INS_SIGN,
@@ -185,6 +191,27 @@ def test_sign_master_path_sends_empty_path(card):
         p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
         data=digest,
     )
+    assert_signed_by_signer(result, digest)
+
+
+@pytest.mark.parametrize('recovery_id, nonce', RECOVERY_NONCES)
+def test_sign_raw_signature(card, recovery_id, nonce):
+    digest = b'\x42' * 32
+    reply = raw_reply(digest, nonce)
+    card.send_secure_apdu.return_value = reply
+
+    result = sign(card, digest)
+
+    assert result.recovery_id == recovery_id
+    assert result.signature == reply[2:66]
+    assert_signed_by_signer(result, digest)
+
+
+def test_sign_raw_signature_without_key(card):
+    card.send_secure_apdu.return_value = b'\x80\x41' + bytes(65)
+
+    with pytest.raises(ValueError, match="No public key"):
+        sign(card, b'\x42' * 32)
 
 
 def test_sign_ecdsa_v2_template(card):
