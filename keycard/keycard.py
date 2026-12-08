@@ -15,6 +15,7 @@ from .exceptions import (
     WrongPUKError,
 )
 from .parsing.application_info import ApplicationInfo
+from .parsing.application_status import ApplicationStatus
 from .parsing.exported_key import ExportedKey
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
@@ -398,24 +399,23 @@ class KeyCard(CardInterface):
         return True
 
     @property
-    def status(self) -> dict[str, int | bool] | list[int]:
+    def status(self) -> ApplicationStatus:
         '''
         Retrieves the application status using the secure session.
 
         Returns:
-            dict: A dictionary with:
-                - pin_retry_count (int)
-                - puk_retry_count (int)
-                - has_master_key (bool): whether a key is loaded; whether
-                  the card is initialized is ``is_initialized``
+            ApplicationStatus: The PIN and PUK tries left, and whether a key
+                is loaded; whether the card is initialized is
+                ``is_initialized``.
 
         Raises:
             InvalidStateError: If the secure session is not open.
+            InvalidResponseError: If the reply is malformed.
         '''
         return commands.get_status(self)
 
     @property
-    def get_key_path(self) -> dict[str, int | bool] | list[int]:
+    def get_key_path(self) -> list[int]:
         '''
         Returns the current key derivation path from the card. Applet 4.0
         and later keep no current key, so this raises InvalidStateError
@@ -736,9 +736,8 @@ class KeyCard(CardInterface):
             tweak (Optional[bytes]): 32-byte Schnorr tweak; zeros if omitted.
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
         """
         return commands.sign(
             self, digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
@@ -765,9 +764,8 @@ class KeyCard(CardInterface):
             tweak (Optional[bytes]): 32-byte Schnorr tweak; zeros if omitted.
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
 
         Raises:
             InvalidStateError: If make_current is set on applet 4.0 or
@@ -794,9 +792,8 @@ class KeyCard(CardInterface):
             digest (bytes): 32-byte hash to sign
 
         Returns:
-            SignatureResult: Parsed signature result, including the signature
-                (DER or raw), algorithm, and optional recovery ID or
-                public key.
+            SignatureResult: The signature, its algorithm, the public key
+                and, for ECDSA, the recovery ID.
 
         Raises:
             ValueError: If the digest is not 32 bytes.

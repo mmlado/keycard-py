@@ -8,49 +8,85 @@ from ecdsa import VerifyingKey, util, SECP256k1
 from ecdsa.numbertheory import SquareRootError
 
 from ..constants import SigningAlgorithm
+from ..exceptions import InvalidResponseError
+from .tlv import Template
 
 
 @dataclass
 class SignatureResult:
+    """
+    A signature from SIGN and the public key that verifies it.
+
+    Attributes:
+        algo (SigningAlgorithm): The algorithm asked for.
+        r (bytes): r, or R.x for Schnorr, 32 bytes.
+        s (bytes): s, 32 bytes.
+        public_key (bytes): The signing key, uncompressed.
+        recovery_id (Optional[int]): The y parity of R for ECDSA; None for
+            Schnorr.
+    """
     algo: SigningAlgorithm
     r: bytes
     s: bytes
+    public_key: bytes
     recovery_id: Optional[int] = None
-    public_key: Optional[bytes] = None
 
-    def __init__(
-        self,
+    @classmethod
+    def parse(
+        cls,
+        data: bytes,
         digest: bytes,
-        algo: SigningAlgorithm,
-        r: int,
-        s: int,
-        recovery_id: Optional[int] = None,
-        public_key: Optional[bytes] = None
-    ) -> None:
-        self.algo = algo
-        self.r = r.to_bytes(32, 'big')
-        self.s = s.to_bytes(32, 'big')
+        algo: SigningAlgorithm
+    ) -> 'SignatureResult':
+        """
+        Reads a SIGN reply: the 0xA0 template, or a raw 0x80 r || s ||
+        recovery ID.
+
+        Args:
+            data (bytes): The reply.
+            digest (bytes): The digest that was signed.
+            algo (SigningAlgorithm): The algorithm asked for.
+
+        Raises:
+            InvalidResponseError: If the reply is malformed, holds another
+                kind of signature than asked for, or gives no public key or
+                recovery ID for the signature.
+        """
+        reply = Template(data)
+        if data[:1] == b'\x80':
+            if algo == SigningAlgorithm.SCHNORR_BIP340:
+                raise InvalidResponseError(
+                    'Card answered a Schnorr request without a Schnorr '
+                    'signature')
+            raw = reply.require(0x80, length=65)
+            r, s, recovery_id = raw[:32], raw[32:64], raw[64]
+            public_keys = _recover(r, s, digest)
+            if recovery_id >= len(public_keys):
+                raise InvalidResponseError(
+                    f'No public key for recovery ID {recovery_id}')
+            return cls(algo, r, s, public_keys[recovery_id], recovery_id)
+
+        template = reply.template(0xA0)
+        schnorr = template.get(0x88, length=64)
         if algo == SigningAlgorithm.SCHNORR_BIP340:
-            if public_key is None:
-                raise ValueError("Public key not returned from card")
-            self.public_key = public_key
-            self.recovery_id = None
-            return
+            if schnorr is None:
+                raise InvalidResponseError(
+                    'Card answered a Schnorr request without a Schnorr '
+                    'signature')
+            public_key = template.require(0x80)
+            return cls(algo, schnorr[:32], schnorr[32:], public_key)
+        if schnorr is not None:
+            raise InvalidResponseError(
+                'Card answered a request for another algorithm with a '
+                'Schnorr signature')
 
-        if public_key is None and recovery_id is None:
-            raise ValueError(
-                "Public key and recovery id not returned from card")
-
-        if public_key is None:
-            self.recovery_id = recovery_id
-            self.public_key = self._recover_public_key(digest)
-        else:
-            self.public_key = public_key
-            self.recovery_id = (
-                recovery_id
-                if recovery_id is not None
-                else self._recover_v(digest)
-            )
+        r, s = _ecdsa_fields(template.require(0x30))
+        public_key = template.require(0x80)
+        public_keys = _recover(r, s, digest)
+        if public_key not in public_keys:
+            raise InvalidResponseError(
+                'Signature does not verify with the public key in the reply')
+        return cls(algo, r, s, public_key, public_keys.index(public_key))
 
     @property
     def signature(self) -> bytes:
@@ -63,41 +99,37 @@ class SignatureResult:
             int.from_bytes(self.s, 'big'),
         )
 
-    def _recover_public_key(self, digest: bytes) -> bytes:
-        if self.recovery_id is None:
-            raise ValueError("Recovery ID is required for public key recovery")
 
-        no_key = ValueError(
-            f"No public key for recovery ID {self.recovery_id}")
-        r = int.from_bytes(self.r, 'big')
-        s = int.from_bytes(self.s, 'big')
-        if not (0 < r < SECP256k1.order and 0 < s < SECP256k1.order):
-            raise no_key
-        try:
-            # Candidate i is the key whose R has y parity i.
-            public_keys = VerifyingKey.from_public_key_recovery_with_digest(
-                self.signature_der,
-                digest,
-                SECP256k1,
-                sigdecode=util.sigdecode_der)
-        except SquareRootError as e:
-            raise no_key from e
-        if not 0 <= self.recovery_id < len(public_keys):
-            raise no_key
-        public_key: bytes = public_keys[self.recovery_id].to_string()
-        return b'\x04' + public_key
+def _ecdsa_fields(sequence: bytes) -> tuple[bytes, bytes]:
+    # The applet writes n - S into the 32 bytes S had, so a small one keeps
+    # leading zeros, which DER forbids; read the fields as plain numbers.
+    integers = Template(sequence).all(0x02)
+    if (
+        len(integers) != 2
+        or sum(len(value) + 2 for value in integers) != len(sequence)
+        or any(not value or value[0] & 0x80 for value in integers)
+    ):
+        raise InvalidResponseError(
+            'Expected two non-negative INTEGER fields in an ECDSA signature')
+    r, s = (int.from_bytes(value, 'big') for value in integers)
+    if r >= 2 ** 256 or s >= 2 ** 256:
+        raise InvalidResponseError('ECDSA signature field over 32 bytes')
+    return r.to_bytes(32, 'big'), s.to_bytes(32, 'big')
 
-    def _recover_v(self, digest: bytes) -> int:
-        if self.public_key is None:
-            raise ValueError("Public key is required for recovery ID")
 
-        public_keys = VerifyingKey.from_public_key_recovery_with_digest(
-            self.signature, digest, SECP256k1)
-
-        index = 0
-        for public_key in public_keys:
-            if self.public_key[1:] == public_key.to_string():
-                return index
-            index += 1
-
-        raise RuntimeError("Recovery ID not found")
+def _recover(r: bytes, s: bytes, digest: bytes) -> list[bytes]:
+    """The public keys that verify r and s; key i has R with y parity i."""
+    order = SECP256k1.order
+    r_value, s_value = int.from_bytes(r, 'big'), int.from_bytes(s, 'big')
+    if not (0 < r_value < order and 0 < s_value < order):
+        return []
+    try:
+        keys = VerifyingKey.from_public_key_recovery_with_digest(
+            encode_dss_signature(r_value, s_value),
+            digest,
+            SECP256k1,
+            sigdecode=util.sigdecode_der)
+    # ecdsa raises TypeError when a candidate key is the point at infinity.
+    except (SquareRootError, TypeError):
+        return []
+    return [b'\x04' + key.to_string() for key in keys]

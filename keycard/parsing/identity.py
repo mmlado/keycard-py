@@ -1,6 +1,6 @@
 from ..exceptions import InvalidResponseError
-from ..parsing.tlv import parse_tlv
 from .certificate import IdentityCertificate
+from .tlv import Template
 
 
 def parse(challenge: bytes, data: bytes) -> bytes:
@@ -20,12 +20,12 @@ def parse(challenge: bytes, data: bytes) -> bytes:
         InvalidResponseError: If the response is malformed or the signature
             does not verify.
     """
-    try:
-        inner = parse_tlv(parse_tlv(data)[0xA0][0])
-        certificate = IdentityCertificate.parse(inner[0x8A][0])
-        signature = inner[0x30][0]
-    except IndexError as e:
-        raise InvalidResponseError('Malformed identity response') from e
+    template = Template(data).template(0xA0)
+    certificate = IdentityCertificate.parse(template.require(0x8A))
+    signature = template.require(0x30)
+    if len(signature) > 0x7F:
+        raise InvalidResponseError(
+            'Identity signature is longer than an ECDSA signature')
 
     certificate.verify(
         challenge, b'\x30' + bytes([len(signature)]) + signature)

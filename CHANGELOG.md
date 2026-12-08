@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature before applet 4.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
 - `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
+- `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
 
 ### Changed
 
@@ -36,6 +37,10 @@ Each of these can break code written for 0.6.0.
 - `generate_key` needs a verified PIN and raises `PINNotVerifiedError` before sending without one
 - `NotSelectedError` and `NotInitializedError` are now `InvalidStateError`s, so `except InvalidStateError` catches them
 - A need a command checks before sending raises the subclass of `InvalidStateError` for its rule: `NotSelectedError`, `NotInitializedError`, `SecureChannelNotOpenError`, `PINNotVerifiedError` or `UnsupportedByAppletError`; `KeyCard.send_secure_apdu` raises `SecureChannelNotOpenError` without an open channel. Opening a Secure Channel V1 channel without a Pairing still raises `InvalidStateError` itself
+- `SignatureResult` is a plain dataclass whose constructor takes `algo`, `r` and `s` as 32 bytes each, `public_key` and `recovery_id`, where it took the digest and `r` and `s` as ints and recovered the key itself; `SignatureResult.parse` reads a SIGN reply
+- `sign` raises `InvalidResponseError` for a malformed reply, a signature that gives no public key or recovery ID, or a Schnorr signature for another algorithm, where it raised `ValueError`, `IndexError` or `RuntimeError`
+- `export_key` and `export_extended_public_key` raise `InvalidResponseError` for a reply without its 0xA1 template, where they raised `ValueError`; `ExportedKey.parse` and `LeeKeys.parse` read the EXPORT KEY and EXPORT LEE replies
+- `KeyCard.status` and `keycard.commands.get_status` return an `ApplicationStatus` with `pin_retry_count`, `puk_retry_count` and `has_master_key` in place of a dict, so `status['pin_retry_count']` becomes `status.pin_retry_count`; a malformed status reply raises `InvalidResponseError`, where it raised `ValueError` or `IndexError`
 
 ### Fixed
 
@@ -45,7 +50,7 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.unblock_pin` sent a PUK or PIN that was not all digits, and `keycard.commands.unblock_pin` checked the digits only of a `str`; both now raise `ValueError` before sending when the PUK or PIN holds anything but the digits 0 to 9
 - `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
 - `pair` with a secure channel open on a Secure Channel V1 card raised `InvalidResponseError` and left the channel out of step, so the next secured command failed with 6F05; it now raises `InvalidStateError` without sending until the applet is selected again, also after a transport error closed the session, and the channel keeps working
-- `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `ValueError` for a signature or recovery ID that gives no key
+- `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `InvalidResponseError` for a signature or recovery ID that gives no key
 - A Secure Channel V1 response that was too short, failed its MAC or had no status word raised `ValueError` and left the channel open; it now raises `InvalidResponseError` and closes the channel, as Secure Channel V2 does, so a command that needs the channel raises `SecureChannelNotOpenError` until one is opened again
 
 ## [0.6.0] - 2026-12-06
