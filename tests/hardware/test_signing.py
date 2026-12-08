@@ -152,6 +152,24 @@ def test_sign_schnorr(verified_keycard):
     assert not bip340_verify(x, DIGEST, tweaked.signature)
 
 
+def test_sign_pinless_without_a_channel(verified_keycard):
+    keycard = verified_keycard
+    if is_v2(keycard):
+        pytest.skip('applet 3.x only')
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+    path = "m/44'/60'/0'/0/0"
+    keycard.set_pinless_path(path)
+    public_key = keycard.export_key(
+        DerivationOption.DERIVE, public_only=True, keypath=path).public_key
+
+    keycard.select()
+    assert not keycard.is_secure_channel_open
+    result = keycard.sign_pinless(DIGEST)
+
+    assert result.public_key == public_key
+    verify_ecdsa(result)
+
+
 def test_v2_rejects_removed_derivation_options(verified_keycard):
     keycard = verified_keycard
     if not is_v2(keycard):

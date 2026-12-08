@@ -40,6 +40,7 @@ Each of these can break code written for 0.6.0.
 ### Fixed
 
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
+- `sign_pinless` and `keycard.commands.sign` with `PINLESS` raised `SecureChannelNotOpenError` when no secure channel was open, although applet 3.x signs PIN-less without one; they now send SIGN unencrypted when no channel is open, and through the channel when one is
 
 ## [0.6.0] - 2026-12-06
 

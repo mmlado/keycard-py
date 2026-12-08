@@ -110,6 +110,44 @@ def test_sign_requires_pin(card):
         sign(card, digest)
 
 
+def small_signature_reply():
+    sequence = der_integer(SMALL_R) + der_integer(SMALL_S)
+    return signature_template(
+        b'\x80\x41' + SMALL_PUBLIC_KEY,
+        b'\x30' + bytes([len(sequence)]) + sequence)
+
+
+def test_sign_pinless_without_a_channel_is_sent_plain(card):
+    card.state = card_state(channel=False, pin=False)
+    card.send_apdu.return_value = small_signature_reply()
+
+    result = sign(card, SMALL_DIGEST, constants.DerivationOption.PINLESS)
+
+    card.send_apdu.assert_called_once_with(
+        cla=constants.CLA_PROPRIETARY,
+        ins=constants.INS_SIGN,
+        p1=constants.DerivationOption.PINLESS,
+        p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
+        data=SMALL_DIGEST)
+    card.send_secure_apdu.assert_not_called()
+    assert result.public_key == SMALL_PUBLIC_KEY
+
+
+def test_sign_pinless_with_a_channel_open_goes_through_it(card):
+    card.state = card_state(pin=False)
+    card.send_secure_apdu.return_value = small_signature_reply()
+
+    result = sign(card, SMALL_DIGEST, constants.DerivationOption.PINLESS)
+
+    card.send_secure_apdu.assert_called_once_with(
+        ins=constants.INS_SIGN,
+        p1=constants.DerivationOption.PINLESS,
+        p2=constants.SigningAlgorithm.ECDSA_SECP256K1,
+        data=SMALL_DIGEST)
+    card.send_apdu.assert_not_called()
+    assert result.public_key == SMALL_PUBLIC_KEY
+
+
 def test_sign_short_digest(card):
     short_digest = b'\xDD' * 10
 

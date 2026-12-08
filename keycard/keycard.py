@@ -775,8 +775,9 @@ class KeyCard(CardInterface):
     ) -> SignatureResult:
         """
         Sign using the predefined PIN-less path.
-        Does not require secure channel or PIN. Applet 4.0 and later have
-        no PIN-less path.
+        Does not require a PIN or a secure channel: with none open, SIGN is
+        sent unencrypted; with one open, through it. Applet 4.0 and later
+        have no PIN-less path.
 
         Args:
             digest (bytes): 32-byte hash to sign
@@ -787,8 +788,10 @@ class KeyCard(CardInterface):
                 public key.
 
         Raises:
-            APDUError: if no PIN-less path is set
-            InvalidStateError: If the card does not use Secure Channel V1.
+            ValueError: If the digest is not 32 bytes.
+            APDUError: If no PIN-less path is set.
+            InvalidStateError: If the card does not use Secure Channel V1
+                or is not initialized.
         """
         return commands.sign(self, digest, DerivationOption.PINLESS)
 

@@ -726,6 +726,60 @@ def test_sign_schnorr_is_refused_on_applet_3():
     assert len(card.inner_apdus) == sent
 
 
+PINLESS_SIGN = bytes([0x80, 0xC0, 0x03, 0x00, len(DIGEST)]) + DIGEST
+
+
+def test_sign_pinless_without_a_channel_sends_sign_plain():
+    card = V3Card()
+    transport = FailingOnce(card)
+    kc = selected_v3_keycard(transport)
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+    sent = len(transport.apdus)
+
+    result = kc.sign_pinless(DIGEST)
+
+    assert transport.apdus[sent:] == [PINLESS_SIGN]
+    assert result.public_key == SIGNING_PUBLIC_KEY
+    SIGNING_KEY.public_key().verify(
+        result.signature_der, DIGEST, ec.ECDSA(Prehashed(hashes.SHA256())))
+
+
+def test_sign_pinless_with_a_channel_open_goes_through_it():
+    card = V3Card()
+    transport = FailingOnce(card)
+    kc = v3_keycard(transport)
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+    sent = len(transport.apdus)
+
+    result = kc.sign_pinless(DIGEST)
+
+    assert card.inner_apdus[-1] == PINLESS_SIGN
+    assert len(transport.apdus) == sent + 1
+    assert transport.apdus[-1] != PINLESS_SIGN
+    assert result.public_key == SIGNING_PUBLIC_KEY
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.sign(DIGEST),
+    lambda kc: kc.sign_with_path(DIGEST, PATH),
+    lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
+], ids=['current', 'with_path', 'with_path-make_current'])
+def test_sign_other_than_pinless_needs_the_channel(call):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        kc.get_data()
+    sent = transport.sent
+
+    with pytest.raises(SecureChannelNotOpenError):
+        call(kc)
+
+    assert transport.sent == sent
+
+
 PRIVATE_KEY = (1).to_bytes(32, 'big')
 CHAIN_CODE = bytes(range(32))
 
