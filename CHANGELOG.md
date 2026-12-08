@@ -40,6 +40,7 @@ Each of these can break code written for 0.6.0.
 - `SignatureResult` is a plain dataclass whose constructor takes `algo`, `r` and `s` as 32 bytes each, `public_key` and `recovery_id`, where it took the digest and `r` and `s` as ints and recovered the key itself; `SignatureResult.parse` reads a SIGN reply
 - `sign` raises `InvalidResponseError` for a malformed reply, a signature that gives no public key or recovery ID, or a Schnorr signature for another algorithm, where it raised `ValueError`, `IndexError` or `RuntimeError`
 - `export_key` and `export_extended_public_key` raise `InvalidResponseError` for a reply without its 0xA1 template, where they raised `ValueError`; `ExportedKey.parse` and `LeeKeys.parse` read the EXPORT KEY and EXPORT LEE replies
+- `KeyCard.status` and `keycard.commands.get_status` return an `ApplicationStatus` with `pin_retry_count`, `puk_retry_count` and `has_master_key` in place of a dict, so `status['pin_retry_count']` becomes `status.pin_retry_count`; a malformed status reply raises `InvalidResponseError`, where it raised `ValueError` or `IndexError`
 
 ### Fixed
 

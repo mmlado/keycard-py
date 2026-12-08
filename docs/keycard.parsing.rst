@@ -12,6 +12,14 @@ keycard.parsing.application\_info module
    :show-inheritance:
    :undoc-members:
 
+keycard.parsing.application\_status module
+------------------------------------------
+
+.. automodule:: keycard.parsing.application_status
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 keycard.parsing.capabilities module
 -----------------------------------
 

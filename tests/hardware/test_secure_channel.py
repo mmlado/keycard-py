@@ -29,7 +29,7 @@ def test_open_secure_channel_v2_and_read_status(keycard):
     assert keycard.is_secure_channel_open
     if keycard.is_initialized:
         status = keycard.status
-        assert status['pin_retry_count'] == (
+        assert status.pin_retry_count == (
             keycard.state.application_info.pin_retries)
 
 
@@ -77,8 +77,8 @@ def test_reset_init_and_verify_pin(reset_keycard):
     assert keycard.is_secure_channel_open
     assert keycard.verify_pin(PIN)
     status = keycard.status
-    assert status['pin_retry_count'] == 5
-    assert status['puk_retry_count'] == 10
+    assert status.pin_retry_count == 5
+    assert status.puk_retry_count == 10
 
     assert keycard.verify_pin('000000') is False
     assert not keycard.is_pin_verified

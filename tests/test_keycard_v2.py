@@ -175,7 +175,7 @@ def test_commands_after_init_use_the_channel():
 
     assert keycard.verify_pin(PIN) is True
     assert keycard.verify_pin('000000') is False
-    assert keycard.status['pin_retry_count'] == 3
+    assert keycard.status.pin_retry_count == 3
     assert card.counter == 4
 
 
@@ -299,7 +299,7 @@ def test_open_secure_channel_after_transport_error():
 
     keycard.open_secure_channel()
 
-    assert keycard.status['pin_retry_count'] == 3
+    assert keycard.status.pin_retry_count == 3
 
 
 def test_select_closes_the_channel():

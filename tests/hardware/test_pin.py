@@ -9,7 +9,7 @@ pytestmark = [pytest.mark.card, pytest.mark.destructive]
 
 def test_unblock_pin_leaves_the_pin_verified(verified_keycard):
     keycard = verified_keycard
-    for _ in range(keycard.status['pin_retry_count'] - 1):
+    for _ in range(keycard.status.pin_retry_count - 1):
         assert not keycard.verify_pin('000000')
     with pytest.raises(PINBlockedError):
         keycard.verify_pin('000000')
@@ -25,7 +25,7 @@ def test_tries_left_after_a_wrong_pin_and_a_wrong_puk(verified_keycard):
     status = keycard.status
     assert keycard.pin_tries_left is None
 
-    for tries_left in reversed(range(1, status['pin_retry_count'])):
+    for tries_left in reversed(range(1, status.pin_retry_count)):
         assert not keycard.verify_pin('000000')
         assert keycard.pin_tries_left == tries_left
     with pytest.raises(PINBlockedError):
@@ -36,8 +36,8 @@ def test_tries_left_after_a_wrong_pin_and_a_wrong_puk(verified_keycard):
 
     with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', PIN)
-    assert keycard.puk_tries_left == status['puk_retry_count'] - 1
+    assert keycard.puk_tries_left == status.puk_retry_count - 1
     keycard.unblock_pin(PUK, PIN)
 
     assert (keycard.pin_tries_left, keycard.puk_tries_left) == (None, None)
-    assert keycard.status['puk_retry_count'] == status['puk_retry_count']
+    assert keycard.status.puk_retry_count == status.puk_retry_count

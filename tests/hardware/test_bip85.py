@@ -33,7 +33,7 @@ def test_export_bip85(bip85_keycard):
         with pytest.raises(APDUError) as excinfo:
             keycard.export_bip85(PATH, 64)
         assert excinfo.value.sw == 0x6D00
-        assert keycard.status['pin_retry_count'] > 0
+        assert keycard.status.pin_retry_count > 0
         return
 
     assert keycard.export_bip85(PATH, 64) == ENTROPY

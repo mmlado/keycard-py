@@ -9,10 +9,9 @@ def test_get_application_status(card):
 
     result = get_status(card)
 
-    assert result['pin_retry_count'] == 3
-    assert result['puk_retry_count'] == 2
-    assert result['has_master_key'] is True
-    assert 'initialized' not in result
+    assert result.pin_retry_count == 3
+    assert result.puk_retry_count == 2
+    assert result.has_master_key is True
 
 
 @pytest.mark.parametrize('boolean,expected', [('FF', True), ('00', False)])
@@ -20,7 +19,7 @@ def test_status_tells_whether_a_key_is_loaded(card, boolean, expected):
     card.send_secure_apdu.return_value = bytes.fromhex(
         'A3090201030201050101' + boolean)
 
-    assert get_status(card)['has_master_key'] is expected
+    assert get_status(card).has_master_key is expected
 
 
 def test_get_key_path_status(card):
