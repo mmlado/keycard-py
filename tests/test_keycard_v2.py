@@ -62,7 +62,8 @@ LOAD_KEY_ARGS = {
 
 
 def keycard_in_lee_mode(card, lee_mode, transport=None):
-    for ins in (constants.INS_LOAD_KEY, constants.INS_GENERATE_KEY, 0xD3):
+    for ins in (constants.INS_LOAD_KEY, constants.INS_GENERATE_KEY,
+                constants.INS_REMOVE_KEY):
         card.replies[ins] = (b'', 0x9000)
     keycard = keycard_for(transport or card)
     keycard.init(PIN, PUK)
@@ -111,7 +112,7 @@ def test_key_change_leaves_lee_mode(method):
 
 @pytest.mark.parametrize('method,ins', [
     ('generate_key', constants.INS_GENERATE_KEY),
-    ('remove_key', 0xD3),
+    ('remove_key', constants.INS_REMOVE_KEY),
 ])
 def test_refused_key_change_keeps_lee_mode(method, ins):
     card = V4Card()
