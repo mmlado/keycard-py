@@ -16,6 +16,9 @@ class SimulatorTransport:
         self.socket = socket.create_connection((host, int(port)))
         self.answers = self.socket.makefile('rb')
 
+    def connect(self) -> None:
+        pass
+
     def send_apdu(self, apdu: bytes) -> APDUResponse:
         self.socket.sendall(struct.pack('>I', len(apdu)) + apdu)
         length, = struct.unpack('>I', self.answers.read(4))

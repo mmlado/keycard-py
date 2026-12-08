@@ -1,4 +1,6 @@
 from types import TracebackType
+from typing import Protocol
+
 from smartcard.Exceptions import CardConnectionException
 from smartcard.System import readers
 from smartcard.pcsc.PCSCReader import PCSCReader
@@ -11,6 +13,26 @@ from smartcard.scard import (
 
 from .apdu import APDUResponse
 from .exceptions import CardInUseError, TransportError
+
+
+class CardTransport(Protocol):
+    '''
+    The link that carries APDUs between the client and one card, such as a
+    PC/SC reader or a card simulator. When send_apdu raises, the card may or
+    may not have run the command.
+    '''
+
+    def connect(self) -> None:
+        '''Opens the link to the card.'''
+        ...
+
+    def disconnect(self) -> None:
+        '''Closes the link to the card.'''
+        ...
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        '''Sends one command APDU and returns the card's response.'''
+        ...
 
 
 class Transport:
@@ -85,4 +107,4 @@ class Transport:
         response, sw1, sw2 = self.connection.transmit(apdu_list)
 
         sw = (sw1 << 8) | sw2
-        return APDUResponse(response, sw)
+        return APDUResponse(bytes(response), sw)

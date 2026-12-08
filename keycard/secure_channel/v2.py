@@ -6,13 +6,14 @@ from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .. import constants
-from ..apdu import APDUResponse
+from ..apdu import APDUResponse, command
 from ..exceptions import APDUError, InvalidResponseError, InvalidStateError
 from .base import SecureChannelVersion
 
 PROTOCOL_LABEL = b'sc_v2_ccm'
 NONCE_SIZE = 13
 TAG_SIZE = 8
+COMMAND_HEADER_LENGTH = 5
 MAX_COMMAND_PLAINTEXT = 247
 SW_SECURE_CHANNEL_FAILURE = 0x6982
 
@@ -93,21 +94,18 @@ class SecureChannelV2:
         if not self._open:
             raise InvalidStateError('Secure channel is closed')
 
-        inner = bytes([
-            constants.CLA_PROPRIETARY, ins, p1, p2, len(data)]) + data
-        if len(inner) > MAX_COMMAND_PLAINTEXT:
+        inner_length = COMMAND_HEADER_LENGTH + len(data)
+        if inner_length > MAX_COMMAND_PLAINTEXT:
             raise ValueError(
-                f'Command too long for Secure Channel V2: {len(inner)} '
+                f'Command too long for Secure Channel V2: {inner_length} '
                 f'bytes, maximum {MAX_COMMAND_PLAINTEXT}')
 
+        inner = command(constants.CLA_PROPRIETARY, ins, p1, p2, data)
+
         payload = self._h2c.encrypt(self._nonce(), inner, None)
-        return bytes([
-            constants.CLA_PROPRIETARY,
-            constants.INS_SECURED_APDU,
-            0x00,
-            0x00,
-            len(payload),
-        ]) + payload
+        return command(
+            constants.CLA_PROPRIETARY, constants.INS_SECURED_APDU,
+            0x00, 0x00, payload)
 
     def unwrap(self, response: APDUResponse) -> bytes:
         """
@@ -128,7 +126,7 @@ class SecureChannelV2:
 
         try:
             plaintext = self._c2h.decrypt(
-                self._nonce(), bytes(response.data), None)
+                self._nonce(), response.data, None)
         except InvalidTag as e:
             self.close()
             raise InvalidResponseError(

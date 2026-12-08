@@ -16,8 +16,7 @@ def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
     through the secure channel when one is open.
 
     Args:
-        transport: An instance of the Transport class to communicate with
-            the card.
+        card: The card interface.
         challenge (bytes): A challenge (nonce or data) to send to the card.
             If None, a random 32-byte challenge is generated.
 

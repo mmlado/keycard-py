@@ -6,7 +6,7 @@ from typing import Optional
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .. import constants
-from ..apdu import APDUResponse
+from ..apdu import APDUResponse, command
 from ..crypto.ecdh import ecdh_shared_secret, generate_key_pair
 from ..exceptions import APDUError
 from .base import SecureChannelVersion
@@ -154,10 +154,13 @@ class SecureChannelV1:
 
         Returns:
             bytes: The complete command APDU.
+
+        Raises:
+            ValueError: If the protected command is longer than 255 bytes.
         """
         cla = constants.CLA_PROPRIETARY
         payload = self.wrap_apdu(cla=cla, ins=ins, p1=p1, p2=p2, data=data)
-        return bytes([cla, ins, p1, p2, len(payload)]) + payload
+        return command(cla, ins, p1, p2, payload)
 
     def unwrap(self, response: APDUResponse) -> bytes:
         """
@@ -242,12 +245,12 @@ class SecureChannelV1:
         if len(response.data) < 18:
             raise ValueError("Invalid secure response length")
 
-        received_mac = bytes(response.data[:16])
-        encrypted = bytes(response.data[16:])
+        received_mac = response.data[:16]
+        encrypted = response.data[16:]
 
         # The card MACs only the low byte; a full response is 256 bytes.
         lr = len(response.data) & 0xFF
-        mac_input = bytes([lr]) + bytes(15) + bytes(encrypted)
+        mac_input = bytes([lr]) + bytes(15) + encrypted
         expected_mac = cbc_mac(self.mac_key, mac_input)
         if received_mac != expected_mac:
             raise ValueError("Invalid MAC")

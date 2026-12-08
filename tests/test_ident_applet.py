@@ -28,6 +28,12 @@ class IdentCard:
         self.certificate = certificate
         self.apdus = []
 
+    def connect(self) -> None:
+        pass
+
+    def disconnect(self) -> None:
+        pass
+
     def send_apdu(self, apdu):
         self.apdus.append(apdu)
         if apdu == SELECT:

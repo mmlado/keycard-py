@@ -10,35 +10,19 @@ from keycard.exceptions import (
     PINBlockedError,
     PUKBlockedError,
     SecureChannelNotOpenError,
-    UnsupportedByAppletError,
     UntrustedCardError,
     WrongPUKError,
 )
 from keycard.keycard import KeyCard
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
+from tests.fakes import FailingOnce
 from tests.identity_helpers import make_card_identity
 from tests.states import application_info
 from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
 
 PIN = '123456'
 PUK = '123456789012'
-
-
-class FailingOnce:
-    """A transport that raises its error once in place of sending."""
-
-    def __init__(self, card):
-        self.card = card
-        self.error = None
-        self.sent = 0
-
-    def send_apdu(self, apdu):
-        if self.error is not None:
-            error, self.error = self.error, None
-            raise error
-        self.sent += 1
-        return self.card.send_apdu(apdu)
 
 
 def keycard_for(card, **kwargs):
@@ -55,6 +39,101 @@ def test_select_reports_v2():
     assert keycard.secure_channel_version == SecureChannelVersion.V2
     assert keycard.card_public_key is None
     assert not keycard.is_initialized
+
+
+@pytest.mark.parametrize('lee_mode', [True, False])
+def test_select_reports_lee_mode(lee_mode):
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    card.lee_mode = lee_mode
+
+    keycard.select()
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+SEED = bytes(range(32))
+LOAD_KEY_ARGS = {
+    LoadKeyType.LEE_SEED: {'bip39_seed': SEED},
+    LoadKeyType.BIP39_SEED: {'bip39_seed': SEED},
+    LoadKeyType.ECC: {'private_key': bytes(31) + b'\x01'},
+}
+
+
+def keycard_in_lee_mode(card, lee_mode, transport=None):
+    for ins in (constants.INS_LOAD_KEY, constants.INS_GENERATE_KEY, 0xD3):
+        card.replies[ins] = (b'', 0x9000)
+    keycard = keycard_for(transport or card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    if lee_mode:
+        keycard.load_key(LoadKeyType.LEE_SEED, bip39_seed=SEED)
+    assert keycard.is_lee_mode is lee_mode
+    return keycard
+
+
+@pytest.mark.parametrize('key_type,lee_mode', [
+    (LoadKeyType.LEE_SEED, True),
+    (LoadKeyType.BIP39_SEED, False),
+    (LoadKeyType.ECC, False),
+])
+def test_load_key_sets_lee_mode(key_type, lee_mode):
+    keycard = keycard_in_lee_mode(V4Card(), not lee_mode)
+
+    keycard.load_key(key_type, **LOAD_KEY_ARGS[key_type])
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('lee_mode', [True, False])
+def test_refused_load_key_keeps_lee_mode(lee_mode):
+    card = V4Card()
+    keycard = keycard_in_lee_mode(card, lee_mode)
+    key_type = LoadKeyType.ECC if lee_mode else LoadKeyType.LEE_SEED
+    card.replies[constants.INS_LOAD_KEY] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError):
+        keycard.load_key(key_type, **LOAD_KEY_ARGS[key_type])
+
+    assert keycard.is_lee_mode is lee_mode
+
+
+@pytest.mark.parametrize('method', [
+    'generate_key', 'remove_key', 'factory_reset'])
+def test_key_change_leaves_lee_mode(method):
+    keycard = keycard_in_lee_mode(V4Card(), True)
+
+    getattr(keycard, method)()
+
+    assert not keycard.is_lee_mode
+
+
+@pytest.mark.parametrize('method,ins', [
+    ('generate_key', constants.INS_GENERATE_KEY),
+    ('remove_key', 0xD3),
+])
+def test_refused_key_change_keeps_lee_mode(method, ins):
+    card = V4Card()
+    keycard = keycard_in_lee_mode(card, True)
+    card.replies[ins] = (b'', 0x6985)
+
+    with pytest.raises(APDUError):
+        getattr(keycard, method)()
+
+    assert keycard.is_lee_mode
+
+
+def test_failed_factory_reset_keeps_lee_mode():
+    card = V4Card()
+    transport = FailingOnce(card)
+    keycard = keycard_in_lee_mode(card, True, transport)
+    transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError):
+        keycard.factory_reset()
+
+    assert keycard.is_lee_mode
 
 
 def test_open_secure_channel():
@@ -209,22 +288,6 @@ def test_card_error_comes_back_as_apdu_error():
     assert keycard.is_secure_channel_open
 
 
-def test_transport_error_closes_the_channel():
-    transport = FailingOnce(V4Card())
-    keycard = keycard_for(transport)
-    keycard.init(PIN, PUK)
-    transport.error = ConnectionError('reader gone')
-
-    with pytest.raises(ConnectionError, match='reader gone'):
-        keycard.status
-
-    assert not keycard.is_secure_channel_open
-    sent = transport.sent
-    with pytest.raises(SecureChannelNotOpenError):
-        keycard.status
-    assert transport.sent == sent
-
-
 def test_open_secure_channel_after_transport_error():
     transport = FailingOnce(V4Card())
     keycard = keycard_for(transport)
@@ -306,70 +369,11 @@ def test_failed_handshake_ends_the_session_that_was_open():
     assert not keycard.is_secure_channel_open
 
 
-def test_transport_error_while_opening_ends_the_session_that_was_open():
-    transport = FailingOnce(V4Card())
-    keycard = keycard_for(transport)
-    keycard.open_secure_channel()
-    transport.error = ConnectionError('reader gone')
-
-    with pytest.raises(ConnectionError, match='reader gone'):
-        keycard.open_secure_channel()
-
-    assert keycard.session is None
-    assert not keycard.is_secure_channel_open
-
-
 def test_pairing_secret_rejected_on_v2():
     keycard = keycard_for(V4Card())
 
     with pytest.raises(ValueError, match='pairing secret'):
         keycard.init(PIN, PUK, 'KeycardTest')
-
-
-@pytest.mark.parametrize('method,args', [
-    ('pair', (b'secret',)),
-    ('unpair', (0,)),
-    ('mutually_authenticate', ()),
-])
-def test_pairing_operations_raise_on_v2(method, args):
-    card = V4Card()
-    keycard = keycard_for(card)
-
-    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
-        getattr(keycard, method)(*args)
-
-    assert card.channel is None
-
-
-@pytest.mark.parametrize('call', [
-    lambda keycard: keycard.derive_key("m/44'"),
-    lambda keycard: keycard.set_pinless_path("m/44'"),
-    lambda keycard: keycard.change_pairing_secret('secret'),
-    lambda keycard: keycard.get_key_path,
-    lambda keycard: keycard.sign_pinless(bytes(32)),
-    lambda keycard: keycard.sign_with_path(
-        bytes(32), "m/44'", make_current=True),
-    lambda keycard: keycard.export_key(
-        DerivationOption.DERIVE, True, "m/44'", make_current=True),
-    lambda keycard: keycard.export_key(
-        DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
-], ids=[
-    'derive_key', 'set_pinless_path', 'change_pairing_secret',
-    'get_key_path', 'sign_pinless', 'sign_with_path-make_current',
-    'export_key-make_current', 'export_key-derive_and_make_current',
-])
-def test_calls_applet_4_does_not_have_raise_on_v2(call):
-    transport = FailingOnce(V4Card())
-    keycard = keycard_for(transport)
-    keycard.init(PIN, PUK)
-    keycard.verify_pin(PIN)
-    sent = transport.sent
-
-    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
-        call(keycard)
-
-    assert transport.sent == sent
-    assert keycard.is_secure_channel_open
 
 
 def test_export_current_key_is_the_master_key_on_v2():
@@ -459,41 +463,3 @@ def test_get_challenge_before_init():
     assert keycard.get_challenge(16) == bytes(16)
     assert card.inner_apdus[-1] == bytes([0x80, 0x84, 16, 0x00, 0])
     assert not keycard.is_initialized
-
-
-def test_unblock_pin_leaves_the_pin_verified():
-    card = V4Card()
-    keycard = keycard_for(card)
-    keycard.init(PIN, PUK)
-    card.pin_blocked = True
-
-    keycard.unblock_pin(PUK, '654321')
-
-    assert keycard.is_pin_verified
-    assert card.pin == b'654321'
-
-
-def test_unblock_pin_refused_while_not_blocked_keeps_verification():
-    keycard = keycard_for(V4Card())
-    keycard.init(PIN, PUK)
-    keycard.verify_pin(PIN)
-
-    with pytest.raises(APDUError) as excinfo:
-        keycard.unblock_pin(PUK, '654321')
-
-    assert excinfo.value.sw == 0x6985
-    assert keycard.is_pin_verified
-
-
-def test_unblock_pin_refused_for_wrong_puk_clears_verification():
-    card = V4Card()
-    keycard = keycard_for(card)
-    keycard.init(PIN, PUK)
-    keycard.verify_pin(PIN)
-    card.pin_blocked = True
-
-    with pytest.raises(APDUError) as excinfo:
-        keycard.unblock_pin('000000000000', '654321')
-
-    assert excinfo.value.sw == 0x63C4
-    assert not keycard.is_pin_verified

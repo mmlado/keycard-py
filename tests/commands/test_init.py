@@ -14,23 +14,7 @@ PUK = b'123456789012'
 PAIRING_SECRET = b'abcdefgh'
 CARD_PUBLIC_KEY = b'\x04' + b'\x00' * 64
 
-init_module = importlib.import_module('keycard.commands.init')
 v1_module = importlib.import_module('keycard.secure_channel.v1')
-
-
-@pytest.mark.parametrize('version,helper', [
-    ((3, 2), '_init_v1'),
-    ((4, 0), '_init_v2'),
-])
-def test_init_uses_helper_for_version(card, version, helper):
-    card.state = card_state(
-        version=version, initialized=False, channel=False, pin=False)
-    pairing_secret = PAIRING_SECRET if version < (4, 0) else None
-    with patch.object(init_module, helper) as init_version:
-        init(card, PIN, PUK, pairing_secret, pin_retries=4)
-
-    expected = PIN + PUK + (pairing_secret or b'') + b'\x04\x05'
-    init_version.assert_called_once_with(card, expected)
 
 
 @pytest.fixture

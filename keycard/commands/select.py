@@ -13,7 +13,7 @@ def select(card: CardInterface) -> ApplicationInfo:
     and returns it.
 
     Args:
-        transport: The transport instance used to send the APDU command.
+        card: The card interface.
 
     Returns:
         ApplicationInfo: Parsed information about the selected Keycard

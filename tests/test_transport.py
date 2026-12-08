@@ -55,7 +55,8 @@ def test_send_apdu_success(mock_readers):
 
     mock_connection.transmit.assert_called_once_with(list(apdu))
     assert isinstance(response, APDUResponse)
-    assert response.data == [1, 2, 3]
+    assert response.data == b'\x01\x02\x03'
+    assert isinstance(response.data, bytes)
     assert response.status_word == 0x9000
 
 
