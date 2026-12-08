@@ -353,7 +353,13 @@ class KeyCard(CardInterface):
             Pairing: The pairing slot and key.
 
         Raises:
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, is
+                not initialized, or has a secure channel session, open or
+                closed by a transport error; select the applet again first.
+            ValueError: If the shared secret is not 32 bytes.
+            APDUError: If the card returns a non-success status word.
+            InvalidResponseError: If response lengths or values are
+                unexpected.
         '''
         pairing = Pairing(*commands.pair(self, shared_secret, pairing_mode))
         self._state.paired(pairing)

@@ -6,7 +6,18 @@ from unittest.mock import patch
 
 from keycard.constants import INS_PAIR, PairingMode
 from keycard.commands.pair import pair
-from keycard.exceptions import APDUError, InvalidResponseError
+from keycard.exceptions import (
+    APDUError,
+    InvalidResponseError,
+    InvalidStateError,
+)
+
+from tests.states import card_state
+
+
+@pytest.fixture(autouse=True)
+def closed_channel(card):
+    card.state = card_state(channel=False, pin=False)
 
 
 @pytest.fixture
@@ -104,3 +115,23 @@ def test_pair_invalid_response_second_apdu(card, mock_urandom):
         match='Unexpected response length'
     ):
         pair(card, shared_secret)
+
+
+def test_pair_with_a_channel_open_sends_nothing(card):
+    card.state = card_state()
+
+    with pytest.raises(InvalidStateError, match='close'):
+        pair(card, b'\x00' * 32)
+
+    card.send_apdu.assert_not_called()
+    card.send_secure_apdu.assert_not_called()
+    card.send_raw_apdu.assert_not_called()
+
+
+def test_pair_checks_the_secret_before_the_open_channel(card):
+    card.state = card_state()
+
+    with pytest.raises(ValueError, match='32 bytes'):
+        pair(card, b'\x00' * 31)
+
+    card.send_apdu.assert_not_called()
