@@ -41,6 +41,8 @@ Each of these can break code written for 0.6.0.
 
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
 - `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
+- `pair` with a secure channel open on a Secure Channel V1 card raised `InvalidResponseError` and left the channel out of step, so the next secured command failed with 6F05; it now raises `InvalidStateError` without sending until the applet is selected again, also after a transport error closed the session, and the channel keeps working
+- `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `ValueError` for a signature or recovery ID that gives no key
 
 ## [0.6.0] - 2026-12-06
 

@@ -5,6 +5,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
     encode_dss_signature,
 )
 from ecdsa import VerifyingKey, util, SECP256k1
+from ecdsa.numbertheory import SquareRootError
 
 from ..constants import SigningAlgorithm
 
@@ -40,17 +41,16 @@ class SignatureResult:
             raise ValueError(
                 "Public key and recovery id not returned from card")
 
-        self.public_key = (
-            public_key
-            if public_key is not None
-            else self._recover_public_key(digest)
-        )
-
-        self.recovery_id = (
-            recovery_id
-            if recovery_id is not None
-            else self._recover_v(digest)
-        )
+        if public_key is None:
+            self.recovery_id = recovery_id
+            self.public_key = self._recover_public_key(digest)
+        else:
+            self.public_key = public_key
+            self.recovery_id = (
+                recovery_id
+                if recovery_id is not None
+                else self._recover_v(digest)
+            )
 
     @property
     def signature(self) -> bytes:
@@ -67,13 +67,25 @@ class SignatureResult:
         if self.recovery_id is None:
             raise ValueError("Recovery ID is required for public key recovery")
 
-        public_key = VerifyingKey.from_public_key_recovery_with_digest(
-            self.signature_der,
-            digest,
-            SECP256k1,
-            sigdecode=util.sigdecode_der)
-        public_key_bytes: bytes = public_key.to_string()
-        return public_key_bytes
+        no_key = ValueError(
+            f"No public key for recovery ID {self.recovery_id}")
+        r = int.from_bytes(self.r, 'big')
+        s = int.from_bytes(self.s, 'big')
+        if not (0 < r < SECP256k1.order and 0 < s < SECP256k1.order):
+            raise no_key
+        try:
+            # Candidate i is the key whose R has y parity i.
+            public_keys = VerifyingKey.from_public_key_recovery_with_digest(
+                self.signature_der,
+                digest,
+                SECP256k1,
+                sigdecode=util.sigdecode_der)
+        except SquareRootError as e:
+            raise no_key from e
+        if not 0 <= self.recovery_id < len(public_keys):
+            raise no_key
+        public_key: bytes = public_keys[self.recovery_id].to_string()
+        return b'\x04' + public_key
 
     def _recover_v(self, digest: bytes) -> int:
         if self.public_key is None:
