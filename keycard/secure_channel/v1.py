@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from .. import constants
 from ..apdu import APDUResponse, command
 from ..crypto.ecdh import ecdh_shared_secret, generate_key_pair
-from ..exceptions import APDUError
+from ..exceptions import APDUError, InvalidResponseError
 from .base import SecureChannelVersion
 
 BLOCK_SIZE = 16
@@ -171,6 +171,8 @@ class SecureChannelV1:
 
         Raises:
             APDUError: If the card returned a failure status word.
+            InvalidResponseError: If the response does not verify or has no
+                status word; the channel is closed.
         """
         if response.status_word != constants.SW_SUCCESS:
             raise APDUError(response.status_word)
@@ -234,16 +236,15 @@ class SecureChannelV1:
 
         Raises:
             ValueError: If the secure channel is not authenticated.
-            ValueError: If the response length is invalid.
-            ValueError: If the MAC verification fails.
-            ValueError: If the decrypted plaintext is too short to contain a
-                status word.
+            InvalidResponseError: If the response is too short, its MAC does
+                not verify, or it has no status word; the channel is closed.
         """
         if not self.authenticated:
             raise ValueError("Secure channel not authenticated")
 
         if len(response.data) < 18:
-            raise ValueError("Invalid secure response length")
+            self.close()
+            raise InvalidResponseError('Secure channel response is too short')
 
         received_mac = response.data[:16]
         encrypted = response.data[16:]
@@ -253,7 +254,9 @@ class SecureChannelV1:
         mac_input = bytes([lr]) + bytes(15) + encrypted
         expected_mac = cbc_mac(self.mac_key, mac_input)
         if received_mac != expected_mac:
-            raise ValueError("Invalid MAC")
+            self.close()
+            raise InvalidResponseError(
+                'Secure channel response failed authentication')
 
         iv = self.iv
         if self.previous_iv is not None and len(encrypted) == BLOCK_SIZE:
@@ -268,6 +271,8 @@ class SecureChannelV1:
         self.iv = received_mac
 
         if len(plaintext) < 2:
-            raise ValueError("Missing status word in response")
+            self.close()
+            raise InvalidResponseError(
+                'Secure channel response has no status word')
 
         return plaintext[:-2], int.from_bytes(plaintext[-2:], "big")

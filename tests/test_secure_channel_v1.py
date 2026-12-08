@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from keycard.apdu import APDUResponse
-from keycard.exceptions import APDUError
+from keycard.exceptions import APDUError, InvalidResponseError
 from keycard.secure_channel import (
     SecureChannelV1,
     SecureChannelVersion,
@@ -119,8 +119,9 @@ def test_unwrap_response_invalid_length_raises(session_params):
     session = SecureChannelV1.from_handshake(**session_params)
     session.authenticated = True
     response = APDUResponse(bytes(10), 0x900)
-    with pytest.raises(ValueError, match="Invalid secure response length"):
+    with pytest.raises(InvalidResponseError, match="too short"):
         session.unwrap_response(response)
+    assert not session.is_open
 
 
 def test_unwrap_response_invalid_mac_raises(monkeypatch, session_params):
@@ -130,8 +131,9 @@ def test_unwrap_response_invalid_mac_raises(monkeypatch, session_params):
 
     response = APDUResponse(b'Y' * 16 + b'Z' * 16, 0x900)
 
-    with pytest.raises(ValueError, match="Invalid MAC"):
+    with pytest.raises(InvalidResponseError, match="failed authentication"):
         session.unwrap_response(response)
+    assert not session.is_open
 
 
 def test_unwrap_response_missing_status_word(monkeypatch, session_params):
@@ -144,8 +146,9 @@ def test_unwrap_response_missing_status_word(monkeypatch, session_params):
 
     response = APDUResponse(b'Y' * 16 + b'Z' * 16, 0x9000)
 
-    with pytest.raises(ValueError, match="Missing status word"):
+    with pytest.raises(InvalidResponseError, match="no status word"):
         session.unwrap_response(response)
+    assert not session.is_open
 
 
 def _card_response(session, payload, sw):
