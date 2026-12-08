@@ -18,6 +18,7 @@ from keycard.apdu import APDUResponse
 from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
+    InvalidStateError,
     PINBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
@@ -485,7 +486,6 @@ def test_secure_channel_version(version, expected):
 
 
 @pytest.mark.parametrize('method,args', [
-    ('pair', (PAIRING_SECRET,)),
     ('unpair', (1,)),
     ('mutually_authenticate', ()),
 ])
@@ -504,6 +504,65 @@ def test_pairing_operations_reach_only_a_v1_card(card, method, args):
             getattr(keycard, method)(*args)
         assert card.transport.sent == sent
         assert keycard.is_secure_channel_open
+
+
+def test_pair_with_a_channel_open_raises_without_sending():
+    applet = Applet3()
+    keycard = applet.open_channel()
+    sent = applet.transport.sent
+
+    with pytest.raises(InvalidStateError, match='close'):
+        keycard.pair(PAIRING_SECRET)
+
+    assert applet.transport.sent == sent
+    assert keycard.is_secure_channel_open
+
+
+def test_pair_after_a_transport_error_needs_a_select():
+    applet = Applet3()
+    keycard = applet.open_channel()
+    pairing = keycard.pairing
+    applet.transport.error = ConnectionError('reader gone')
+    with pytest.raises(ConnectionError):
+        keycard.verify_pin(PIN)
+    sent = applet.transport.sent
+
+    with pytest.raises(InvalidStateError, match='close'):
+        keycard.pair(PAIRING_SECRET)
+
+    assert applet.transport.sent == sent
+    keycard.select()
+    assert keycard.pair(PAIRING_SECRET).slot == (pairing.slot + 1)
+
+
+def test_channel_still_works_after_pair_was_refused():
+    keycard = v3_keycard(V3Card())
+
+    with pytest.raises(InvalidStateError):
+        keycard.pair(PAIRING_SECRET)
+
+    assert keycard.verify_pin(PIN)
+
+
+def test_pair_works_after_selecting_the_applet_again():
+    keycard = v3_keycard(V3Card())
+    pairing = keycard.pairing
+
+    keycard.select()
+
+    assert keycard.pair(PAIRING_SECRET).slot == (pairing.slot + 1)
+
+
+def test_pair_on_a_v2_card_with_a_channel_open_is_unsupported():
+    applet = Applet4()
+    keycard = applet.open_channel()
+    sent = applet.transport.sent
+
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
+        keycard.pair(PAIRING_SECRET)
+
+    assert applet.transport.sent == sent
+    assert keycard.is_secure_channel_open
 
 
 SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
