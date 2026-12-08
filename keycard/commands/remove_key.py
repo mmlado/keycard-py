@@ -1,3 +1,4 @@
+from .. import constants
 from ..card_interface import CardInterface
 from ..preconditions import Need, requires
 
@@ -11,4 +12,4 @@ def remove_key(card: CardInterface) -> None:
         InvalidStateError: If the PIN is not verified or the card is not
             initialized.
     '''
-    card.send_secure_apdu(ins=0xD3)
+    card.send_secure_apdu(ins=constants.INS_REMOVE_KEY)
