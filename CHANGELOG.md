@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature before applet 4.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
 - `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
+- `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
 
 ### Changed
 

@@ -39,7 +39,7 @@ def test_parse_rejects_signature_over_other_challenge():
 
 
 def test_parse_missing_template():
-    with pytest.raises(InvalidResponseError, match="Malformed"):
+    with pytest.raises(InvalidResponseError, match="No template 0xA0"):
         parse(bytes(32), b'\x80\x01\x00')
 
 
@@ -48,7 +48,7 @@ def test_parse_missing_signature():
     inner = b'\x8A' + bytes([98]) + identity.certificate
     response = b'\xA0' + ber_length(len(inner)) + inner
 
-    with pytest.raises(InvalidResponseError, match="Malformed"):
+    with pytest.raises(InvalidResponseError, match="No tag 0x30"):
         parse(bytes(32), response)
 
 
@@ -58,4 +58,18 @@ def test_parse_short_certificate():
         identity.certificate[:95], identity.sign_digest(bytes(32)))
 
     with pytest.raises(InvalidResponseError, match="98 bytes"):
+        parse(bytes(32), response)
+
+
+@pytest.mark.parametrize('length', [0x80, 0x100])
+def test_parse_signature_longer_than_ecdsa(length):
+    identity = make_card_identity()
+    length_bytes = b'\x82' + length.to_bytes(2, 'big')
+    inner = (
+        b'\x8A' + ber_length(len(identity.certificate)) + identity.certificate
+        + b'\x30' + length_bytes + bytes(length)
+    )
+    response = b'\xA0\x82' + len(inner).to_bytes(2, 'big') + inner
+
+    with pytest.raises(InvalidResponseError, match='longer than an ECDSA'):
         parse(bytes(32), response)
