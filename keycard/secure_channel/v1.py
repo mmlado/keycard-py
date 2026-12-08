@@ -207,10 +207,9 @@ class SecureChannelV1:
                 and the concatenated MAC and encrypted data.
 
         Raises:
-            ValueError: If the secure channel is not authenticated and the
-                instruction is not 0x11.
+            ValueError: If the secure channel is not authenticated.
         """
-        if not self.authenticated and ins != 0x11:
+        if not self.authenticated:
             raise ValueError("Secure channel not authenticated")
 
         encrypted = cbc_encrypt(self.enc_key, self.iv, data)

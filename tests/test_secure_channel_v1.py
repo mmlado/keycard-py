@@ -56,21 +56,15 @@ def test_wrap_apdu_authenticated(session_params):
     assert len(wrapped) > 16  # IV + encrypted data
 
 
-@pytest.mark.parametrize("ins,should_raise", [
-    (0x11, False),
-    (0xCA, True),
-])
-def test_wrap_apdu_auth_check(ins, should_raise):
+@pytest.mark.parametrize("ins", [0x11, 0xCA])
+def test_wrap_apdu_auth_check(ins):
     session = SecureChannelV1(
         b'\x01' * 32,
         b'\x02' * 32,
         bytes(16),
         authenticated=False
     )
-    if should_raise:
-        with pytest.raises(ValueError, match="not authenticated"):
-            session.wrap_apdu(0x80, ins, 0x00, 0x00, b'test')
-    else:
+    with pytest.raises(ValueError, match="not authenticated"):
         session.wrap_apdu(0x80, ins, 0x00, 0x00, b'test')
 
 
