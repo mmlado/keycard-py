@@ -116,8 +116,8 @@ class Applet3:
     def block_pin(self):
         self.fake.pin_tries = 0
 
-    def refuse_puk_that_is_not_digits(self):
-        pass
+    def refuse_unblock_pin(self, sw):
+        self.fake.replies[constants.INS_UNBLOCK_PIN] = (b'', sw)
 
 
 class Applet4:
@@ -142,9 +142,8 @@ class Applet4:
     def block_pin(self):
         self.fake.pin_blocked = True
 
-    def refuse_puk_that_is_not_digits(self):
-        # V4Card does not check the PUK's digits as the applet does.
-        self.fake.wrong_puk_sw = 0x6A80
+    def refuse_unblock_pin(self, sw):
+        self.fake.wrong_puk_sw = sw
 
 
 @pytest.fixture(params=[Applet3, Applet4], ids=['v3', 'v4'])
@@ -672,21 +671,36 @@ def test_unblock_pin_refused_while_not_blocked_keeps_verification(
     assert keycard.is_pin_verified is verified
 
 
-@pytest.mark.parametrize('puk,error', [
-    ('000000000000', WrongPUKError),
-    (b'00000000000a', APDUError),
-], ids=['wrong_puk', 'other_error'])
-def test_unblock_pin_refused_otherwise_clears_verification(card, puk, error):
+@pytest.mark.parametrize('error', [WrongPUKError, APDUError],
+                         ids=['wrong_puk', 'other_error'])
+def test_unblock_pin_refused_otherwise_clears_verification(card, error):
     keycard = card.verified()
     # Wrong PINs would end the verification this test starts from.
     card.block_pin()
     if error is not WrongPUKError:
-        card.refuse_puk_that_is_not_digits()
+        card.refuse_unblock_pin(0x6F00)
 
-    with pytest.raises(error):
-        keycard.unblock_pin(puk, '654321')
+    with pytest.raises(error) as raised:
+        keycard.unblock_pin('000000000000', '654321')
 
+    assert type(raised.value) is error
     assert not keycard.is_pin_verified
+
+
+@pytest.mark.parametrize('puk,new_pin', [
+    ('12345678901A', '654321'),
+    (PUK, '65432A'),
+    (PUK.encode(), b'65432A'),
+], ids=['puk', 'pin', 'bytes'])
+def test_unblock_pin_refuses_a_non_digit_without_sending(card, puk, new_pin):
+    keycard = card.open_channel()
+    card.block_pin()
+    sent = card.transport.sent
+
+    with pytest.raises(ValueError, match='numeric digits'):
+        keycard.unblock_pin(puk, new_pin)
+
+    assert card.transport.sent == sent
 
 
 @pytest.mark.parametrize('slot,p1', [
