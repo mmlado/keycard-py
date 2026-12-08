@@ -3,7 +3,6 @@ from typing import Optional, Union
 from .. import constants
 from ..card_interface import CardInterface
 from ..constants import DerivationOption, KeyExportOption, DerivationSource
-from ..parsing import tlv
 from ..parsing.exported_key import ExportedKey
 from ..parsing.keypath import KeyPath
 from ..preconditions import Need, check, requires
@@ -36,7 +35,7 @@ def export_key(
             CURRENT (0x80)
 
     Returns:
-        dict with optional 'public_key', 'private_key', 'chain_code'
+        ExportedKey: The key fields the card sent.
 
     Raises:
         InvalidStateError: If the PIN is not verified, the card is not
@@ -45,6 +44,8 @@ def export_key(
         ValueError: If `source` names another start than the path string
             does, or the path does not start at the master key on applet
             4.0 and later, which exports from the master key only.
+        InvalidResponseError: If the reply is malformed or has no 0xA1
+            keypair template.
     """
     if (
         make_current
@@ -91,6 +92,8 @@ def export_extended_public_key(
             a chain code that is not its own.
         APDUError: If the card refuses the path, as it does for five or
             more components under m/43'/60'/1581'.
+        InvalidResponseError: If the reply is malformed or has no 0xA1
+            keypair template.
     """
     return _export(
         card,
@@ -155,15 +158,4 @@ def _export(
         data=data
     )
 
-    outer = tlv.parse_tlv(response)
-    tpl = outer.get(0xA1)
-    if not tpl:
-        raise ValueError("Missing keypair template (tag 0xA1)")
-
-    inner = tlv.parse_tlv(tpl[0])
-
-    return ExportedKey(
-        public_key=inner.get(0x80, [None])[0],
-        private_key=inner.get(0x81, [None])[0],
-        chain_code=inner.get(0x82, [None])[0],
-    )
+    return ExportedKey.parse(response)

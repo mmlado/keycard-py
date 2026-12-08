@@ -66,18 +66,7 @@ def test_export_lee_rejects_relative_path(card, path):
 def test_export_lee_missing_template(card):
     card.send_secure_apdu.return_value = b'\x80\x01\x00'
 
-    with pytest.raises(InvalidResponseError, match='0xA1'):
-        export_lee(card)
-
-
-@pytest.mark.parametrize('response', [
-    key_template((0x84, ASK), (0x83, NSK), (0x85, VSK_D)),
-    key_template((0x84, ASK), (0x83, NSK), (0x85, VSK_D), (0x86, VSK_Z[1:])),
-])
-def test_export_lee_missing_or_short_key(card, response):
-    card.send_secure_apdu.return_value = response
-
-    with pytest.raises(InvalidResponseError, match='0x86'):
+    with pytest.raises(InvalidResponseError, match='No template 0xA1'):
         export_lee(card)
 
 

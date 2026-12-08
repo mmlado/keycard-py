@@ -9,6 +9,7 @@ from keycard.constants import (
     DerivationSource,
     KeyExportOption,
 )
+from keycard.exceptions import InvalidResponseError
 from keycard.parsing.exported_key import ExportedKey
 from keycard.parsing.keypath import KeyPath
 
@@ -102,7 +103,7 @@ def test_export_key_invalid_keypath_type(card):
 def test_export_key_missing_keypair_template(card):
     card.send_secure_apdu.return_value = b'\xA0\x00'
 
-    with pytest.raises(ValueError, match="Missing keypair template"):
+    with pytest.raises(InvalidResponseError, match="No template 0xA1"):
         export_key(
             card,
             derivation_option=DerivationOption.CURRENT,
