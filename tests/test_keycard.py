@@ -15,11 +15,13 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard import CardState, constants
 from keycard.apdu import APDUResponse
+from keycard.crypto.generate_pairing_token import generate_pairing_token
 from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
     PINBlockedError,
+    PINNotVerifiedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
     WrongPUKError,
@@ -469,6 +471,128 @@ def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
         kc.verify_pin(pin)
 
     assert not kc.is_pin_verified
+
+
+@pytest.mark.parametrize('how', ['failing', 'tampered'])
+def test_verify_pin_after_the_channel_closed_clears_verification(how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        kc.verify_pin(PIN)
+
+    assert transport.sent == sent
+    assert not kc.is_pin_verified
+
+
+def test_verify_pin_reads_the_pin_before_checking_the_channel():
+    transport = FailingOnce(V3Card())
+    kc = selected_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(AttributeError):
+        kc.verify_pin(b'123456')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,inner', [
+    (
+        lambda kc: kc.change_pin('654321'),
+        bytes.fromhex('8021000006') + b'654321',
+    ),
+    (
+        lambda kc: kc.change_puk(PUK),
+        bytes.fromhex('802101000C') + PUK.encode(),
+    ),
+    (
+        lambda kc: kc.change_pairing_secret('secret'),
+        bytes.fromhex('8021020020') + generate_pairing_token('secret'),
+    ),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+def test_change_secret_sends_the_new_secret(call, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    call(kc)
+
+    assert card.inner_apdus[-1] == inner
+
+
+def test_change_pin_refused_raises_the_status_word():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_CHANGE_SECRET] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError) as error:
+        kc.change_pin('654321')
+
+    assert error.value.sw == 0x6A80
+
+
+def test_change_pin_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.change_pin('654321')
+
+    assert transport.sent == sent
+
+
+def test_change_pin_checks_the_length_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='exactly 6 digits'):
+        kc.change_pin('12345')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.change_pin('654321'),
+    lambda kc: kc.change_puk(PUK),
+    lambda kc: kc.change_pairing_secret(PAIRING_SECRET),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_change_secret_needs_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.change_pin('12345'),
+    lambda kc: kc.change_puk('1234567890'),
+    lambda kc: kc.change_pairing_secret(bytes(31)),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+def test_change_secret_checks_the_channel_before_the_new_secret(call):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
 
 
 def test_transport_error_closes_the_channel(card):

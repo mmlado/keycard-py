@@ -438,6 +438,23 @@ def test_card_before_init_refuses_secured_commands(command):
     assert card.inner_apdus == []
 
 
+@pytest.mark.parametrize('command', [
+    lambda keycard: keycard.change_pin('654321'),
+    lambda keycard: keycard.change_puk(PUK),
+], ids=[
+    'change_pin', 'change_puk',
+])
+def test_card_before_init_refuses_before_the_pin(command):
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.open_secure_channel()
+
+    with pytest.raises(NotInitializedError, match='Card Initialization'):
+        command(keycard)
+
+    assert card.inner_apdus == []
+
+
 def test_card_before_init_takes_init():
     card = V4Card()
     keycard = keycard_for(card)

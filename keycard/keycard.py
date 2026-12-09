@@ -4,7 +4,7 @@ from typing import Iterable, Optional, Union
 
 from . import constants
 from ._commands import (
-    change_secret,
+    credentials,
     derive_key,
     ecdh,
     export_bip85,
@@ -22,8 +22,6 @@ from ._commands import (
     set_pinless_path,
     sign,
     store_data,
-    unblock_pin,
-    verify_pin,
 )
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
@@ -34,6 +32,7 @@ from .exceptions import (
     InvalidResponseError,
     InvalidStateError,
     PINBlockedError,
+    PUKBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
     WrongPINError,
@@ -459,10 +458,16 @@ class KeyCard:
                 allows more tries.
 
         Raises:
+            InvalidStateError: If no secure channel is open or the card is
+                not initialized.
             PINBlockedError: If the PIN has no tries left.
+            APDUError: For other status word errors returned by the card.
         '''
         try:
-            verify_pin.verify_pin(self, pin.encode('utf-8'))
+            data = pin.encode('utf-8')
+            check(self._state, Need.SECURE_CHANNEL)
+            self._send_secret(
+                constants.INS_VERIFY_PIN, data, WrongPINError, PINBlockedError)
         except PINBlockedError:
             self._state.pin_rejected(0)
             raise
@@ -577,10 +582,12 @@ class KeyCard:
             new_value (str): The new PIN value to set.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            ValueError: If the new PIN is not 6 bytes.
             APDUError: If the response status word is not 0x9000.
         '''
-        change_secret.change_secret(self, new_value, constants.PinType.USER)
+        self._change_secret(constants.PinType.USER, new_value)
 
     def change_puk(self, new_value: str) -> None:
         '''
@@ -590,25 +597,46 @@ class KeyCard:
             new_value (str): The new PUK value to set.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            ValueError: If the new PUK is not 12 bytes.
             APDUError: If the response status word is not 0x9000.
         '''
-        change_secret.change_secret(self, new_value, constants.PinType.PUK)
+        self._change_secret(constants.PinType.PUK, new_value)
 
     def change_pairing_secret(self, new_value: str | bytes) -> None:
         '''
         Changes the pairing secret on the card.
 
         Args:
-            new_value (str): The new pairing secret value to set.
+            new_value (str | bytes): The new pairing secret: 32 bytes, or a
+                passphrase converted to them.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the new secret is bytes but not 32 of them.
             APDUError: If the response status word is not 0x9000.
-            InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        change_secret.change_secret(self, new_value, constants.PinType.PAIRING)
+        self._change_secret(constants.PinType.PAIRING, new_value)
 
+    def _change_secret(
+        self,
+        pin_type: constants.PinType,
+        new_value: str | bytes
+    ) -> None:
+        if pin_type == constants.PinType.PAIRING:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'A pairing secret')
+        check(self._state, Need.SECURE_CHANNEL)
+        check(self._state, Need.PIN_VERIFIED)
+        self.send_secure_apdu(
+            ins=constants.INS_CHANGE_SECRET,
+            p1=pin_type.value,
+            data=credentials.new_secret(pin_type, new_value)
+        )
+
+    @requires(Need.SECURE_CHANNEL)
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
@@ -620,20 +648,22 @@ class KeyCard:
             new_pin (str | bytes): The new PIN (6 digits).
 
         Raises:
-            ValueError: If the format is invalid.
+            InvalidStateError: If no secure channel is open or the card is
+                not initialized.
+            ValueError: If the PUK or PIN holds anything but digits, or the
+                two are not 18 digits together.
             WrongPUKError: If the PUK is wrong.
             PUKBlockedError: If the PUK has no tries left; it is a
                 WrongPUKError.
             APDUError: If the card returns another error, such as 6985 while
                 the PIN is not blocked.
         '''
-        if isinstance(puk, str):
-            puk = puk.encode("utf-8")
-        if isinstance(new_pin, str):
-            new_pin = new_pin.encode("utf-8")
+        data = credentials.puk_and_pin(puk, new_pin)
 
         try:
-            unblock_pin.unblock_pin(self, puk + new_pin)
+            self._send_secret(
+                constants.INS_UNBLOCK_PIN, data,
+                WrongPUKError, PUKBlockedError)
         except WrongPUKError as error:
             self._state.puk_rejected(error.tries_left)
             raise
@@ -643,6 +673,21 @@ class KeyCard:
                 self._state.pin_unverified()
             raise
         self._state.pin_unblocked()
+
+    def _send_secret(
+        self,
+        ins: int,
+        data: bytes,
+        wrong: type[APDUError],
+        blocked: type[APDUError]
+    ) -> None:
+        try:
+            self.send_secure_apdu(ins=ins, data=data)
+        except APDUError as error:
+            mapped = credentials.wrong_secret(error, wrong, blocked)
+            if mapped is error:
+                raise
+            raise mapped from error
 
     def remove_key(self) -> None:
         '''
