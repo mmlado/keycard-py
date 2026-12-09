@@ -30,6 +30,7 @@ class Need(Enum):
     SECURE_CHANNEL = auto()
     PIN_VERIFIED = auto()
     SECURE_CHANNEL_V1 = auto()
+    APPLET_4 = auto()
 
 
 def check(
@@ -43,8 +44,8 @@ def check(
     Args:
         state (CardState): The card's state.
         need (Need): What the command needs.
-        operation (str): What needs it, named in the Secure Channel V1
-            message.
+        operation (str): What needs it, named in the Secure Channel V1 and
+            applet 4.0 messages.
 
     Raises:
         InvalidStateError: If the state does not meet the need; the
@@ -70,6 +71,10 @@ def check(
         if channel_version(state.version) != SecureChannelVersion.V1:
             raise UnsupportedByAppletError(
                 f'{operation} requires Secure Channel V1')
+    elif need is Need.APPLET_4:
+        if channel_version(state.version) != SecureChannelVersion.V2:
+            raise UnsupportedByAppletError(
+                f'{operation} needs applet 4.0 or later')
 
 
 def requires(*needs: Need) -> Callable[[Callable[P, R]], Callable[P, R]]:

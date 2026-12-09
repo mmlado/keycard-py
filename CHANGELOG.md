@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `WrongPINError` and `WrongPUKError` for a wrong PIN or PUK: both are an `APDUError`, and `tries_left` says how many tries the card still allows. `PINBlockedError` and `PUKBlockedError` derive from them, with `tries_left` 0
 - `CardState` holds what is known of a card: its answer to SELECT, the session, the Pairing, whether it is initialized, whether the PIN is verified, and the tries left. `KeyCard.state` gives it, and the properties of `KeyCard` read it
 - `KeyCard.is_lee_mode` says whether the card is in LEE mode: SELECT reports it, `load_key` with `LoadKeyType.LEE_SEED` turns it on, and another key type, `generate_key`, `remove_key` and `factory_reset` turn it off. `CardState` has it as `is_lee_mode`
-- `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature before applet 4.0
+- `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature, `export_lee`, `export_bip85` or `ecdh` before applet 4.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
 - `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
 - `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
@@ -38,8 +38,9 @@ Each of these can break code written for 0.6.0.
 - `export_key` and `export_extended_public_key` raise `InvalidResponseError` for a reply without its 0xA1 template, where they raised `ValueError`; `ExportedKey.parse` and `LeeKeys.parse` read the EXPORT KEY and EXPORT LEE replies
 - `KeyCard.status` returns an `ApplicationStatus` with `pin_retry_count`, `puk_retry_count` and `has_master_key` in place of a dict, so `status['pin_retry_count']` becomes `status.pin_retry_count`; a malformed status reply raises `InvalidResponseError`, where it raised `ValueError` or `IndexError`
 - `generate_mnemonic` raises `InvalidResponseError` for a reply of odd length, where it raised `ValueError`
-- `unpair`, `change_pin`, `change_puk`, `change_pairing_secret`, `remove_key`, `derive_key` and `set_pinless_path` check for an open secure channel before the PIN, their arguments or sending, and raise `SecureChannelNotOpenError` without one, where they raised `PINNotVerifiedError`, an argument error, or `SecureChannelNotOpenError` from `send_secure_apdu`
-- On a 4.x card that is not initialized, with the channel open, `change_pin`, `change_puk` and `remove_key` raise `NotInitializedError` before the PIN check, where they raised `PINNotVerifiedError`
+- `unpair`, `change_pin`, `change_puk`, `change_pairing_secret`, `remove_key`, `derive_key`, `set_pinless_path`, `export_lee`, `export_bip85` and `ecdh` check for an open secure channel before the PIN, their arguments or sending, and raise `SecureChannelNotOpenError` without one, where they raised `PINNotVerifiedError`, an argument error, or `SecureChannelNotOpenError` from `send_secure_apdu`
+- On a 4.x card that is not initialized, with the channel open, `change_pin`, `change_puk`, `remove_key`, `export_lee`, `export_bip85` and `ecdh` raise `NotInitializedError` before the PIN check, where they raised `PINNotVerifiedError`
+- `export_lee`, `export_bip85` and `ecdh` raise `UnsupportedByAppletError` before sending to an applet before 4.0, where the card's refusal raised `APDUError`
 
 ### Fixed
 

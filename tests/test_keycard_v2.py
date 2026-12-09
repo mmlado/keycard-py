@@ -1,6 +1,11 @@
 import contextlib
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+)
 
 from keycard import constants
 from keycard.constants import DerivationOption, LoadKeyType
@@ -10,6 +15,7 @@ from keycard.exceptions import (
     InvalidStateError,
     NotInitializedError,
     PINBlockedError,
+    PINNotVerifiedError,
     PUKBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
@@ -17,9 +23,11 @@ from keycard.exceptions import (
     WrongPUKError,
 )
 from keycard.keycard import KeyCard
+from keycard.parsing.keypath import KeyPath
+from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
-from tests.fakes import FailingOnce
+from tests.fakes import FailingOnce, tlv
 from tests.identity_helpers import make_card_identity
 from tests.states import application_info
 from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
@@ -442,8 +450,12 @@ def test_card_before_init_refuses_secured_commands(command):
     lambda keycard: keycard.change_pin('654321'),
     lambda keycard: keycard.change_puk(PUK),
     lambda keycard: keycard.remove_key(),
+    lambda keycard: keycard.export_lee(),
+    lambda keycard: keycard.export_bip85("m/83696968'/0'/0'", 32),
+    lambda keycard: keycard.ecdh(b'\x04' + bytes(64), "m/44'/1237'/0'/0/0"),
 ], ids=[
-    'change_pin', 'change_puk', 'remove_key',
+    'change_pin', 'change_puk', 'remove_key', 'export_lee', 'export_bip85',
+    'ecdh',
 ])
 def test_card_before_init_refuses_before_the_pin(command):
     card = V4Card()
@@ -625,3 +637,205 @@ def test_other_options_reach_a_v2_card(call, ins):
         call(keycard)
 
     assert [apdu[1] for apdu in card.inner_apdus[before:]] == [ins]
+
+
+def verified_keycard(card):
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    keycard.verify_pin(PIN)
+    return keycard
+
+
+def secure_apdu(ins, p1, data):
+    return bytes([0x80, ins, p1, 0x00, len(data)]) + data
+
+
+# LEZ key_protocol child_keys_generation vector (m/42).
+ASK = bytes.fromhex(
+    'b5b269be1c60ae3e419d8285394009f8d057d3b97cc2b594f3193f232641304a')
+NSK = bytes.fromhex(
+    '095f03b99a49b41ff1c18d0df748d2c61d272195ee9d328aa2e346a45da953e7')
+VSK_D = bytes.fromhex(
+    '7aa7eded56a201924f0aa0413d4d0841f1f790996d861407e534f91e206d1770')
+VSK_Z = bytes.fromhex(
+    '70a881757fa0496e15a452d5fd870b1ad53578c7fe8f1ca9aabb5c0c2bd9813a')
+LEE_REPLY = tlv(0xA1, tlv(0x84, ASK) + tlv(0x83, NSK) + tlv(0x85, VSK_D)
+                + tlv(0x86, VSK_Z))
+
+
+def test_export_lee_sends_the_path():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_EXPORT_LEE] = (LEE_REPLY, 0x9000)
+
+    keys = keycard.export_lee('m/42')
+
+    assert keys == LeeKeys(ask=ASK, nsk=NSK, vsk_d=VSK_D, vsk_z=VSK_Z)
+    assert card.inner_apdus[-1] == secure_apdu(
+        constants.INS_EXPORT_LEE, 0x00, KeyPath('m/42').data)
+
+
+def test_export_lee_exports_the_master_keys_by_default():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_EXPORT_LEE] = (LEE_REPLY, 0x9000)
+
+    keycard.export_lee()
+
+    assert card.inner_apdus[-1] == secure_apdu(
+        constants.INS_EXPORT_LEE, 0x00, b'')
+
+
+@pytest.mark.parametrize('path', ['../0', './0', '0/1'])
+def test_export_lee_starts_at_master_before_sending(path):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(ValueError, match='start at m'):
+        keycard.export_lee(path)
+
+    assert len(card.inner_apdus) == sent
+
+
+def test_export_lee_reply_without_the_template_raises():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_EXPORT_LEE] = (b'\x80\x01\x00', 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='No template 0xA1'):
+        keycard.export_lee()
+
+
+BIP85_PATH = "m/83696968'/0'/0'"
+# BIP-85 test case 1.
+ENTROPY = bytes.fromhex(
+    'efecfbccffea313214232d29e71563d941229afb4338c21f9517c41aaa0d16f0'
+    '0b83d2a09ef747e7a64e8e2bd5a14869e693da66ce94ac2da570ab7ee48618f7')
+
+
+@pytest.mark.parametrize('length', [1, 16, 32, 64])
+def test_export_bip85_sends_the_length_and_path(length):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_EXPORT_BIP85] = (ENTROPY[:length], 0x9000)
+
+    assert keycard.export_bip85(BIP85_PATH, length) == ENTROPY[:length]
+
+    assert card.inner_apdus[-1] == secure_apdu(
+        constants.INS_EXPORT_BIP85, length, KeyPath(BIP85_PATH).data)
+
+
+@pytest.mark.parametrize('length', [0, 65, -1])
+def test_export_bip85_checks_the_length_before_sending(length):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(ValueError, match='between 1 and 64'):
+        keycard.export_bip85(BIP85_PATH, length)
+
+    assert len(card.inner_apdus) == sent
+
+
+@pytest.mark.parametrize('path', ["../0'", "./0'", "83696968'/0'/0'"])
+def test_export_bip85_starts_at_master_before_sending(path):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(ValueError, match='start at m'):
+        keycard.export_bip85(path, 32)
+
+    assert len(card.inner_apdus) == sent
+
+
+def test_export_bip85_short_reply_raises():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_EXPORT_BIP85] = (ENTROPY[:31], 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='Expected 32'):
+        keycard.export_bip85(BIP85_PATH, 32)
+
+
+PEER = ec.derive_private_key(1, ec.SECP256K1()).public_key()
+PEER_KEY = PEER.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+ECDH_PATH = "m/44'/1237'/0'/0/0"
+SECRET = b'\x22' * 32
+
+
+@pytest.mark.parametrize('public_key', [
+    PEER_KEY,
+    PEER.public_bytes(Encoding.X962, PublicFormat.CompressedPoint),
+    PEER_KEY[1:33],
+], ids=['uncompressed', 'compressed', 'x-only'])
+def test_ecdh_sends_the_uncompressed_peer_key_and_path(public_key):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_ECDH] = (SECRET, 0x9000)
+
+    assert keycard.ecdh(public_key, ECDH_PATH) == SECRET
+
+    assert card.inner_apdus[-1] == secure_apdu(
+        constants.INS_ECDH, 0x01, PEER_KEY + KeyPath(ECDH_PATH).data)
+
+
+@pytest.mark.parametrize('public_key', [
+    PEER_KEY[:-1],
+    PEER_KEY + b'\x00',
+    PEER_KEY[1:32],
+    b'\x04' + bytes(64),
+    b'\x02' + b'\xff' * 32,
+])
+def test_ecdh_checks_the_peer_key_before_sending(public_key):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(ValueError):
+        keycard.ecdh(public_key, ECDH_PATH)
+
+    assert len(card.inner_apdus) == sent
+
+
+@pytest.mark.parametrize('path', ['../0/0', './0', "44'/1237'/0'/0/0"])
+def test_ecdh_starts_at_master_before_sending(path):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(ValueError, match='start at m'):
+        keycard.ecdh(PEER_KEY, path)
+
+    assert len(card.inner_apdus) == sent
+
+
+def test_ecdh_short_reply_raises():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_ECDH] = (SECRET[:31], 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='32-byte'):
+        keycard.ecdh(PEER_KEY, ECDH_PATH)
+
+
+APPLET_4_CALLS = [
+    lambda keycard: keycard.export_lee(),
+    lambda keycard: keycard.export_bip85(BIP85_PATH, 32),
+    lambda keycard: keycard.ecdh(PEER_KEY, ECDH_PATH),
+]
+APPLET_4_IDS = ['export_lee', 'export_bip85', 'ecdh']
+
+
+@pytest.mark.parametrize('call', APPLET_4_CALLS, ids=APPLET_4_IDS)
+def test_applet_4_commands_need_a_verified_pin_before_sending(call):
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    sent = len(card.inner_apdus)
+
+    with pytest.raises(PINNotVerifiedError, match='PIN'):
+        call(keycard)
+
+    assert len(card.inner_apdus) == sent

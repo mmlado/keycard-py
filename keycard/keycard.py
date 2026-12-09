@@ -5,10 +5,7 @@ from typing import Iterable, Optional, Union
 from . import constants
 from ._commands import (
     credentials,
-    ecdh,
-    export_bip85,
     export_key,
-    export_lee,
     get_data,
     init,
     load_key,
@@ -21,6 +18,7 @@ from ._commands import (
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
 from .card_state import CardState
+from .crypto.ecdh import uncompressed_public_key
 from ._preconditions import Need, check, requires
 from .exceptions import (
     APDUError,
@@ -997,6 +995,7 @@ class KeyCard:
         self._state.key_loaded(key_type == constants.LoadKeyType.LEE_SEED)
         return key_uid
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def export_lee(self, path: str = 'm') -> LeeKeys:
         """
         Export the LEE keys at a path. Needs applet 4.0 in LEE mode.
@@ -1007,9 +1006,27 @@ class KeyCard:
 
         Returns:
             LeeKeys: ASK, NSK, VSK_D and VSK_Z.
-        """
-        return export_lee.export_lee(self, path)
 
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the path does not start at the master key.
+            InvalidResponseError: If the reply is malformed, or a key is
+                missing or not 32 bytes.
+            APDUError: If the card returns a failure status word.
+        """
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError('LEE keys derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_LEE,
+            data=key_path.data
+        )
+        return LeeKeys.parse(response)
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def export_bip85(self, path: str, length: int) -> bytes:
         """
         Export BIP-85 entropy derived from the loaded key. Needs applet 4.0.
@@ -1021,9 +1038,35 @@ class KeyCard:
 
         Returns:
             bytes: The entropy.
-        """
-        return export_bip85.export_bip85(self, path, length)
 
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the length is out of range or the path does not
+                start at the master key.
+            InvalidResponseError: If the card returns a different length.
+            APDUError: If the card returns a failure status word.
+        """
+        if not 1 <= length <= 64:
+            raise ValueError('length must be between 1 and 64')
+
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError(
+                'BIP-85 paths derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_BIP85,
+            p1=length,
+            data=key_path.data
+        )
+        if len(response) != length:
+            raise InvalidResponseError(
+                f'Expected {length} entropy bytes, got {len(response)}')
+        return response
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def ecdh(self, public_key: bytes, path: str) -> bytes:
         """
         Compute an ECDH shared secret with the key at a path. Needs applet
@@ -1038,8 +1081,33 @@ class KeyCard:
 
         Returns:
             bytes: The 32-byte X coordinate of the shared point.
+
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the public key is not a curve point in one of
+                those encodings, or the path does not start at the master
+                key.
+            InvalidResponseError: If the card returns a different length.
+            APDUError: If the card returns a failure status word.
         """
-        return ecdh.ecdh(self, public_key, path)
+        peer = uncompressed_public_key(public_key)
+
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError(
+                'ECDH keys derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_ECDH,
+            p1=DerivationOption.DERIVE,
+            data=peer + key_path.data
+        )
+        if len(response) != 32:
+            raise InvalidResponseError(
+                f'Expected a 32-byte shared secret, got {len(response)}')
+        return response
 
     @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def set_pinless_path(self, path: str) -> None:

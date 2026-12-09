@@ -1379,15 +1379,22 @@ def test_set_pinless_path_starts_at_master_before_sending(path):
     assert transport.sent == sent
 
 
+BIP85_PATH = "m/83696968'/0'/0'"
+ECDH_PATH = "m/44'/1237'/0'/0/0"
+
+
 @pytest.mark.parametrize('call', [
     lambda kc: kc.generate_key(),
     lambda kc: kc.remove_key(),
     lambda kc: kc.derive_key("m/44'"),
     lambda kc: kc.set_pinless_path("m/44'"),
     lambda kc: kc.generate_mnemonic(),
+    lambda kc: kc.export_lee(),
+    lambda kc: kc.export_bip85(BIP85_PATH, 32),
+    lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH),
 ], ids=[
     'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
-    'generate_mnemonic',
+    'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh',
 ])
 @pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
 def test_key_commands_need_an_open_channel_before_sending(call, how):
@@ -1408,7 +1415,13 @@ def test_key_commands_need_an_open_channel_before_sending(call, how):
     lambda kc: kc.derive_key('x'),
     lambda kc: kc.set_pinless_path('../5'),
     lambda kc: kc.generate_mnemonic(checksum_size=2),
-], ids=['derive_key', 'set_pinless_path', 'generate_mnemonic'])
+    lambda kc: kc.export_lee('./0'),
+    lambda kc: kc.export_bip85(BIP85_PATH, 0),
+    lambda kc: kc.ecdh(b'\x04', ECDH_PATH),
+], ids=[
+    'derive_key', 'set_pinless_path', 'generate_mnemonic', 'export_lee',
+    'export_bip85', 'ecdh',
+])
 def test_key_commands_check_the_channel_before_their_arguments(call):
     transport = TamperingOnce(V3Card())
     kc = verified_v3_keycard(transport)
@@ -1418,6 +1431,40 @@ def test_key_commands_check_the_channel_before_their_arguments(call):
     with pytest.raises(
             SecureChannelNotOpenError,
             match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+APPLET_4_COMMANDS = pytest.mark.parametrize('name,call', [
+    ('export_lee', lambda kc: kc.export_lee()),
+    ('export_bip85', lambda kc: kc.export_bip85(BIP85_PATH, 32)),
+    ('ecdh', lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH)),
+], ids=['export_lee', 'export_bip85', 'ecdh'])
+
+
+@APPLET_4_COMMANDS
+def test_applet_4_commands_are_refused_on_applet_3_before_sending(
+        name, call):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(
+            UnsupportedByAppletError,
+            match=f'^{name} needs applet 4.0 or later$'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@APPLET_4_COMMANDS
+def test_applet_4_commands_check_the_pin_before_the_applet(name, call):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
         call(kc)
 
     assert transport.sent == sent
