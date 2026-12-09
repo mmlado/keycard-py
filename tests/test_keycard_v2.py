@@ -27,7 +27,7 @@ from keycard.parsing.keypath import KeyPath
 from keycard.parsing.lee_keys import LeeKeys
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 
-from tests.fakes import FailingOnce, tlv
+from tests.fakes import FailingOnce, signature_template, tlv
 from tests.identity_helpers import make_card_identity
 from tests.states import application_info
 from tests.v4_card import MASTER_PUBLIC_KEY, V4Card
@@ -458,10 +458,12 @@ def test_card_before_init_refuses_secured_commands(command):
     lambda keycard: keycard.export_key(DerivationOption.DERIVE, True, 'm'),
     lambda keycard: keycard.export_current_key(public_only=True),
     lambda keycard: keycard.export_extended_public_key("m/44'"),
+    lambda keycard: keycard.sign(bytes(32)),
+    lambda keycard: keycard.sign_with_path(bytes(32), "m/44'/60'/0'/0/0"),
 ], ids=[
     'change_pin', 'change_puk', 'remove_key', 'export_lee', 'export_bip85',
     'ecdh', 'load_key', 'export_key', 'export_current_key',
-    'export_extended_public_key',
+    'export_extended_public_key', 'sign', 'sign_with_path',
 ])
 def test_card_before_init_refuses_before_the_pin(command):
     card = V4Card()
@@ -845,3 +847,37 @@ def test_applet_4_commands_need_a_verified_pin_before_sending(call):
         call(keycard)
 
     assert len(card.inner_apdus) == sent
+
+
+SCHNORR = constants.SigningAlgorithm.SCHNORR_BIP340
+SCHNORR_PUBLIC_KEY = b'\x04' + b'\x11' * 64
+SCHNORR_SIGNATURE = b'\x00' + b'\x22' * 31 + b'\x33' * 32
+SCHNORR_REPLY = signature_template(
+    b'\x80\x41' + SCHNORR_PUBLIC_KEY, b'\x88\x40' + SCHNORR_SIGNATURE)
+DIGEST = b'\xAA' * 32
+
+
+@pytest.mark.parametrize('tweak', [None, b'\x07' * 32])
+@pytest.mark.parametrize('call,path', [
+    (lambda keycard, tweak: keycard.sign(DIGEST, SCHNORR, tweak), 'm'),
+    (
+        lambda keycard, tweak: keycard.sign_with_path(
+            DIGEST, "m/86'/0'/0'/0/0", algorithm=SCHNORR, tweak=tweak),
+        "m/86'/0'/0'/0/0",
+    ),
+], ids=['current', 'with_path'])
+def test_sign_schnorr_sends_tweak_before_path(call, path, tweak):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_SIGN] = (SCHNORR_REPLY, 0x9000)
+
+    result = call(keycard, tweak)
+
+    data = DIGEST + (tweak or bytes(32)) + KeyPath(path).data
+    assert card.inner_apdus[-1] == (
+        bytes([0x80, constants.INS_SIGN, DerivationOption.DERIVE, SCHNORR,
+               len(data)]) + data)
+    assert result.algo == SCHNORR
+    assert result.signature == SCHNORR_SIGNATURE
+    assert result.public_key == SCHNORR_PUBLIC_KEY
+    assert result.recovery_id is None

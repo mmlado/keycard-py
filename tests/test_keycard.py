@@ -1300,23 +1300,80 @@ def test_sign_pinless_with_a_channel_open_goes_through_it():
     assert result.public_key == SIGNING_PUBLIC_KEY
 
 
+def test_sign_pinless_after_the_channel_closed_sends_sign_plain():
+    card = V3Card()
+    transport = TamperingOnce(card)
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'select')
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+    sent = len(transport.apdus)
+
+    result = kc.sign_pinless(DIGEST)
+
+    assert transport.apdus[sent:] == [PINLESS_SIGN]
+    assert result.public_key == SIGNING_PUBLIC_KEY
+
+
 @pytest.mark.parametrize('call', [
     lambda kc: kc.sign(DIGEST),
     lambda kc: kc.sign_with_path(DIGEST, PATH),
-    lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
-], ids=['current', 'with_path', 'with_path-make_current'])
-def test_sign_other_than_pinless_needs_the_channel(call):
+], ids=['current', 'with_path'])
+def test_sign_needs_a_verified_pin_before_sending(call):
     transport = FailingOnce(V3Card())
-    kc = verified_v3_keycard(transport)
-    transport.error = ConnectionError('reader gone')
-    with pytest.raises(ConnectionError):
-        kc.get_data()
+    kc = v3_keycard(transport)
     sent = transport.sent
 
-    with pytest.raises(SecureChannelNotOpenError):
+    with pytest.raises(PINNotVerifiedError, match='PIN verification'):
         call(kc)
 
     assert transport.sent == sent
+
+
+def test_sign_checks_its_arguments_before_the_pin():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='Digest must be exactly 32 bytes'):
+        kc.sign(bytes(31))
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,error,match', [
+    (lambda kc: kc.sign(bytes(31)), ValueError, 'Digest must be'),
+    (lambda kc: kc.sign(DIGEST, tweak=DIGEST), ValueError, 'only used with'),
+    (
+        lambda kc: kc.sign(
+            DIGEST, constants.SigningAlgorithm.SCHNORR_BIP340, bytes(31)),
+        ValueError, 'Tweak must be',
+    ),
+    (lambda kc: kc.sign(DIGEST, 0xFF), NotImplementedError, 'algorithm 255'),
+    (lambda kc: kc.sign_with_path(DIGEST, ''), ValueError, 'cannot be empty'),
+    (lambda kc: kc.sign_with_path(DIGEST, 'x'), ValueError, 'Invalid'),
+    (lambda kc: kc.sign_pinless(bytes(31)), ValueError, 'Digest must be'),
+], ids=[
+    'digest', 'ecdsa_tweak', 'tweak_length', 'algorithm', 'empty_path',
+    'invalid_path', 'pinless_digest',
+])
+def test_sign_checks_its_arguments_before_sending(call, error, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(error, match=match):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+def test_sign_refuses_a_malformed_reply():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_SIGN] = (b'\x80\x41' + bytes(65), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='No public key'):
+        kc.sign(DIGEST)
 
 
 PRIVATE_KEY = (1).to_bytes(32, 'big')
@@ -1522,10 +1579,14 @@ ECDH_PATH = "m/44'/1237'/0'/0/0"
     lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, PATH),
     lambda kc: kc.export_current_key(),
     lambda kc: kc.export_extended_public_key("m/44'"),
+    lambda kc: kc.sign(DIGEST),
+    lambda kc: kc.sign_with_path(DIGEST, PATH),
+    lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
 ], ids=[
     'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
     'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh', 'load_key',
     'export_key', 'export_current_key', 'export_extended_public_key',
+    'sign', 'sign_with_path', 'sign_with_path-make_current',
 ])
 @pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
 def test_key_commands_need_an_open_channel_before_sending(call, how):
@@ -1552,10 +1613,14 @@ def test_key_commands_need_an_open_channel_before_sending(call, how):
     lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b''),
     lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, b'\x01'),
     lambda kc: kc.export_extended_public_key('m'),
+    lambda kc: kc.sign(bytes(31)),
+    lambda kc: kc.sign(DIGEST, constants.SigningAlgorithm.SCHNORR_BIP340),
+    lambda kc: kc.sign_with_path(DIGEST, ''),
 ], ids=[
     'derive_key', 'set_pinless_path', 'generate_mnemonic', 'export_lee',
     'export_bip85', 'ecdh', 'load_key', 'export_key',
-    'export_extended_public_key',
+    'export_extended_public_key', 'sign-digest', 'sign-schnorr',
+    'sign_with_path',
 ])
 def test_key_commands_check_the_channel_before_their_arguments(call):
     transport = TamperingOnce(V3Card())

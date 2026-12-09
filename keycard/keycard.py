@@ -948,9 +948,22 @@ class KeyCard:
         Returns:
             SignatureResult: The signature, its algorithm, the public key
                 and, for ECDSA, the recovery ID.
+
+        Raises:
+            InvalidStateError: If no secure channel is open, a Schnorr
+                signature is asked for before applet 4.0, the PIN is not
+                verified, or the card is not initialized.
+            NotImplementedError: If the algorithm is neither
+                ECDSA_SECP256K1 nor SCHNORR_BIP340.
+            ValueError: If the digest or tweak is not 32 bytes, or a tweak
+                is given for ECDSA.
+            APDUError: If the card returns an error (e.g., SW=0x6985).
+            InvalidResponseError: If the reply is malformed, holds another
+                kind of signature than asked for, or gives no public key or
+                recovery ID for the signature.
         """
-        return sign.sign(
-            self, digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
+        return self._sign(
+            digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
 
     def sign_with_path(
         self,
@@ -979,14 +992,23 @@ class KeyCard:
 
         Raises:
             InvalidStateError: If make_current is set on applet 4.0 or
-                later.
+                later, no secure channel is open, a Schnorr signature is
+                asked for before applet 4.0, the PIN is not verified, or
+                the card is not initialized.
+            NotImplementedError: If the algorithm is neither
+                ECDSA_SECP256K1 nor SCHNORR_BIP340.
+            ValueError: If the digest or tweak is not 32 bytes, a tweak is
+                given for ECDSA, or the path is empty or invalid.
+            APDUError: If the card returns an error (e.g., SW=0x6985).
+            InvalidResponseError: If the reply is malformed, holds another
+                kind of signature than asked for, or gives no public key or
+                recovery ID for the signature.
         """
         p1 = (
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
         )
-        return sign.sign(
-            self, digest, p1, algorithm, derivation_path=path, tweak=tweak)
+        return self._sign(digest, p1, algorithm, path=path, tweak=tweak)
 
     def sign_pinless(
         self,
@@ -1010,8 +1032,49 @@ class KeyCard:
             APDUError: If no PIN-less path is set.
             InvalidStateError: If the card does not use Secure Channel V1
                 or is not initialized.
+            InvalidResponseError: If the reply is malformed or gives no
+                public key or recovery ID for the signature.
         """
-        return sign.sign(self, digest, DerivationOption.PINLESS)
+        return self._sign(digest, DerivationOption.PINLESS)
+
+    def _sign(
+        self,
+        digest: bytes,
+        option: DerivationOption,
+        algorithm: SigningAlgorithm = SigningAlgorithm.ECDSA_SECP256K1,
+        path: Optional[str] = None,
+        tweak: Optional[bytes] = None
+    ) -> SignatureResult:
+        pinless = option == DerivationOption.PINLESS
+        if pinless:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'PIN-less signing')
+        elif option == DerivationOption.DERIVE_AND_MAKE_CURRENT:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+        if not pinless:
+            check(self._state, Need.SECURE_CHANNEL)
+        version = channel_version(self._state.version)
+        tweak = sign.arguments(digest, algorithm, tweak, version)
+        if not pinless:
+            check(self._state, Need.PIN_VERIFIED)
+        check(self._state, Need.INITIALIZED)
+
+        p1, data = sign.request(digest, option, path, tweak, version)
+        if pinless and not self._state.is_secure_channel_open:
+            response = self.send_apdu(
+                cla=constants.CLA_PROPRIETARY,
+                ins=constants.INS_SIGN,
+                p1=p1,
+                p2=algorithm,
+                data=data
+            )
+        else:
+            response = self.send_secure_apdu(
+                ins=constants.INS_SIGN,
+                p1=p1,
+                p2=algorithm,
+                data=data
+            )
+        return SignatureResult.parse(response, digest, algorithm)
 
     @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def load_key(
