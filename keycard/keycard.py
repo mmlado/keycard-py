@@ -813,17 +813,31 @@ class KeyCard:
                 the private key and chain code.
 
         Raises:
-            InvalidStateError: If a key is to be made current on applet 4.0
-                or later.
+            InvalidStateError: If a key is to be made current on a card that
+                does not use Secure Channel V1, no secure channel is open,
+                the PIN is not verified, or the card is not initialized.
+            ValueError: If no keypath is given unless CURRENT, a byte keypath
+                is not a multiple of 4 bytes, `source` names another start
+                than the path string does, or the path does not start at
+                the master key on applet 4.0 and later.
+            TypeError: If the keypath is neither a string nor bytes.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
-        return export_key.export_key(
-            self,
-            derivation_option=derivation_option,
-            public_only=public_only,
-            keypath=keypath,
-            make_current=make_current,
-            source=source
+        if (
+            make_current
+            or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
+        ):
+            check(self._state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+        check(self._state, Need.SECURE_CHANNEL)
+        check(self._state, Need.PIN_VERIFIED)
+        export_option = (
+            constants.KeyExportOption.PUBLIC_ONLY if public_only
+            else constants.KeyExportOption.PRIVATE_AND_PUBLIC
         )
+        return self._export(
+            derivation_option, export_option, keypath, make_current, source)
 
     def export_current_key(self, public_only: bool = False) -> ExportedKey:
         """
@@ -839,12 +853,20 @@ class KeyCard:
         Returns:
             ExportedKey: An object containing the public key, and optionally
                 the private key and chain code.
+
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
         return self.export_key(
             derivation_option=constants.DerivationOption.CURRENT,
             public_only=public_only
         )
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def export_extended_public_key(
         self,
         keypath: Union[str, bytes, bytearray]
@@ -862,12 +884,49 @@ class KeyCard:
             ExportedKey: The public key and the chain code.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If the path has no component: the card gives no
-                extended public key for the master key.
+                extended public key for the master key. Also for a byte
+                path that is not a multiple of 4 bytes, or a path that does
+                not start at the master key on applet 4.0 and later.
+            TypeError: If the keypath is neither a string nor bytes.
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
-        return export_key.export_extended_public_key(self, keypath)
+        return self._export(
+            DerivationOption.DERIVE,
+            constants.KeyExportOption.EXTENDED_PUBLIC,
+            keypath,
+            False,
+            constants.DerivationSource.MASTER
+        )
+
+    def _export(
+        self,
+        derivation_option: DerivationOption,
+        export_option: constants.KeyExportOption,
+        keypath: Optional[Union[str, bytes, bytearray]],
+        make_current: bool,
+        source: constants.DerivationSource
+    ) -> ExportedKey:
+        p1, data = export_key.request(
+            derivation_option,
+            export_option,
+            keypath,
+            make_current,
+            source,
+            channel_version(self._state.version)
+        )
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_KEY,
+            p1=p1,
+            p2=export_option,
+            data=data
+        )
+        return ExportedKey.parse(response)
 
     def sign(
         self,

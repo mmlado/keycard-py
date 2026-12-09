@@ -455,9 +455,13 @@ def test_card_before_init_refuses_secured_commands(command):
     lambda keycard: keycard.ecdh(b'\x04' + bytes(64), "m/44'/1237'/0'/0/0"),
     lambda keycard: keycard.load_key(
         LoadKeyType.BIP39_SEED, bip39_seed=bytes(64)),
+    lambda keycard: keycard.export_key(DerivationOption.DERIVE, True, 'm'),
+    lambda keycard: keycard.export_current_key(public_only=True),
+    lambda keycard: keycard.export_extended_public_key("m/44'"),
 ], ids=[
     'change_pin', 'change_puk', 'remove_key', 'export_lee', 'export_bip85',
-    'ecdh', 'load_key',
+    'ecdh', 'load_key', 'export_key', 'export_current_key',
+    'export_extended_public_key',
 ])
 def test_card_before_init_refuses_before_the_pin(command):
     card = V4Card()

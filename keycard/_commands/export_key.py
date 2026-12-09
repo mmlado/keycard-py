@@ -1,33 +1,24 @@
-from typing import TYPE_CHECKING, Optional, Union
+from typing import Optional, Union
 
-from .. import constants
-from ..constants import DerivationOption, KeyExportOption, DerivationSource
-from ..parsing.exported_key import ExportedKey
+from ..constants import DerivationOption, DerivationSource, KeyExportOption
 from ..parsing.keypath import KeyPath
-from .._preconditions import Need, check, requires
-from ..secure_channel import SecureChannelVersion, channel_version
-
-if TYPE_CHECKING:
-    from ..keycard import KeyCard
+from ..secure_channel import SecureChannelVersion
 
 
-def export_key(
-    card: 'KeyCard',
-    derivation_option: constants.DerivationOption,
-    public_only: bool,
-    keypath: Optional[Union[str, bytes, bytearray]] = None,
-    make_current: bool = False,
-    source: DerivationSource = DerivationSource.MASTER
-) -> ExportedKey:
+def request(
+    derivation_option: DerivationOption,
+    export_option: KeyExportOption,
+    keypath: Optional[Union[str, bytes, bytearray]],
+    make_current: bool,
+    source: DerivationSource,
+    version: SecureChannelVersion
+) -> tuple[int, bytes]:
     """
-    Export a key (public or private) from the card using an optional keypath.
-
-    If derivation_option == CURRENT, keypath can be omitted or empty.
+    Build the P1 and the data of an EXPORT KEY command.
 
     Args:
-        card: The card object
         derivation_option: e.g. DERIVE, CURRENT, DERIVE_AND_MAKE_CURRENT
-        public_only: If True, export only public key
+        export_option: What to export, sent as P2
         keypath: BIP32-style string or packed bytes, or None if CURRENT.
             A string says where it starts: "m/0" at the master key, "../0"
             at the parent of the current key, "./0" or "0" at the current
@@ -35,88 +26,21 @@ def export_key(
         make_current: Whether to update the card's current path
         source: Where a path in bytes starts: MASTER (0x00), PARENT (0x40),
             CURRENT (0x80)
+        version: The secure channel version of the card
 
     Returns:
-        ExportedKey: The key fields the card sent.
+        tuple[int, bytes]: P1 and the data.
 
     Raises:
-        InvalidStateError: If the PIN is not verified, the card is not
-            initialized, or a key is to be made current on a card that does
-            not use Secure Channel V1.
-        ValueError: If `source` names another start than the path string
-            does, or the path does not start at the master key on applet
-            4.0 and later, which exports from the master key only.
-        InvalidResponseError: If the reply is malformed or has no 0xA1
-            keypair template.
+        ValueError: If no keypath is given unless CURRENT, a byte keypath
+            is not a multiple of 4 bytes, `source` names another start than
+            the path string does, an extended public key is asked for
+            without a path component, or the path does not start at the
+            master key on Secure Channel V2.
+        TypeError: If the keypath is neither a string nor bytes.
     """
-    if (
-        make_current
-        or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
-    ):
-        check(card.state, Need.SECURE_CHANNEL_V1, 'Making a key current')
-    check(card.state, Need.PIN_VERIFIED)
-    return _export(
-        card,
-        derivation_option,
-        (
-            KeyExportOption.PUBLIC_ONLY if public_only
-            else KeyExportOption.PRIVATE_AND_PUBLIC
-        ),
-        keypath,
-        make_current,
-        source
-    )
-
-
-@requires(Need.PIN_VERIFIED)
-def export_extended_public_key(
-    card: 'KeyCard',
-    keypath: Union[str, bytes, bytearray]
-) -> ExportedKey:
-    """
-    Export the public key at a path with its chain code, from which the
-    public keys of its non-hardened children derive without the card.
-
-    Args:
-        card: The card object
-        keypath: BIP32-style string or packed bytes, of at least one
-            component. A string says where it starts, as in `export_key`;
-            bytes start at the master key.
-
-    Returns:
-        ExportedKey: The public key and the chain code.
-
-    Raises:
-        InvalidStateError: If the PIN is not verified or the card is not
-            initialized.
-        ValueError: If the path has no component: applet 4.0 and later
-            refuse the master key, and earlier applets answer for it with
-            a chain code that is not its own.
-        APDUError: If the card refuses the path, as it does for five or
-            more components under m/43'/60'/1581'.
-        InvalidResponseError: If the reply is malformed or has no 0xA1
-            keypair template.
-    """
-    return _export(
-        card,
-        DerivationOption.DERIVE,
-        KeyExportOption.EXTENDED_PUBLIC,
-        keypath,
-        False,
-        DerivationSource.MASTER
-    )
-
-
-def _export(
-    card: 'KeyCard',
-    derivation_option: constants.DerivationOption,
-    export_option: KeyExportOption,
-    keypath: Optional[Union[str, bytes, bytearray]],
-    make_current: bool,
-    source: DerivationSource
-) -> ExportedKey:
     if keypath is None:
-        if derivation_option != constants.DerivationOption.CURRENT:
+        if derivation_option != DerivationOption.CURRENT:
             raise ValueError(
                 "Keypath required unless using CURRENT derivation")
         data = b""
@@ -141,7 +65,7 @@ def _export(
 
     if (
         source != DerivationSource.MASTER
-        and channel_version(card.state.version) == SecureChannelVersion.V2
+        and version == SecureChannelVersion.V2
     ):
         raise ValueError(
             "Applet 4.0 exports from the master key only; start at m")
@@ -152,12 +76,4 @@ def _export(
     else:
         p1 = derivation_option
     p1 |= source
-
-    response = card.send_secure_apdu(
-        ins=constants.INS_EXPORT_KEY,
-        p1=p1,
-        p2=export_option,
-        data=data
-    )
-
-    return ExportedKey.parse(response)
+    return p1, data

@@ -1137,6 +1137,99 @@ def test_export_key_sends_the_options(call, p1, p2, data):
         bytes([0x80, 0xC2, p1, p2, len(data)]) + data)
 
 
+def test_export_key_reply_without_the_template_raises():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_EXPORT_KEY] = (
+        tlv(0x80, CARD_PUBLIC_KEY), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='No template 0xA1'):
+        kc.export_current_key()
+
+
+def test_export_extended_public_key_sends_p2_2():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    chain_code = b'\x02' * 32
+    card.replies[constants.INS_EXPORT_KEY] = (
+        tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY) + tlv(0x82, chain_code)),
+        0x9000)
+
+    key = kc.export_extended_public_key("m/44'")
+
+    assert card.inner_apdus[-1] == bytes.fromhex('80C20102048000002C')
+    assert key == ExportedKey(
+        public_key=CARD_PUBLIC_KEY, chain_code=chain_code)
+    assert key.is_extended
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, PATH),
+    lambda kc: kc.export_current_key(),
+    lambda kc: kc.export_extended_public_key("m/44'"),
+], ids=['export_key', 'export_current_key', 'export_extended_public_key'])
+def test_export_key_needs_a_verified_pin_before_sending(call):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,error,match', [
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, 'm/0',
+            source=constants.DerivationSource.CURRENT),
+        ValueError, 'starts at',
+    ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, b'\x01\x02\x03'),
+        ValueError, 'multiple of 4',
+    ),
+    (
+        lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True),
+        ValueError, 'Keypath required',
+    ),
+    (
+        lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, 1),
+        TypeError, 'string or bytes',
+    ),
+    (
+        lambda kc: kc.export_extended_public_key('m'),
+        ValueError, 'at least one component',
+    ),
+], ids=['source', 'byte_length', 'no_path', 'type', 'no_component'])
+def test_export_key_checks_its_arguments_before_sending(call, error, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(error, match=match):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, './0'),
+    lambda kc: kc.export_extended_public_key('../0'),
+], ids=['export_key', 'export_extended_public_key'])
+def test_export_key_on_applet_4_starts_at_master_before_sending(call):
+    applet = Applet4()
+    kc = applet.verified()
+    sent = applet.transport.sent
+
+    with pytest.raises(ValueError, match='start at m'):
+        call(kc)
+
+    assert applet.transport.sent == sent
+
+
 @pytest.mark.parametrize('call,p1,path', [
     (lambda kc: kc.sign(DIGEST), 0x00, b''),
     (lambda kc: kc.sign_with_path(DIGEST, PATH), 0x01, PATH_DATA),
@@ -1426,9 +1519,13 @@ ECDH_PATH = "m/44'/1237'/0'/0/0"
     lambda kc: kc.export_bip85(BIP85_PATH, 32),
     lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH),
     lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=SEED),
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, PATH),
+    lambda kc: kc.export_current_key(),
+    lambda kc: kc.export_extended_public_key("m/44'"),
 ], ids=[
     'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
     'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh', 'load_key',
+    'export_key', 'export_current_key', 'export_extended_public_key',
 ])
 @pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
 def test_key_commands_need_an_open_channel_before_sending(call, how):
@@ -1453,9 +1550,12 @@ def test_key_commands_need_an_open_channel_before_sending(call, how):
     lambda kc: kc.export_bip85(BIP85_PATH, 0),
     lambda kc: kc.ecdh(b'\x04', ECDH_PATH),
     lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b''),
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, b'\x01'),
+    lambda kc: kc.export_extended_public_key('m'),
 ], ids=[
     'derive_key', 'set_pinless_path', 'generate_mnemonic', 'export_lee',
-    'export_bip85', 'ecdh', 'load_key',
+    'export_bip85', 'ecdh', 'load_key', 'export_key',
+    'export_extended_public_key',
 ])
 def test_key_commands_check_the_channel_before_their_arguments(call):
     transport = TamperingOnce(V3Card())
