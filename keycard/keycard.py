@@ -5,21 +5,16 @@ from typing import Iterable, Optional, Union
 from . import constants
 from ._commands import (
     credentials,
-    derive_key,
     ecdh,
     export_bip85,
     export_key,
     export_lee,
-    generate_key,
-    generate_mnemonic,
     get_data,
     init,
     load_key,
     mutually_authenticate,
     open_secure_channel,
     pair,
-    remove_key,
-    set_pinless_path,
     sign,
     store_data,
 )
@@ -42,6 +37,7 @@ from .parsing.application_info import ApplicationInfo
 from .parsing.application_status import ApplicationStatus
 from .parsing.exported_key import ExportedKey
 from .parsing.identity import parse as parse_identity
+from .parsing.keypath import KeyPath
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
 from .pairing import Pairing
@@ -558,6 +554,7 @@ class KeyCard:
         self.send_apdu(ins=constants.INS_FACTORY_RESET, p1=0xAA, p2=0x55)
         self._state.factory_reset_done()
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def generate_key(self) -> bytes:
         '''
         Generates a new key on the card and returns the key UID.
@@ -566,11 +563,11 @@ class KeyCard:
             bytes: Key UID (SHA-256 of the public key)
 
         Raises:
-            InvalidStateError: If no secure channel is open or the PIN is not
-                verified.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             APDUError: If the response status word is not 0x9000
         '''
-        key_uid = generate_key.generate_key(self)
+        key_uid = self.send_secure_apdu(ins=constants.INS_GENERATE_KEY)
         self._state.key_generated()
         return key_uid
 
@@ -689,14 +686,17 @@ class KeyCard:
                 raise
             raise mapped from error
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def remove_key(self) -> None:
         '''
         Removes the current key from the card.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             APDUError: If the response status word is not 0x9000.
         '''
-        remove_key.remove_key(self)
+        self.send_secure_apdu(ins=constants.INS_REMOVE_KEY)
         self._state.key_removed()
 
     def store_data(
@@ -1041,6 +1041,7 @@ class KeyCard:
         """
         return ecdh.ecdh(self, public_key, path)
 
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def set_pinless_path(self, path: str) -> None:
         """
         Set a PIN-less path on the card. Allows signing without PIN/auth if the
@@ -1052,11 +1053,22 @@ class KeyCard:
                         pinless path.
 
         Raises:
-            ValueError: If the path does not start at the master key.
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the path does not start at the master key or is
+                not a valid path.
+            APDUError: If the card rejects the path.
         """
-        set_pinless_path.set_pinless_path(self, path)
+        data = b''
+        if path:
+            keypath = KeyPath(path)
+            if keypath.source != constants.DerivationSource.MASTER:
+                raise ValueError("A PIN-less path is absolute; start at m")
+            data = keypath.data
+        self.send_secure_apdu(ins=constants.INS_SET_PINLESS_PATH, data=data)
 
+    @requires(Need.SECURE_CHANNEL)
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
         """
         Generate a BIP39 mnemonic using the card's RNG.
@@ -1068,9 +1080,32 @@ class KeyCard:
         Returns:
             List[int]: List of integers (0-2047) corresponding to wordlist
                 indexes.
-        """
-        return generate_mnemonic.generate_mnemonic(self, checksum_size)
 
+        Raises:
+            InvalidStateError: If no secure channel is open or the card is not
+                initialized.
+            ValueError: If the checksum size is outside the allowed range.
+            APDUError: If the card rejects the request.
+            InvalidResponseError: If the reply has an odd number of bytes.
+        """
+        if not (4 <= checksum_size <= 8):
+            raise ValueError("Checksum size must be between 4 and 8")
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_GENERATE_MNEMONIC,
+            p1=checksum_size
+        )
+
+        if len(response) % 2 != 0:
+            raise InvalidResponseError(
+                "Response must contain an even number of bytes")
+
+        return [
+            (response[i] << 8) | response[i + 1]
+            for i in range(0, len(response), 2)
+        ]
+
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def derive_key(self, path: str) -> None:
         """
         Set the derivation path for subsequent SIGN and EXPORT KEY commands.
@@ -1083,9 +1118,18 @@ class KeyCard:
                         the master key current.
 
         Raises:
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the path is not a valid path.
+            APDUError: If the derivation fails or the format is invalid.
         """
-        derive_key.derive_key(self, path)
+        keypath = KeyPath(path)
+        self.send_secure_apdu(
+            ins=constants.INS_DERIVE_KEY,
+            p1=keypath.source,
+            data=keypath.data
+        )
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:
         '''

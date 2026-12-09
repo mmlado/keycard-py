@@ -441,8 +441,9 @@ def test_card_before_init_refuses_secured_commands(command):
 @pytest.mark.parametrize('command', [
     lambda keycard: keycard.change_pin('654321'),
     lambda keycard: keycard.change_puk(PUK),
+    lambda keycard: keycard.remove_key(),
 ], ids=[
-    'change_pin', 'change_puk',
+    'change_pin', 'change_puk', 'remove_key',
 ])
 def test_card_before_init_refuses_before_the_pin(command):
     card = V4Card()

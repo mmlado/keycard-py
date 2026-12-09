@@ -1270,6 +1270,159 @@ def test_generate_mnemonic_reads_the_word_indexes():
     assert card.inner_apdus[-1] == bytes([0x80, 0xD2, 0x06, 0x00, 0x00])
 
 
+@pytest.mark.parametrize('checksum_size', [2, 3, 9])
+def test_generate_mnemonic_checks_the_checksum_size_before_sending(
+        checksum_size):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='between 4 and 8'):
+        kc.generate_mnemonic(checksum_size=checksum_size)
+
+    assert transport.sent == sent
+
+
+def test_generate_mnemonic_odd_length_reply_raises():
+    card = V3Card()
+    kc = v3_keycard(card)
+    card.replies[constants.INS_GENERATE_MNEMONIC] = (b'\x00\x01\x02', 0x9000)
+
+    with pytest.raises(
+            InvalidResponseError,
+            match='Response must contain an even number of bytes'):
+        kc.generate_mnemonic()
+
+
+def test_generate_key_returns_the_key_uid():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_GENERATE_KEY] = (b'\x01' * 32, 0x9000)
+
+    assert kc.generate_key() == b'\x01' * 32
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xD4, 0x00, 0x00, 0x00])
+
+
+def test_generate_key_refused_raises_the_status_word():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_GENERATE_KEY] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError) as error:
+        kc.generate_key()
+
+    assert error.value.sw == 0x6A80
+
+
+def test_generate_key_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError, match='PIN verification'):
+        kc.generate_key()
+
+    assert transport.sent == sent
+
+
+def test_remove_key_sends_remove_key():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    assert kc.remove_key() is None
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xD3, 0x00, 0x00, 0x00])
+
+
+@pytest.mark.parametrize('path,inner', [
+    ("m/44'", bytes.fromhex('80D10000048000002C')),
+    ('m', bytes.fromhex('80D1000000')),
+    ('../0', bytes.fromhex('80D140000400000000')),
+    ('./0', bytes.fromhex('80D180000400000000')),
+])
+def test_derive_key_sends_the_path(path, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    kc.derive_key(path)
+
+    assert card.inner_apdus[-1] == inner
+
+
+@pytest.mark.parametrize('path,inner', [
+    (
+        "m/44'/60'/0'/0/0",
+        bytes.fromhex('80C1000014') + bytes.fromhex(
+            '8000002C8000003C800000000000000000000000'),
+    ),
+    ('', bytes.fromhex('80C1000000')),
+])
+def test_set_pinless_path_sends_the_path(path, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    kc.set_pinless_path(path)
+
+    assert card.inner_apdus[-1] == inner
+
+
+@pytest.mark.parametrize('path', ['./5', '../5', '5'])
+def test_set_pinless_path_starts_at_master_before_sending(path):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='start at m'):
+        kc.set_pinless_path(path)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.generate_key(),
+    lambda kc: kc.remove_key(),
+    lambda kc: kc.derive_key("m/44'"),
+    lambda kc: kc.set_pinless_path("m/44'"),
+    lambda kc: kc.generate_mnemonic(),
+], ids=[
+    'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
+    'generate_mnemonic',
+])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_key_commands_need_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.derive_key('x'),
+    lambda kc: kc.set_pinless_path('../5'),
+    lambda kc: kc.generate_mnemonic(checksum_size=2),
+], ids=['derive_key', 'set_pinless_path', 'generate_mnemonic'])
+def test_key_commands_check_the_channel_before_their_arguments(call):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
 def test_state_is_a_card_state_that_cannot_be_replaced():
     kc = KeyCard(MagicMock())
 
