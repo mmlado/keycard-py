@@ -1,3 +1,5 @@
+import contextlib
+
 import pytest
 
 from keycard import constants
@@ -10,6 +12,7 @@ from keycard.exceptions import (
     PINBlockedError,
     PUKBlockedError,
     SecureChannelNotOpenError,
+    UnsupportedByAppletError,
     UntrustedCardError,
     WrongPUKError,
 )
@@ -464,3 +467,69 @@ def test_get_challenge_before_init():
     assert keycard.get_challenge(16) == bytes(16)
     assert card.inner_apdus[-1] == bytes([0x80, 0x84, 16, 0x00, 0])
     assert not keycard.is_initialized
+
+
+def v1_only_keycard(state):
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    if state == 'not-initialized':
+        keycard.open_secure_channel()
+        keycard.state.pin_verified()
+        return keycard, transport
+    keycard.init(PIN, PUK)
+    if state == 'ready':
+        keycard.verify_pin(PIN)
+    elif state == 'channel-closed':
+        keycard.select()
+    return keycard, transport
+
+
+@pytest.mark.parametrize('call', [
+    lambda keycard: keycard.derive_key("m/44'"),
+    lambda keycard: keycard.pair(bytes(32)),
+    lambda keycard: keycard.unpair(0),
+    lambda keycard: keycard.set_pinless_path("m/44'"),
+    lambda keycard: keycard.mutually_authenticate(),
+    lambda keycard: keycard.change_pairing_secret(bytes(32)),
+    lambda keycard: keycard.get_key_path,
+    lambda keycard: keycard.sign_pinless(bytes(32)),
+    lambda keycard: keycard.sign_with_path(
+        bytes(32), "m/44'", make_current=True),
+    lambda keycard: keycard.export_key(
+        DerivationOption.DERIVE, True, "m/44'", make_current=True),
+    lambda keycard: keycard.export_key(
+        DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
+], ids=[
+    'derive_key', 'pair', 'unpair', 'set_pinless_path',
+    'mutually_authenticate', 'change_pairing_secret', 'get_key_path',
+    'sign_pinless', 'sign_with_path-make_current',
+    'export_key-make_current', 'export_key-derive_and_make_current',
+])
+@pytest.mark.parametrize('state', [
+    'ready', 'pin-not-verified', 'channel-closed', 'not-initialized'])
+def test_secure_channel_v1_calls_refused_on_v2_without_sending(call, state):
+    keycard, transport = v1_only_keycard(state)
+    sent = transport.sent
+
+    with pytest.raises(UnsupportedByAppletError, match='Secure Channel V1'):
+        call(keycard)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,ins', [
+    (lambda keycard: keycard.change_pin('654321'),
+     constants.INS_CHANGE_SECRET),
+    (lambda keycard: keycard.status, constants.INS_GET_STATUS),
+    (lambda keycard: keycard.export_key(
+        DerivationOption.DERIVE, True, "m/44'"), constants.INS_EXPORT_KEY),
+], ids=['change_pin', 'status', 'export_key'])
+def test_other_options_reach_a_v2_card(call, ins):
+    keycard, transport = v1_only_keycard('ready')
+    card = transport.card
+    before = len(card.inner_apdus)
+
+    with contextlib.suppress(APDUError):
+        call(keycard)
+
+    assert [apdu[1] for apdu in card.inner_apdus[before:]] == [ins]
