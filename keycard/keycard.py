@@ -6,14 +6,13 @@ from . import constants
 from ._commands import (
     credentials,
     export_key,
-    get_data,
     init,
     load_key,
     mutually_authenticate,
     open_secure_channel,
     pair,
     sign,
-    store_data,
+    storage,
 )
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
@@ -697,6 +696,7 @@ class KeyCard:
         self.send_secure_apdu(ins=constants.INS_REMOVE_KEY)
         self._state.key_removed()
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def store_data(
         self,
         data: bytes,
@@ -706,6 +706,7 @@ class KeyCard:
         Stores data on the card in the specified slot.
 
         NDEF data is the complete NDEF file, starting with its 2-byte length.
+        From applet 3.2 it can be up to 512 bytes and is sent in chunks.
 
         Args:
             data (bytes): The data to store (max 127 bytes, or 512 bytes for
@@ -714,10 +715,17 @@ class KeyCard:
                 CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If the slot is not a StorageSlot or one of its
                 values, or the data is too long.
+            APDUError: If the response status word is not 0x9000.
         """
-        store_data.store_data(self, data, slot)
+        slot = constants.StorageSlot(slot)
+        for p2, chunk in storage.store_requests(
+                data, slot, self._state.version):
+            self.send_secure_apdu(
+                ins=constants.INS_STORE_DATA, p1=slot, p2=p2, data=chunk)
 
     @requires(Need.SELECTED)
     def get_challenge(self, length: int) -> bytes:
@@ -760,6 +768,7 @@ class KeyCard:
                 f'Expected {length} random bytes, got {len(response)}')
         return response
 
+    @requires(Need.SELECTED)
     def get_data(
         self,
         slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
@@ -768,19 +777,54 @@ class KeyCard:
         Gets the data on the card previously stored with the store data command
         in the specified slot.
 
+        It is read through the secure channel when one is open, and in plain
+        otherwise.
+
         NDEF data is the complete NDEF file, starting with its 2-byte length.
-        Applets before 4.0 return at most the first 223 bytes.
+        From applet 4.0 it is read in segments until the whole file is
+        received; earlier applets return at most the first 223 bytes.
 
         Args:
             slot (StorageSlot | int): Where to retrieve the data (PUBLIC, NDEF,
                 CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
+            InvalidStateError: If the card is not selected, or a secure
+                channel is open on a card that is not initialized.
             ValueError: If the slot is not a StorageSlot or one of its
                 values.
             InvalidResponseError: If segmented NDEF data is malformed.
+            APDUError: If the response status word is not 0x9000.
         """
-        return get_data.get_data(self, slot)
+        slot = constants.StorageSlot(slot)
+        data = self._get_data(slot, 0)
+        if (
+            slot != constants.StorageSlot.NDEF
+            or self._state.version < storage.SEGMENTED_NDEF_VERSION
+        ):
+            return data
+
+        p2 = storage.ndef_next(data)
+        while p2 is not None:
+            segment = self._get_data(slot, p2)
+            if not segment:
+                raise InvalidResponseError(
+                    "Card returned an empty NDEF segment")
+            data += segment
+            p2 = storage.ndef_next(data)
+        return storage.ndef_file(data)
+
+    def _get_data(self, slot: constants.StorageSlot, p2: int) -> bytes:
+        if self._state.is_secure_channel_open:
+            check(self._state, Need.INITIALIZED)
+            return self.send_secure_apdu(
+                ins=constants.INS_GET_DATA, p1=slot, p2=p2)
+        return self.send_apdu(
+            cla=constants.CLA_PROPRIETARY,
+            ins=constants.INS_GET_DATA,
+            p1=slot,
+            p2=p2
+        )
 
     def export_key(
         self,

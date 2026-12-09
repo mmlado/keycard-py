@@ -1092,8 +1092,10 @@ def test_store_data_sends_the_slot(slot, p1):
 @pytest.mark.parametrize('slot,p1', [
     ((), 0x00),
     ((constants.StorageSlot.CASH,), 0x02),
+    ((0,), 0x00),
+    ((1,), 0x01),
     ((2,), 0x02),
-], ids=['default', 'cash', 'int'])
+], ids=['default', 'cash', 'int-0', 'int-1', 'int-2'])
 def test_get_data_reads_the_slot(slot, p1):
     card = V3Card()
     kc = v3_keycard(card)
@@ -1102,6 +1104,165 @@ def test_get_data_reads_the_slot(slot, p1):
     assert kc.get_data(*slot) == b'data'
 
     assert card.inner_apdus[-1] == bytes([0x80, 0xCA, p1, 0x00, 0x00])
+
+
+NDEF = bytes(range(256)) * 2
+
+
+@pytest.mark.parametrize('slot', [
+    constants.StorageSlot.NDEF, 1], ids=['member', 'int'])
+def test_store_data_sends_ndef_in_chunks(slot):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(NDEF[:300], slot)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E20100DC') + NDEF[:220],
+        bytes.fromhex('80E2013750') + NDEF[220:300],
+    ]
+
+
+def test_store_data_sends_short_ndef_in_one_chunk():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(b'\x00\x03abc', constants.StorageSlot.NDEF)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E2010005') + b'\x00\x03abc']
+
+
+@pytest.mark.parametrize('data,slot,match', [
+    (b'a' * 128, constants.StorageSlot.PUBLIC, '^Data too long'),
+    (NDEF + b'a', constants.StorageSlot.NDEF, 'NDEF data too long'),
+], ids=['public', 'ndef'])
+def test_store_data_refuses_too_long_data_without_sending(data, slot, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match=match):
+        kc.store_data(data, slot)
+
+    assert transport.sent == sent
+
+
+def test_store_data_sends_ndef_in_one_command_before_3_2():
+    card = V3Card()
+    card.version = (3, 1)
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(b'\x00\x03abc', constants.StorageSlot.NDEF)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E2010005') + b'\x00\x03abc']
+
+
+def test_store_data_refuses_long_ndef_before_3_2_without_sending():
+    card = V3Card()
+    card.version = (3, 1)
+    transport = FailingOnce(card)
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='^Data too long'):
+        kc.store_data(bytes(128), constants.StorageSlot.NDEF)
+
+    assert transport.sent == sent
+
+
+INVALID_SLOTS = [3, -1, 256, 'PUBLIC', '0', None]
+
+
+@pytest.mark.parametrize('slot', INVALID_SLOTS)
+def test_store_data_refuses_an_invalid_slot_without_sending(slot):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError):
+        kc.store_data(b'abc', slot)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('channel', [True, False], ids=['secure', 'plain'])
+@pytest.mark.parametrize('slot', INVALID_SLOTS)
+def test_get_data_refuses_an_invalid_slot_without_sending(slot, channel):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport) if channel else selected_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError):
+        kc.get_data(slot)
+
+    assert transport.sent == sent
+
+
+def test_store_data_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.store_data(b'abc')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.store_data(b'abc'),
+    lambda kc: kc.store_data(b'a' * 128),
+    lambda kc: kc.store_data(NDEF + b'a', constants.StorageSlot.NDEF),
+    lambda kc: kc.store_data(b'abc', 3),
+], ids=['valid', 'too-long', 'ndef-too-long', 'invalid-slot'])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_store_data_needs_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('slot,p1', [
+    ((), 0x00),
+    ((constants.StorageSlot.NDEF,), 0x01),
+    ((2,), 0x02),
+], ids=['default', 'ndef', 'int'])
+def test_get_data_without_a_channel_is_sent_plain(slot, p1):
+    card = V3Card()
+    transport = FailingOnce(card)
+    kc = selected_v3_keycard(transport)
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+    card.replies[constants.INS_GET_DATA] = (b'data', 0x9000)
+
+    assert kc.get_data(*slot) == b'data'
+
+    assert transport.apdus[-1] == bytes([0x80, 0xCA, p1, 0x00, 0x00])
+
+
+def test_get_data_reads_ndef_once_before_applet_4():
+    card = V3Card()
+    kc = v3_keycard(card)
+    before = len(card.inner_apdus)
+    first = (298).to_bytes(2, 'big') + bytes(221)
+    card.replies[constants.INS_GET_DATA] = (first, 0x9000)
+
+    assert kc.get_data(constants.StorageSlot.NDEF) == first
+
+    assert card.inner_apdus[before:] == [bytes.fromhex('80CA010000')]
 
 
 PATH = "m/44'/60'/0'/0/0"

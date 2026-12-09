@@ -35,6 +35,7 @@ class V4Card:
         self.wrong_puk_sw = 0x63C4
         self.inner_apdus: list[bytes] = []
         self.replies: dict[int, tuple[bytes, int]] = {}
+        self.data: dict[int, bytes] = {}
         self.sign_transcript = True
 
     def connect(self) -> None:
@@ -119,6 +120,9 @@ class V4Card:
             return b'', 0x9000 if data == self.pin else self.wrong_pin_sw
         if ins == 0x84:
             return bytes(inner[2]), 0x9000
+        if ins == 0xCA:
+            offset = 4 * inner[3]
+            return self.data.get(inner[2], b'')[offset:offset + 244], 0x9000
         if ins == 0xC2 and not data:
             return tlv(0xA1, tlv(0x80, MASTER_PUBLIC_KEY)), 0x9000
         if ins == 0xF2:

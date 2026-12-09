@@ -57,6 +57,7 @@ class V3Card:
 
     def __init__(self) -> None:
         self.replies: dict[int, tuple[bytes, int]] = {}
+        self.version = (3, 2)
         self.inner_apdus: list[bytes] = []
         self._wipe()
 
@@ -159,7 +160,7 @@ class V3Card:
         free = sum(i not in self.pairings for i in range(PAIRING_SLOTS))
         info = (
             tlv(0x8F, self.uid) + tlv(0x80, self._public_key())
-            + tlv(0x02, b'\x03\x02') + tlv(0x02, bytes([free]))
+            + tlv(0x02, bytes(self.version)) + tlv(0x02, bytes([free]))
             + tlv(0x8E, b'') + tlv(0x8D, b'\x1f')
         )
         return APDUResponse(tlv(0xA4, info), 0x9000)

@@ -460,10 +460,11 @@ def test_card_before_init_refuses_secured_commands(command):
     lambda keycard: keycard.export_extended_public_key("m/44'"),
     lambda keycard: keycard.sign(bytes(32)),
     lambda keycard: keycard.sign_with_path(bytes(32), "m/44'/60'/0'/0/0"),
+    lambda keycard: keycard.store_data(b'data'),
 ], ids=[
     'change_pin', 'change_puk', 'remove_key', 'export_lee', 'export_bip85',
     'ecdh', 'load_key', 'export_key', 'export_current_key',
-    'export_extended_public_key', 'sign', 'sign_with_path',
+    'export_extended_public_key', 'sign', 'sign_with_path', 'store_data',
 ])
 def test_card_before_init_refuses_before_the_pin(command):
     card = V4Card()
@@ -881,3 +882,59 @@ def test_sign_schnorr_sends_tweak_before_path(call, path, tweak):
     assert result.signature == SCHNORR_SIGNATURE
     assert result.public_key == SCHNORR_PUBLIC_KEY
     assert result.recovery_id is None
+
+
+NDEF = (298).to_bytes(2, 'big') + bytes(range(256)) + bytes(42)
+
+
+@pytest.mark.parametrize('slot', [constants.StorageSlot.NDEF, 1],
+                         ids=['member', 'int'])
+def test_get_data_reads_ndef_in_segments(slot):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.data[1] = NDEF
+    before = len(card.inner_apdus)
+
+    assert keycard.get_data(slot) == NDEF
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80CA010000'), bytes.fromhex('80CA013D00')]
+
+
+def test_get_data_reads_a_short_ndef_file_once():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.data[1] = b'\x00\x03abc' + bytes(3)
+    before = len(card.inner_apdus)
+
+    assert keycard.get_data(constants.StorageSlot.NDEF) == b'\x00\x03abc'
+
+    assert len(card.inner_apdus) == before + 1
+
+
+@pytest.mark.parametrize('data,match', [
+    (b'\x00', 'length header'),
+    (b'\x01\x00' + bytes(3), 'not aligned'),
+    ((300).to_bytes(2, 'big') + bytes(242), 'empty NDEF segment'),
+], ids=['header', 'aligned', 'empty'])
+def test_get_data_refuses_malformed_ndef(data, match):
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.data[1] = data
+
+    with pytest.raises(InvalidResponseError, match=match):
+        keycard.get_data(constants.StorageSlot.NDEF)
+
+
+def test_store_data_sends_ndef_in_chunks():
+    card = V4Card()
+    keycard = verified_keycard(card)
+    card.replies[constants.INS_STORE_DATA] = (b'', 0x9000)
+    before = len(card.inner_apdus)
+
+    keycard.store_data(NDEF, constants.StorageSlot.NDEF)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E20100DC') + NDEF[:220],
+        bytes.fromhex('80E2013750') + NDEF[220:],
+    ]
