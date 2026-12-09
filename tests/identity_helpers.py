@@ -11,7 +11,10 @@ from keycard.ident_applet import create_identity
 TEST_CA_PRIVATE_KEY = int(
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2', 16)
 
-__all__ = ['CardIdentity', 'TEST_CA_PUBLIC_KEY', 'make_card_identity']
+__all__ = [
+    'CardIdentity', 'TEST_CA_PUBLIC_KEY', 'ber_length', 'ident_response',
+    'make_card_identity',
+]
 
 
 @dataclass
@@ -34,3 +37,16 @@ def make_card_identity(
         ec.derive_private_key(
             int.from_bytes(private_key, 'big'), ec.SECP256K1()),
         certificate)
+
+
+def ber_length(length: int) -> bytes:
+    return bytes([length]) if length < 0x80 else bytes([0x81, length])
+
+
+def ident_response(certificate: bytes, signature_der: bytes) -> bytes:
+    signature = signature_der[2:]
+    inner = (
+        b'\x8A' + ber_length(len(certificate)) + certificate
+        + b'\x30' + ber_length(len(signature)) + signature
+    )
+    return b'\xA0' + ber_length(len(inner)) + inner

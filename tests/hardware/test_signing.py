@@ -170,6 +170,24 @@ def test_sign_pinless_without_a_channel(verified_keycard):
     verify_ecdsa(result)
 
 
+def test_v1_refuses_applet_4_commands(verified_keycard):
+    keycard = verified_keycard
+    if is_v2(keycard):
+        pytest.skip('applet 3.x only')
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
+        keycard.export_lee()
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
+        keycard.export_bip85("m/83696968'/0'/0'", 64)
+    with pytest.raises(UnsupportedByAppletError, match='applet 4.0'):
+        keycard.ecdh(master_public_key(SEED), "m/44'/1237'/0'/0/0")
+    assert keycard.is_secure_channel_open
+
+    current = keycard.export_current_key(public_only=True)
+    assert current.public_key == master_public_key(SEED)
+
+
 def test_v2_rejects_removed_derivation_options(verified_keycard):
     keycard = verified_keycard
     if not is_v2(keycard):

@@ -19,6 +19,8 @@ ENTROPY = bytes.fromhex(
 
 @pytest.fixture
 def bip85_keycard(verified_keycard):
+    if verified_keycard.secure_channel_version != SecureChannelVersion.V2:
+        pytest.skip('applet 4.0 only')
     verified_keycard.load_key(
         LoadKeyType.EXTENDED_ECC,
         private_key=PRIVATE_KEY,
@@ -28,13 +30,6 @@ def bip85_keycard(verified_keycard):
 
 def test_export_bip85(bip85_keycard):
     keycard = bip85_keycard
-
-    if keycard.secure_channel_version != SecureChannelVersion.V2:
-        with pytest.raises(APDUError) as excinfo:
-            keycard.export_bip85(PATH, 64)
-        assert excinfo.value.sw == 0x6D00
-        assert keycard.status.pin_retry_count > 0
-        return
 
     assert keycard.export_bip85(PATH, 64) == ENTROPY
     assert keycard.export_bip85(PATH, 16) == ENTROPY[:16]

@@ -1,7 +1,6 @@
 import pytest
-from keycard.card_interface import CardInterface
 from keycard.card_state import CardState
-from keycard.preconditions import Need, check, requires
+from keycard._preconditions import Need, check, requires
 from keycard.exceptions import (
     InvalidStateError,
     NotInitializedError,
@@ -19,7 +18,7 @@ NO_CHANNEL = 'Secure Channel must be satisfied.'
 NO_PIN = 'PIN verification must be satisfied.'
 
 
-class DummyCard(CardInterface):
+class DummyCard:
     def __init__(self, state):
         self._state = state
 
@@ -64,6 +63,8 @@ def uninitialized_with_pin():
     (Need.PIN_VERIFIED, card_state()),
     (Need.SECURE_CHANNEL_V1, card_state(version=(3, 2))),
     (Need.SECURE_CHANNEL_V1, unselected()),
+    (Need.APPLET_4, card_state(version=(4, 0))),
+    (Need.APPLET_4, card_state(version=(4, 1))),
 ])
 def test_need_passes(need, state):
     assert command(need)(DummyCard(state), 3, y=4) == 7
@@ -96,6 +97,7 @@ def test_need_fails(need, state, message):
     (Need.PIN_VERIFIED, pin_rejected(), PINNotVerifiedError),
     (Need.SECURE_CHANNEL_V1, card_state(version=(4, 0)),
      UnsupportedByAppletError),
+    (Need.APPLET_4, card_state(version=(3, 2)), UnsupportedByAppletError),
 ])
 def test_need_raises_its_own_error(need, state, error):
     with pytest.raises(error) as exc:
@@ -113,6 +115,16 @@ def test_secure_channel_v1_fails_on_v2_card():
     with pytest.raises(InvalidStateError) as exc:
         check(state, Need.SECURE_CHANNEL_V1, 'PIN-less signing')
     assert str(exc.value) == 'PIN-less signing requires Secure Channel V1'
+
+
+@pytest.mark.parametrize('state', [card_state(version=(3, 2)), unselected()])
+def test_applet_4_fails_before_applet_4(state):
+    with pytest.raises(InvalidStateError) as exc:
+        command(Need.APPLET_4)(DummyCard(state))
+    assert str(exc.value) == 'do_something needs applet 4.0 or later'
+    with pytest.raises(InvalidStateError) as exc:
+        check(state, Need.APPLET_4, 'ecdh')
+    assert str(exc.value) == 'ecdh needs applet 4.0 or later'
 
 
 def test_needs_checked_in_declared_order():
@@ -148,8 +160,3 @@ def test_requires_keeps_name_and_doc():
 
     assert do_something.__name__ == 'do_something'
     assert do_something.__doc__ == 'Does something.'
-
-
-def test_requires_rejects_other_first_argument():
-    with pytest.raises(TypeError):
-        command(Need.SELECTED)(object())

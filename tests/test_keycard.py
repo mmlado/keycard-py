@@ -15,11 +15,13 @@ from cryptography.hazmat.primitives.serialization import (
 
 from keycard import CardState, constants
 from keycard.apdu import APDUResponse
+from keycard.crypto.generate_pairing_token import generate_pairing_token
 from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
     PINBlockedError,
+    PINNotVerifiedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
     WrongPUKError,
@@ -31,6 +33,7 @@ from keycard.secure_channel import SecureChannelV1, SecureChannelVersion
 from keycard.transport import Transport
 
 from tests.fakes import FailingOnce, tlv
+from tests.identity_helpers import ident_response, make_card_identity
 from tests.states import CARD_PUBLIC_KEY, application_info, open_session
 from tests.v3_card import V3Card
 from tests.v4_card import V4Card
@@ -178,6 +181,65 @@ def test_select_sets_card_pubkey():
     assert result.ecc_public_key == public_key
 
 
+def test_select_sends_the_keycard_aid():
+    transport = FailingOnce(V3Card())
+
+    KeyCard(transport).select()
+
+    aid = constants.KEYCARD_AID
+    assert transport.apdus == [bytes([0x00, 0xA4, 0x04, 0x00, len(aid)]) + aid]
+
+
+def test_select_refused_leaves_the_card_unselected():
+    transport = MagicMock(spec=Transport)
+    transport.send_apdu.return_value = APDUResponse(b'', 0x6A82)
+    kc = KeyCard(transport)
+
+    with pytest.raises(APDUError) as error:
+        kc.select()
+
+    assert error.value.sw == 0x6A82
+    assert not kc.is_selected
+
+
+CHALLENGE = bytes(range(32))
+IDENT_APDU = bytes([0x80, 0x14, 0x00, 0x00, 0x20]) + CHALLENGE
+
+
+def card_with_identity():
+    identity = make_card_identity()
+    card = V3Card()
+    card.replies[constants.INS_IDENT] = (
+        ident_response(identity.certificate, identity.sign_digest(CHALLENGE)),
+        0x9000)
+    return card
+
+
+def test_ident_without_a_channel_is_sent_plain():
+    transport = FailingOnce(card_with_identity())
+    kc = selected_v3_keycard(transport)
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+    sent = transport.sent
+
+    assert kc.ident(CHALLENGE) == constants.TEST_CA_PUBLIC_KEY
+
+    assert transport.apdus[sent:] == [IDENT_APDU]
+
+
+def test_ident_with_a_channel_open_goes_through_it():
+    card = card_with_identity()
+    transport = FailingOnce(card)
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    assert kc.ident(CHALLENGE) == constants.TEST_CA_PUBLIC_KEY
+
+    assert card.inner_apdus[-1] == IDENT_APDU
+    assert transport.sent == sent + 1
+    assert transport.apdus[-1] != IDENT_APDU
+
+
 def test_open_secure_channel_stores_session():
     kc = selected_v3_keycard(V3Card())
     kc.init(PIN, PUK, PAIRING_SECRET)
@@ -310,15 +372,61 @@ def test_pair_stores_and_returns_pairing():
 
 
 def test_unpair_clears_own_pairing():
-    kc = verified_v3_keycard(V3Card())
+    card = V3Card()
+    kc = verified_v3_keycard(card)
     pairing = kc.pairing
     assert pairing is not None
 
     kc.unpair(pairing.slot + 1)
+    assert card.inner_apdus[-1] == bytes([0x80, 0x13, pairing.slot + 1, 0, 0])
     assert kc.pairing == pairing
     kc.unpair(pairing.slot)
 
     assert kc.pairing is None
+
+
+def test_unpair_refused_keeps_the_pairing():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    pairing = kc.pairing
+    card.replies[constants.INS_UNPAIR] = (b'', 0x6A84)
+
+    with pytest.raises(APDUError) as error:
+        kc.unpair(pairing.slot)
+
+    assert error.value.sw == 0x6A84
+    assert kc.pairing == pairing
+
+
+def close_the_channel(transport, keycard, how):
+    if how == 'select':
+        keycard.select()
+        return
+    if how == 'failing':
+        transport.error = ConnectionError('reader gone')
+        expected = ConnectionError
+    else:
+        transport.tamper = True
+        expected = InvalidResponseError
+    with pytest.raises(expected):
+        keycard.status
+
+
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_unpair_needs_an_open_channel_before_sending(how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    pairing = kc.pairing
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        kc.unpair(pairing.slot)
+
+    assert transport.sent == sent
+    assert kc.pairing == pairing
 
 
 def test_verify_pin_sends_the_pin_as_bytes():
@@ -363,6 +471,128 @@ def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
         kc.verify_pin(pin)
 
     assert not kc.is_pin_verified
+
+
+@pytest.mark.parametrize('how', ['failing', 'tampered'])
+def test_verify_pin_after_the_channel_closed_clears_verification(how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        kc.verify_pin(PIN)
+
+    assert transport.sent == sent
+    assert not kc.is_pin_verified
+
+
+def test_verify_pin_reads_the_pin_before_checking_the_channel():
+    transport = FailingOnce(V3Card())
+    kc = selected_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(AttributeError):
+        kc.verify_pin(b'123456')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,inner', [
+    (
+        lambda kc: kc.change_pin('654321'),
+        bytes.fromhex('8021000006') + b'654321',
+    ),
+    (
+        lambda kc: kc.change_puk(PUK),
+        bytes.fromhex('802101000C') + PUK.encode(),
+    ),
+    (
+        lambda kc: kc.change_pairing_secret('secret'),
+        bytes.fromhex('8021020020') + generate_pairing_token('secret'),
+    ),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+def test_change_secret_sends_the_new_secret(call, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    call(kc)
+
+    assert card.inner_apdus[-1] == inner
+
+
+def test_change_pin_refused_raises_the_status_word():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_CHANGE_SECRET] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError) as error:
+        kc.change_pin('654321')
+
+    assert error.value.sw == 0x6A80
+
+
+def test_change_pin_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.change_pin('654321')
+
+    assert transport.sent == sent
+
+
+def test_change_pin_checks_the_length_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='exactly 6 digits'):
+        kc.change_pin('12345')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.change_pin('654321'),
+    lambda kc: kc.change_puk(PUK),
+    lambda kc: kc.change_pairing_secret(PAIRING_SECRET),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_change_secret_needs_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.change_pin('12345'),
+    lambda kc: kc.change_puk('1234567890'),
+    lambda kc: kc.change_pairing_secret(bytes(31)),
+], ids=['change_pin', 'change_puk', 'change_pairing_secret'])
+def test_change_secret_checks_the_channel_before_the_new_secret(call):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
 
 
 def test_transport_error_closes_the_channel(card):
@@ -416,6 +646,76 @@ def test_status_after_the_channel_closed_raises():
         kc.status
 
     assert transport.sent == sent
+
+
+def test_status_reads_the_application_status():
+    card = V3Card()
+    kc = v3_keycard(card)
+    card.replies[constants.INS_GET_STATUS] = (
+        bytes.fromhex('A309020103020102010101'), 0x9000)
+
+    status = kc.status
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xF2, 0x00, 0x00, 0x00])
+    assert (status.pin_retry_count, status.puk_retry_count) == (3, 2)
+    assert status.has_master_key is True
+
+
+def test_get_key_path_reads_the_path():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    key_path = [0x8000002C, 0x8000003C]
+    card.replies[constants.INS_GET_STATUS] = (
+        b''.join(i.to_bytes(4, 'big') for i in key_path), 0x9000)
+
+    assert kc.get_key_path == key_path
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xF2, 0x01, 0x00, 0x00])
+
+
+@pytest.mark.parametrize('length', [1, 255])
+def test_get_challenge_without_a_channel_is_sent_plain_on_v1(length):
+    transport = FailingOnce(V3Card())
+    kc = selected_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(APDUError) as error:
+        kc.get_challenge(length)
+
+    assert transport.apdus[sent:] == [bytes([0x80, 0x84, length, 0x00, 0x00])]
+    assert error.value.sw == 0x6D00
+
+
+@pytest.mark.parametrize('length', [1, 255])
+def test_get_challenge_without_a_channel_returns_the_reply_on_v1(length):
+    card = V3Card()
+    card.replies[constants.INS_GET_CHALLENGE] = (bytes(range(length)), 0x9000)
+    kc = v3_keycard(card)
+    kc.select()
+
+    assert kc.get_challenge(length) == bytes(range(length))
+
+
+@pytest.mark.parametrize('channel', [True, False], ids=['secure', 'plain'])
+def test_get_challenge_refuses_a_reply_of_another_length_on_v1(channel):
+    card = V3Card()
+    card.replies[constants.INS_GET_CHALLENGE] = (bytes(31), 0x9000)
+    kc = v3_keycard(card)
+    if not channel:
+        kc.select()
+
+    with pytest.raises(InvalidResponseError, match='Expected'):
+        kc.get_challenge(32)
+
+
+def test_get_challenge_goes_through_the_v1_channel():
+    card = V3Card()
+    card.replies[constants.INS_GET_CHALLENGE] = (bytes(range(16)), 0x9000)
+    kc = v3_keycard(card)
+
+    assert kc.get_challenge(16) == bytes(range(16))
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0x84, 16, 0x00, 0x00])
 
 
 @pytest.mark.parametrize('name', ['status', 'get_key_path'])
@@ -579,6 +879,62 @@ def test_pair_on_a_v2_card_with_a_channel_open_is_unsupported():
     assert keycard.is_secure_channel_open
 
 
+def initialized_v3_applet():
+    applet = Applet3()
+    keycard = selected_v3_keycard(applet.transport)
+    keycard.init(PIN, PUK, PAIRING_SECRET)
+    keycard.select()
+    return applet, keycard
+
+
+def test_pair_sends_the_pairing_mode_and_keeps_the_card_key():
+    applet, keycard = initialized_v3_applet()
+    sent = applet.transport.sent
+
+    pairing = keycard.pair(PAIRING_SECRET, constants.PairingMode.EPHEMERAL)
+
+    assert applet.transport.sent == sent + 2
+    first = applet.transport.apdus[sent]
+    assert (first[1], first[2], first[3]) == (constants.INS_PAIR, 0x00, 0x01)
+    assert pairing.slot == 0xFF
+    assert pairing.key == applet.fake.pairings[0xFF]
+    assert keycard.pairing == pairing
+
+
+def test_pair_with_the_wrong_secret_raises_cryptogram_mismatch():
+    applet, keycard = initialized_v3_applet()
+    sent = applet.transport.sent
+
+    with pytest.raises(InvalidResponseError, match='Card cryptogram mismatch'):
+        keycard.pair(bytes(32))
+
+    assert applet.transport.sent == sent + 1
+    assert keycard.pairing is None
+
+
+def test_pair_persistent_with_no_free_slot_raises_6a84():
+    applet, keycard = initialized_v3_applet()
+    applet.fake.pairings = {slot: bytes(32) for slot in range(10)}
+
+    with pytest.raises(APDUError) as error:
+        keycard.pair(PAIRING_SECRET, constants.PairingMode.PERSISTENT)
+
+    assert error.value.sw == 0x6A84
+    assert keycard.pairing is None
+
+
+def test_pair_checks_the_secret_before_the_open_channel():
+    applet = Applet3()
+    keycard = applet.open_channel()
+    sent = applet.transport.sent
+
+    with pytest.raises(ValueError, match='32 bytes'):
+        keycard.pair(bytes(31))
+
+    assert applet.transport.sent == sent
+    assert keycard.is_secure_channel_open
+
+
 SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
 
 
@@ -736,8 +1092,10 @@ def test_store_data_sends_the_slot(slot, p1):
 @pytest.mark.parametrize('slot,p1', [
     ((), 0x00),
     ((constants.StorageSlot.CASH,), 0x02),
+    ((0,), 0x00),
+    ((1,), 0x01),
     ((2,), 0x02),
-], ids=['default', 'cash', 'int'])
+], ids=['default', 'cash', 'int-0', 'int-1', 'int-2'])
 def test_get_data_reads_the_slot(slot, p1):
     card = V3Card()
     kc = v3_keycard(card)
@@ -746,6 +1104,165 @@ def test_get_data_reads_the_slot(slot, p1):
     assert kc.get_data(*slot) == b'data'
 
     assert card.inner_apdus[-1] == bytes([0x80, 0xCA, p1, 0x00, 0x00])
+
+
+NDEF = bytes(range(256)) * 2
+
+
+@pytest.mark.parametrize('slot', [
+    constants.StorageSlot.NDEF, 1], ids=['member', 'int'])
+def test_store_data_sends_ndef_in_chunks(slot):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(NDEF[:300], slot)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E20100DC') + NDEF[:220],
+        bytes.fromhex('80E2013750') + NDEF[220:300],
+    ]
+
+
+def test_store_data_sends_short_ndef_in_one_chunk():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(b'\x00\x03abc', constants.StorageSlot.NDEF)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E2010005') + b'\x00\x03abc']
+
+
+@pytest.mark.parametrize('data,slot,match', [
+    (b'a' * 128, constants.StorageSlot.PUBLIC, '^Data too long'),
+    (NDEF + b'a', constants.StorageSlot.NDEF, 'NDEF data too long'),
+], ids=['public', 'ndef'])
+def test_store_data_refuses_too_long_data_without_sending(data, slot, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match=match):
+        kc.store_data(data, slot)
+
+    assert transport.sent == sent
+
+
+def test_store_data_sends_ndef_in_one_command_before_3_2():
+    card = V3Card()
+    card.version = (3, 1)
+    kc = verified_v3_keycard(card)
+    before = len(card.inner_apdus)
+
+    kc.store_data(b'\x00\x03abc', constants.StorageSlot.NDEF)
+
+    assert card.inner_apdus[before:] == [
+        bytes.fromhex('80E2010005') + b'\x00\x03abc']
+
+
+def test_store_data_refuses_long_ndef_before_3_2_without_sending():
+    card = V3Card()
+    card.version = (3, 1)
+    transport = FailingOnce(card)
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='^Data too long'):
+        kc.store_data(bytes(128), constants.StorageSlot.NDEF)
+
+    assert transport.sent == sent
+
+
+INVALID_SLOTS = [3, -1, 256, 'PUBLIC', '0', None]
+
+
+@pytest.mark.parametrize('slot', INVALID_SLOTS)
+def test_store_data_refuses_an_invalid_slot_without_sending(slot):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError):
+        kc.store_data(b'abc', slot)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('channel', [True, False], ids=['secure', 'plain'])
+@pytest.mark.parametrize('slot', INVALID_SLOTS)
+def test_get_data_refuses_an_invalid_slot_without_sending(slot, channel):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport) if channel else selected_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError):
+        kc.get_data(slot)
+
+    assert transport.sent == sent
+
+
+def test_store_data_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.store_data(b'abc')
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.store_data(b'abc'),
+    lambda kc: kc.store_data(b'a' * 128),
+    lambda kc: kc.store_data(NDEF + b'a', constants.StorageSlot.NDEF),
+    lambda kc: kc.store_data(b'abc', 3),
+], ids=['valid', 'too-long', 'ndef-too-long', 'invalid-slot'])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_store_data_needs_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('slot,p1', [
+    ((), 0x00),
+    ((constants.StorageSlot.NDEF,), 0x01),
+    ((2,), 0x02),
+], ids=['default', 'ndef', 'int'])
+def test_get_data_without_a_channel_is_sent_plain(slot, p1):
+    card = V3Card()
+    transport = FailingOnce(card)
+    kc = selected_v3_keycard(transport)
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+    card.replies[constants.INS_GET_DATA] = (b'data', 0x9000)
+
+    assert kc.get_data(*slot) == b'data'
+
+    assert transport.apdus[-1] == bytes([0x80, 0xCA, p1, 0x00, 0x00])
+
+
+def test_get_data_reads_ndef_once_before_applet_4():
+    card = V3Card()
+    kc = v3_keycard(card)
+    before = len(card.inner_apdus)
+    first = (298).to_bytes(2, 'big') + bytes(221)
+    card.replies[constants.INS_GET_DATA] = (first, 0x9000)
+
+    assert kc.get_data(constants.StorageSlot.NDEF) == first
+
+    assert card.inner_apdus[before:] == [bytes.fromhex('80CA010000')]
 
 
 PATH = "m/44'/60'/0'/0/0"
@@ -779,6 +1296,99 @@ def test_export_key_sends_the_options(call, p1, p2, data):
 
     assert card.inner_apdus[-1] == (
         bytes([0x80, 0xC2, p1, p2, len(data)]) + data)
+
+
+def test_export_key_reply_without_the_template_raises():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_EXPORT_KEY] = (
+        tlv(0x80, CARD_PUBLIC_KEY), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='No template 0xA1'):
+        kc.export_current_key()
+
+
+def test_export_extended_public_key_sends_p2_2():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    chain_code = b'\x02' * 32
+    card.replies[constants.INS_EXPORT_KEY] = (
+        tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY) + tlv(0x82, chain_code)),
+        0x9000)
+
+    key = kc.export_extended_public_key("m/44'")
+
+    assert card.inner_apdus[-1] == bytes.fromhex('80C20102048000002C')
+    assert key == ExportedKey(
+        public_key=CARD_PUBLIC_KEY, chain_code=chain_code)
+    assert key.is_extended
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, PATH),
+    lambda kc: kc.export_current_key(),
+    lambda kc: kc.export_extended_public_key("m/44'"),
+], ids=['export_key', 'export_current_key', 'export_extended_public_key'])
+def test_export_key_needs_a_verified_pin_before_sending(call):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,error,match', [
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, 'm/0',
+            source=constants.DerivationSource.CURRENT),
+        ValueError, 'starts at',
+    ),
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, b'\x01\x02\x03'),
+        ValueError, 'multiple of 4',
+    ),
+    (
+        lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True),
+        ValueError, 'Keypath required',
+    ),
+    (
+        lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, 1),
+        TypeError, 'string or bytes',
+    ),
+    (
+        lambda kc: kc.export_extended_public_key('m'),
+        ValueError, 'at least one component',
+    ),
+], ids=['source', 'byte_length', 'no_path', 'type', 'no_component'])
+def test_export_key_checks_its_arguments_before_sending(call, error, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(error, match=match):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, './0'),
+    lambda kc: kc.export_extended_public_key('../0'),
+], ids=['export_key', 'export_extended_public_key'])
+def test_export_key_on_applet_4_starts_at_master_before_sending(call):
+    applet = Applet4()
+    kc = applet.verified()
+    sent = applet.transport.sent
+
+    with pytest.raises(ValueError, match='start at m'):
+        call(kc)
+
+    assert applet.transport.sent == sent
 
 
 @pytest.mark.parametrize('call,p1,path', [
@@ -851,23 +1461,80 @@ def test_sign_pinless_with_a_channel_open_goes_through_it():
     assert result.public_key == SIGNING_PUBLIC_KEY
 
 
+def test_sign_pinless_after_the_channel_closed_sends_sign_plain():
+    card = V3Card()
+    transport = TamperingOnce(card)
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'select')
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+    sent = len(transport.apdus)
+
+    result = kc.sign_pinless(DIGEST)
+
+    assert transport.apdus[sent:] == [PINLESS_SIGN]
+    assert result.public_key == SIGNING_PUBLIC_KEY
+
+
 @pytest.mark.parametrize('call', [
     lambda kc: kc.sign(DIGEST),
     lambda kc: kc.sign_with_path(DIGEST, PATH),
-    lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
-], ids=['current', 'with_path', 'with_path-make_current'])
-def test_sign_other_than_pinless_needs_the_channel(call):
+], ids=['current', 'with_path'])
+def test_sign_needs_a_verified_pin_before_sending(call):
     transport = FailingOnce(V3Card())
-    kc = verified_v3_keycard(transport)
-    transport.error = ConnectionError('reader gone')
-    with pytest.raises(ConnectionError):
-        kc.get_data()
+    kc = v3_keycard(transport)
     sent = transport.sent
 
-    with pytest.raises(SecureChannelNotOpenError):
+    with pytest.raises(PINNotVerifiedError, match='PIN verification'):
         call(kc)
 
     assert transport.sent == sent
+
+
+def test_sign_checks_its_arguments_before_the_pin():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='Digest must be exactly 32 bytes'):
+        kc.sign(bytes(31))
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call,error,match', [
+    (lambda kc: kc.sign(bytes(31)), ValueError, 'Digest must be'),
+    (lambda kc: kc.sign(DIGEST, tweak=DIGEST), ValueError, 'only used with'),
+    (
+        lambda kc: kc.sign(
+            DIGEST, constants.SigningAlgorithm.SCHNORR_BIP340, bytes(31)),
+        ValueError, 'Tweak must be',
+    ),
+    (lambda kc: kc.sign(DIGEST, 0xFF), NotImplementedError, 'algorithm 255'),
+    (lambda kc: kc.sign_with_path(DIGEST, ''), ValueError, 'cannot be empty'),
+    (lambda kc: kc.sign_with_path(DIGEST, 'x'), ValueError, 'Invalid'),
+    (lambda kc: kc.sign_pinless(bytes(31)), ValueError, 'Digest must be'),
+], ids=[
+    'digest', 'ecdsa_tweak', 'tweak_length', 'algorithm', 'empty_path',
+    'invalid_path', 'pinless_digest',
+])
+def test_sign_checks_its_arguments_before_sending(call, error, match):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(error, match=match):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+def test_sign_refuses_a_malformed_reply():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_SIGN] = (b'\x80\x41' + bytes(65), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='No public key'):
+        kc.sign(DIGEST)
 
 
 PRIVATE_KEY = (1).to_bytes(32, 'big')
@@ -891,7 +1558,8 @@ CHAIN_CODE = bytes(range(32))
         tlv(0xA1, tlv(0x80, SIGNING_PUBLIC_KEY) + tlv(0x81, PRIVATE_KEY)
             + tlv(0x82, CHAIN_CODE)),
     ),
-], ids=['bip39_seed', 'ecc', 'extended_ecc'])
+    (constants.LoadKeyType.LEE_SEED, {'bip39_seed': SEED}, SEED),
+], ids=['bip39_seed', 'ecc', 'extended_ecc', 'lee_seed'])
 def test_load_key_sends_the_key(key_type, keys, data):
     card = V3Card()
     kc = verified_v3_keycard(card)
@@ -903,6 +1571,38 @@ def test_load_key_sends_the_key(key_type, keys, data):
         bytes([0x80, 0xD0, key_type, 0x00, len(data)]) + data)
 
 
+def test_load_key_lee_seed_sends_p1_4():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_LOAD_KEY] = (b'uid', 0x9000)
+
+    kc.load_key(constants.LoadKeyType.LEE_SEED, bip39_seed=SEED)
+
+    assert card.inner_apdus[-1][2] == 0x04
+
+
+def test_load_key_needs_a_verified_pin_before_its_arguments():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b'\x01')
+
+    assert transport.sent == sent
+
+
+def test_load_key_checks_its_arguments_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='Seed must be 16 to 64 bytes'):
+        kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b'\x01')
+
+    assert transport.sent == sent
+
+
 def test_generate_mnemonic_reads_the_word_indexes():
     card = V3Card()
     kc = v3_keycard(card)
@@ -912,6 +1612,223 @@ def test_generate_mnemonic_reads_the_word_indexes():
     assert kc.generate_mnemonic(checksum_size=6) == [0, 2047, 1337, 42]
 
     assert card.inner_apdus[-1] == bytes([0x80, 0xD2, 0x06, 0x00, 0x00])
+
+
+@pytest.mark.parametrize('checksum_size', [2, 3, 9])
+def test_generate_mnemonic_checks_the_checksum_size_before_sending(
+        checksum_size):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='between 4 and 8'):
+        kc.generate_mnemonic(checksum_size=checksum_size)
+
+    assert transport.sent == sent
+
+
+def test_generate_mnemonic_odd_length_reply_raises():
+    card = V3Card()
+    kc = v3_keycard(card)
+    card.replies[constants.INS_GENERATE_MNEMONIC] = (b'\x00\x01\x02', 0x9000)
+
+    with pytest.raises(
+            InvalidResponseError,
+            match='Response must contain an even number of bytes'):
+        kc.generate_mnemonic()
+
+
+def test_generate_key_returns_the_key_uid():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_GENERATE_KEY] = (b'\x01' * 32, 0x9000)
+
+    assert kc.generate_key() == b'\x01' * 32
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xD4, 0x00, 0x00, 0x00])
+
+
+def test_generate_key_refused_raises_the_status_word():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_GENERATE_KEY] = (b'', 0x6A80)
+
+    with pytest.raises(APDUError) as error:
+        kc.generate_key()
+
+    assert error.value.sw == 0x6A80
+
+
+def test_generate_key_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError, match='PIN verification'):
+        kc.generate_key()
+
+    assert transport.sent == sent
+
+
+def test_remove_key_sends_remove_key():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    assert kc.remove_key() is None
+
+    assert card.inner_apdus[-1] == bytes([0x80, 0xD3, 0x00, 0x00, 0x00])
+
+
+@pytest.mark.parametrize('path,inner', [
+    ("m/44'", bytes.fromhex('80D10000048000002C')),
+    ('m', bytes.fromhex('80D1000000')),
+    ('../0', bytes.fromhex('80D140000400000000')),
+    ('./0', bytes.fromhex('80D180000400000000')),
+])
+def test_derive_key_sends_the_path(path, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    kc.derive_key(path)
+
+    assert card.inner_apdus[-1] == inner
+
+
+@pytest.mark.parametrize('path,inner', [
+    (
+        "m/44'/60'/0'/0/0",
+        bytes.fromhex('80C1000014') + bytes.fromhex(
+            '8000002C8000003C800000000000000000000000'),
+    ),
+    ('', bytes.fromhex('80C1000000')),
+])
+def test_set_pinless_path_sends_the_path(path, inner):
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+
+    kc.set_pinless_path(path)
+
+    assert card.inner_apdus[-1] == inner
+
+
+@pytest.mark.parametrize('path', ['./5', '../5', '5'])
+def test_set_pinless_path_starts_at_master_before_sending(path):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='start at m'):
+        kc.set_pinless_path(path)
+
+    assert transport.sent == sent
+
+
+BIP85_PATH = "m/83696968'/0'/0'"
+ECDH_PATH = "m/44'/1237'/0'/0/0"
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.generate_key(),
+    lambda kc: kc.remove_key(),
+    lambda kc: kc.derive_key("m/44'"),
+    lambda kc: kc.set_pinless_path("m/44'"),
+    lambda kc: kc.generate_mnemonic(),
+    lambda kc: kc.export_lee(),
+    lambda kc: kc.export_bip85(BIP85_PATH, 32),
+    lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH),
+    lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=SEED),
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, PATH),
+    lambda kc: kc.export_current_key(),
+    lambda kc: kc.export_extended_public_key("m/44'"),
+    lambda kc: kc.sign(DIGEST),
+    lambda kc: kc.sign_with_path(DIGEST, PATH),
+    lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
+], ids=[
+    'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
+    'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh', 'load_key',
+    'export_key', 'export_current_key', 'export_extended_public_key',
+    'sign', 'sign_with_path', 'sign_with_path-make_current',
+])
+@pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
+def test_key_commands_need_an_open_channel_before_sending(call, how):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.derive_key('x'),
+    lambda kc: kc.set_pinless_path('../5'),
+    lambda kc: kc.generate_mnemonic(checksum_size=2),
+    lambda kc: kc.export_lee('./0'),
+    lambda kc: kc.export_bip85(BIP85_PATH, 0),
+    lambda kc: kc.ecdh(b'\x04', ECDH_PATH),
+    lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b''),
+    lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, b'\x01'),
+    lambda kc: kc.export_extended_public_key('m'),
+    lambda kc: kc.sign(bytes(31)),
+    lambda kc: kc.sign(DIGEST, constants.SigningAlgorithm.SCHNORR_BIP340),
+    lambda kc: kc.sign_with_path(DIGEST, ''),
+], ids=[
+    'derive_key', 'set_pinless_path', 'generate_mnemonic', 'export_lee',
+    'export_bip85', 'ecdh', 'load_key', 'export_key',
+    'export_extended_public_key', 'sign-digest', 'sign-schnorr',
+    'sign_with_path',
+])
+def test_key_commands_check_the_channel_before_their_arguments(call):
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
+    sent = transport.sent
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+APPLET_4_COMMANDS = pytest.mark.parametrize('name,call', [
+    ('export_lee', lambda kc: kc.export_lee()),
+    ('export_bip85', lambda kc: kc.export_bip85(BIP85_PATH, 32)),
+    ('ecdh', lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH)),
+], ids=['export_lee', 'export_bip85', 'ecdh'])
+
+
+@APPLET_4_COMMANDS
+def test_applet_4_commands_are_refused_on_applet_3_before_sending(
+        name, call):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(
+            UnsupportedByAppletError,
+            match=f'^{name} needs applet 4.0 or later$'):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+@APPLET_4_COMMANDS
+def test_applet_4_commands_check_the_pin_before_the_applet(name, call):
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        call(kc)
+
+    assert transport.sent == sent
 
 
 def test_state_is_a_card_state_that_cannot_be_replaced():

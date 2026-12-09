@@ -20,6 +20,8 @@ EIP1581_PATH = "m/43'/60'/1581'/0'/0"
 
 @pytest.fixture
 def ecdh_keycard(verified_keycard):
+    if verified_keycard.secure_channel_version != SecureChannelVersion.V2:
+        pytest.skip('applet 4.0 only')
     verified_keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
     return verified_keycard
 
@@ -34,20 +36,9 @@ def public_bytes(key):
         Encoding.X962, PublicFormat.UncompressedPoint)
 
 
-def require_v2(keycard):
-    if keycard.secure_channel_version != SecureChannelVersion.V2:
-        pytest.skip('applet 4.0 only')
-
-
 @pytest.mark.parametrize('path', [NIP44_PATH, EIP1581_PATH])
 def test_ecdh_matches_peer_side(ecdh_keycard, peer, path):
     keycard = ecdh_keycard
-
-    if keycard.secure_channel_version != SecureChannelVersion.V2:
-        with pytest.raises(APDUError) as excinfo:
-            keycard.ecdh(public_bytes(peer), path)
-        assert excinfo.value.sw == 0x6D00
-        return
 
     card_public_key = keycard.export_key(
         DerivationOption.DERIVE, public_only=True, keypath=path).public_key
@@ -60,8 +51,6 @@ def test_ecdh_matches_peer_side(ecdh_keycard, peer, path):
 
 
 def test_ecdh_gives_the_same_secret_for_every_encoding(ecdh_keycard):
-    require_v2(ecdh_keycard)
-
     peer = ec.generate_private_key(ec.SECP256K1())
     while public_bytes(peer)[-1] % 2 == 0:
         peer = ec.generate_private_key(ec.SECP256K1())
@@ -79,16 +68,12 @@ def test_ecdh_gives_the_same_secret_for_every_encoding(ecdh_keycard):
     "m/44'/1237'/0'/0",
 ])
 def test_ecdh_rejects_other_paths(ecdh_keycard, peer, path):
-    require_v2(ecdh_keycard)
-
     with pytest.raises(APDUError) as excinfo:
         ecdh_keycard.ecdh(public_bytes(peer), path)
     assert excinfo.value.sw == 0x6985
 
 
 def test_card_rejects_point_off_curve(ecdh_keycard):
-    require_v2(ecdh_keycard)
-
     # ecdh() rejects the point on the host, so the APDU is sent directly.
     with pytest.raises(APDUError) as excinfo:
         ecdh_keycard.send_secure_apdu(

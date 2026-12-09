@@ -57,6 +57,7 @@ class V3Card:
 
     def __init__(self) -> None:
         self.replies: dict[int, tuple[bytes, int]] = {}
+        self.version = (3, 2)
         self.inner_apdus: list[bytes] = []
         self._wipe()
 
@@ -123,11 +124,13 @@ class V3Card:
             return self._respond(self._verify_pin(self._preprocess(apdu)))
         if ins == 0x22 and ins not in self.replies:
             return self._respond(self._unblock_pin(self._preprocess(apdu)))
+        # Only some development 3.x builds answer GET CHALLENGE.
+        challenge = ins == 0x84 and ins in self.replies
         # 3.2 masks off the derivation source bits of SIGN's P1.
         plain = ins in (0xCA, 0x14) or (ins == 0xC0 and p1 & 0x3F == 0x03)
-        if plain and not self.is_open:
+        if (plain or challenge) and not self.is_open:
             return APDUResponse(self._reply(ins), 0x9000)
-        if ins not in INITIALIZED_INS:
+        if ins not in INITIALIZED_INS and not challenge:
             raise _Refused(0x6D00)
         self._preprocess(apdu)
         return self._respond(self._reply(ins))
@@ -157,7 +160,7 @@ class V3Card:
         free = sum(i not in self.pairings for i in range(PAIRING_SLOTS))
         info = (
             tlv(0x8F, self.uid) + tlv(0x80, self._public_key())
-            + tlv(0x02, b'\x03\x02') + tlv(0x02, bytes([free]))
+            + tlv(0x02, bytes(self.version)) + tlv(0x02, bytes([free]))
             + tlv(0x8E, b'') + tlv(0x8D, b'\x1f')
         )
         return APDUResponse(tlv(0xA4, info), 0x9000)

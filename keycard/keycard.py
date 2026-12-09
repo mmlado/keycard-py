@@ -1,22 +1,40 @@
+import os
 from types import TracebackType
 from typing import Iterable, Optional, Union
 
 from . import constants
-from . import commands
+from ._commands import (
+    credentials,
+    export_key,
+    init,
+    load_key,
+    mutually_authenticate,
+    open_secure_channel,
+    pair,
+    sign,
+    storage,
+)
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
-from .card_interface import CardInterface
 from .card_state import CardState
+from .crypto.ecdh import uncompressed_public_key
+from ._preconditions import Need, check, requires
 from .exceptions import (
     APDUError,
+    InvalidResponseError,
+    InvalidStateError,
     PINBlockedError,
+    PUKBlockedError,
     SecureChannelNotOpenError,
+    UnsupportedByAppletError,
     WrongPINError,
     WrongPUKError,
 )
 from .parsing.application_info import ApplicationInfo
 from .parsing.application_status import ApplicationStatus
 from .parsing.exported_key import ExportedKey
+from .parsing.identity import parse as parse_identity
+from .parsing.keypath import KeyPath
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
 from .pairing import Pairing
@@ -30,7 +48,7 @@ from .secure_channel import (
 SW_PIN_NOT_BLOCKED = 0x6985
 
 
-class KeyCard(CardInterface):
+class KeyCard:
     '''
     High-level interface for interacting with a Keycard device.
 
@@ -241,8 +259,18 @@ class KeyCard(CardInterface):
 
         Returns:
             ApplicationInfo: The card's application information.
+
+        Raises:
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed.
         '''
-        info = commands.select(self)
+        info = ApplicationInfo.parse(self.send_apdu(
+            cla=constants.CLAISO7816,
+            ins=constants.INS_SELECT,
+            p1=0x04,
+            p2=0x00,
+            data=constants.KEYCARD_AID
+        ))
         self._state.selected(info)
         return info
 
@@ -274,7 +302,7 @@ class KeyCard(CardInterface):
             ValueError: If the pairing secret is missing on V1, given on V2,
                 or a parameter is out of range.
         '''
-        commands.init(
+        init.init(
             self,
             pin,
             puk,
@@ -285,6 +313,7 @@ class KeyCard(CardInterface):
         )
         self._state.initialized()
 
+    @requires(Need.SELECTED)
     def ident(self, challenge: Optional[bytes] = None) -> bytes:
         '''
         Sends an identity challenge to the card, through the secure channel
@@ -299,9 +328,28 @@ class KeyCard(CardInterface):
             bytes: The public key extracted from the card's identity response.
 
         Raises:
-            InvalidStateError: If the applet is 4.0 or later.
+            InvalidStateError: If the card is not selected, or the applet is
+                4.0 or later.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed or the signature
+                does not verify.
         '''
-        return commands.ident(self, challenge)
+        if channel_version(self._state.version) == SecureChannelVersion.V2:
+            raise UnsupportedByAppletError(
+                'Applet 4.0 and later have no IDENTIFY CARD: the identity is '
+                'in KeyCard.identity_certificate after select(), and is '
+                'checked when the secure channel opens')
+
+        challenge = challenge or os.urandom(32)
+
+        # With a channel open the applet reads IDENTIFY CARD as secured.
+        if self._state.is_secure_channel_open:
+            response = self.send_secure_apdu(
+                ins=constants.INS_IDENT, data=challenge)
+        else:
+            response = self.send_apdu(ins=constants.INS_IDENT, data=challenge)
+
+        return parse_identity(challenge, response)
 
     def open_secure_channel(self) -> None:
         '''
@@ -320,7 +368,7 @@ class KeyCard(CardInterface):
             InvalidResponseError: If the handshake does not verify.
         '''
         try:
-            session = commands.open_secure_channel(self)
+            session = open_secure_channel.open_secure_channel(self)
         except BaseException:
             # The card drops the channel it had, also when the handshake fails.
             self._state.channel_open_failed()
@@ -335,8 +383,9 @@ class KeyCard(CardInterface):
             APDUError: If the authentication fails.
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        commands.mutually_authenticate(self)
+        mutually_authenticate.mutually_authenticate(self)
 
+    @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
         self,
         shared_secret: bytes,
@@ -362,7 +411,27 @@ class KeyCard(CardInterface):
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        pairing = Pairing(*commands.pair(self, shared_secret, pairing_mode))
+        secret = pair.secret(shared_secret)
+
+        # A session closed by a transport error may still be open on the card.
+        if self._state.session is not None:
+            raise InvalidStateError(
+                'Pairing needs the secure channel closed: select the applet '
+                'again first')
+
+        client_challenge = os.urandom(32)
+        reply = self.send_apdu(
+            ins=constants.INS_PAIR,
+            p2=pairing_mode,
+            data=client_challenge
+        )
+        cryptogram = pair.answer(secret, client_challenge, reply)
+        reply = self.send_apdu(
+            ins=constants.INS_PAIR,
+            p1=0x01,
+            data=cryptogram
+        )
+        pairing = Pairing(*pair.pairing(secret, reply))
         self._state.paired(pairing)
         return pairing
 
@@ -382,10 +451,16 @@ class KeyCard(CardInterface):
                 allows more tries.
 
         Raises:
+            InvalidStateError: If no secure channel is open or the card is
+                not initialized.
             PINBlockedError: If the PIN has no tries left.
+            APDUError: For other status word errors returned by the card.
         '''
         try:
-            commands.verify_pin(self, pin.encode('utf-8'))
+            data = pin.encode('utf-8')
+            check(self._state, Need.SECURE_CHANNEL)
+            self._send_secret(
+                constants.INS_VERIFY_PIN, data, WrongPINError, PINBlockedError)
         except PINBlockedError:
             self._state.pin_rejected(0)
             raise
@@ -409,10 +484,14 @@ class KeyCard(CardInterface):
                 ``is_initialized``.
 
         Raises:
-            InvalidStateError: If the secure session is not open.
+            InvalidStateError: If the secure session is not open or the card
+                is not initialized.
+            APDUError: If the card returns a failure status word.
             InvalidResponseError: If the reply is malformed.
         '''
-        return commands.get_status(self)
+        check(self._state, Need.SECURE_CHANNEL)
+        return ApplicationStatus.parse(
+            self.send_secure_apdu(ins=constants.INS_GET_STATUS, p1=0x00))
 
     @property
     def get_key_path(self) -> list[int]:
@@ -425,10 +504,21 @@ class KeyCard(CardInterface):
             list of int: List of 32-bit integers representing the key path.
 
         Raises:
-            InvalidStateError: If the secure session is not open.
+            InvalidStateError: If the card does not use Secure Channel V1,
+                the secure session is not open, or the card is not
+                initialized.
+            APDUError: If the card returns a failure status word.
         '''
-        return commands.get_status(self, key_path=True)
+        check(self._state, Need.SECURE_CHANNEL_V1, 'The current key path')
+        check(self._state, Need.SECURE_CHANNEL)
+        response = self.send_secure_apdu(
+            ins=constants.INS_GET_STATUS, p1=0x01)
+        return [
+            int.from_bytes(response[i:i+4], 'big')
+            for i in range(0, len(response), 4)
+        ]
 
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def unpair(self, index: int) -> None:
         '''
         Removes a pairing slot from the card.
@@ -437,11 +527,15 @@ class KeyCard(CardInterface):
             index (int): Index of the pairing slot to remove.
 
         Raises:
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            APDUError: If the card returns a failure status word.
         '''
-        commands.unpair(self, index)
+        self.send_secure_apdu(ins=constants.INS_UNPAIR, p1=index)
         self._state.unpaired(index)
 
+    @requires(Need.SELECTED)
     def factory_reset(self) -> None:
         '''
         Sends the FACTORY_RESET command to the card.
@@ -451,11 +545,13 @@ class KeyCard(CardInterface):
         and LEE Mode are reset.
 
         Raises:
+            InvalidStateError: If the card is not selected.
             APDUError: If the card returns a failure status word.
         '''
-        commands.factory_reset(self)
+        self.send_apdu(ins=constants.INS_FACTORY_RESET, p1=0xAA, p2=0x55)
         self._state.factory_reset_done()
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def generate_key(self) -> bytes:
         '''
         Generates a new key on the card and returns the key UID.
@@ -464,11 +560,11 @@ class KeyCard(CardInterface):
             bytes: Key UID (SHA-256 of the public key)
 
         Raises:
-            InvalidStateError: If no secure channel is open or the PIN is not
-                verified.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             APDUError: If the response status word is not 0x9000
         '''
-        key_uid = commands.generate_key(self)
+        key_uid = self.send_secure_apdu(ins=constants.INS_GENERATE_KEY)
         self._state.key_generated()
         return key_uid
 
@@ -480,10 +576,12 @@ class KeyCard(CardInterface):
             new_value (str): The new PIN value to set.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            ValueError: If the new PIN is not 6 bytes.
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.change_secret(self, new_value, constants.PinType.USER)
+        self._change_secret(constants.PinType.USER, new_value)
 
     def change_puk(self, new_value: str) -> None:
         '''
@@ -493,25 +591,46 @@ class KeyCard(CardInterface):
             new_value (str): The new PUK value to set.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            ValueError: If the new PUK is not 12 bytes.
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.change_secret(self, new_value, constants.PinType.PUK)
+        self._change_secret(constants.PinType.PUK, new_value)
 
     def change_pairing_secret(self, new_value: str | bytes) -> None:
         '''
         Changes the pairing secret on the card.
 
         Args:
-            new_value (str): The new pairing secret value to set.
+            new_value (str | bytes): The new pairing secret: 32 bytes, or a
+                passphrase converted to them.
 
         Raises:
-            ValueError: If input format is invalid.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the new secret is bytes but not 32 of them.
             APDUError: If the response status word is not 0x9000.
-            InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        commands.change_secret(self, new_value, constants.PinType.PAIRING)
+        self._change_secret(constants.PinType.PAIRING, new_value)
 
+    def _change_secret(
+        self,
+        pin_type: constants.PinType,
+        new_value: str | bytes
+    ) -> None:
+        if pin_type == constants.PinType.PAIRING:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'A pairing secret')
+        check(self._state, Need.SECURE_CHANNEL)
+        check(self._state, Need.PIN_VERIFIED)
+        self.send_secure_apdu(
+            ins=constants.INS_CHANGE_SECRET,
+            p1=pin_type.value,
+            data=credentials.new_secret(pin_type, new_value)
+        )
+
+    @requires(Need.SECURE_CHANNEL)
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
@@ -523,20 +642,22 @@ class KeyCard(CardInterface):
             new_pin (str | bytes): The new PIN (6 digits).
 
         Raises:
-            ValueError: If the format is invalid.
+            InvalidStateError: If no secure channel is open or the card is
+                not initialized.
+            ValueError: If the PUK or PIN holds anything but digits, or the
+                two are not 18 digits together.
             WrongPUKError: If the PUK is wrong.
             PUKBlockedError: If the PUK has no tries left; it is a
                 WrongPUKError.
             APDUError: If the card returns another error, such as 6985 while
                 the PIN is not blocked.
         '''
-        if isinstance(puk, str):
-            puk = puk.encode("utf-8")
-        if isinstance(new_pin, str):
-            new_pin = new_pin.encode("utf-8")
+        data = credentials.puk_and_pin(puk, new_pin)
 
         try:
-            commands.unblock_pin(self, puk + new_pin)
+            self._send_secret(
+                constants.INS_UNBLOCK_PIN, data,
+                WrongPUKError, PUKBlockedError)
         except WrongPUKError as error:
             self._state.puk_rejected(error.tries_left)
             raise
@@ -547,16 +668,35 @@ class KeyCard(CardInterface):
             raise
         self._state.pin_unblocked()
 
+    def _send_secret(
+        self,
+        ins: int,
+        data: bytes,
+        wrong: type[APDUError],
+        blocked: type[APDUError]
+    ) -> None:
+        try:
+            self.send_secure_apdu(ins=ins, data=data)
+        except APDUError as error:
+            mapped = credentials.wrong_secret(error, wrong, blocked)
+            if mapped is error:
+                raise
+            raise mapped from error
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def remove_key(self) -> None:
         '''
         Removes the current key from the card.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.remove_key(self)
+        self.send_secure_apdu(ins=constants.INS_REMOVE_KEY)
         self._state.key_removed()
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def store_data(
         self,
         data: bytes,
@@ -566,6 +706,7 @@ class KeyCard(CardInterface):
         Stores data on the card in the specified slot.
 
         NDEF data is the complete NDEF file, starting with its 2-byte length.
+        From applet 3.2 it can be up to 512 bytes and is sent in chunks.
 
         Args:
             data (bytes): The data to store (max 127 bytes, or 512 bytes for
@@ -574,11 +715,19 @@ class KeyCard(CardInterface):
                 CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If the slot is not a StorageSlot or one of its
                 values, or the data is too long.
+            APDUError: If the response status word is not 0x9000.
         """
-        commands.store_data(self, data, slot)
+        slot = constants.StorageSlot(slot)
+        for p2, chunk in storage.store_requests(
+                data, slot, self._state.version):
+            self.send_secure_apdu(
+                ins=constants.INS_STORE_DATA, p1=slot, p2=p2, data=chunk)
 
+    @requires(Need.SELECTED)
     def get_challenge(self, length: int) -> bytes:
         """
         Gets random bytes generated by the card.
@@ -596,10 +745,30 @@ class KeyCard(CardInterface):
 
         Raises:
             ValueError: If the length does not fit in P1.
-            InvalidStateError: If a 4.x card has no open secure channel.
+            InvalidStateError: If the card is not selected, or a 4.x card has
+                no open secure channel.
+            InvalidResponseError: If the card returns a different length.
+            APDUError: If the card returns a failure status word.
         """
-        return commands.get_challenge(self, length)
+        if not 1 <= length <= 0xFF:
+            raise ValueError('length must be between 1 and 255')
 
+        if self._state.is_secure_channel_open:
+            response = self.send_secure_apdu(
+                ins=constants.INS_GET_CHALLENGE, p1=length)
+        # Only when closed: applet 4.0 answers in the channel also before INIT.
+        elif channel_version(self._state.version) == SecureChannelVersion.V2:
+            check(self._state, Need.SECURE_CHANNEL)
+        else:
+            response = self.send_apdu(
+                ins=constants.INS_GET_CHALLENGE, p1=length)
+
+        if len(response) != length:
+            raise InvalidResponseError(
+                f'Expected {length} random bytes, got {len(response)}')
+        return response
+
+    @requires(Need.SELECTED)
     def get_data(
         self,
         slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
@@ -608,19 +777,54 @@ class KeyCard(CardInterface):
         Gets the data on the card previously stored with the store data command
         in the specified slot.
 
+        It is read through the secure channel when one is open, and in plain
+        otherwise.
+
         NDEF data is the complete NDEF file, starting with its 2-byte length.
-        Applets before 4.0 return at most the first 223 bytes.
+        From applet 4.0 it is read in segments until the whole file is
+        received; earlier applets return at most the first 223 bytes.
 
         Args:
             slot (StorageSlot | int): Where to retrieve the data (PUBLIC, NDEF,
                 CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
+            InvalidStateError: If the card is not selected, or a secure
+                channel is open on a card that is not initialized.
             ValueError: If the slot is not a StorageSlot or one of its
                 values.
             InvalidResponseError: If segmented NDEF data is malformed.
+            APDUError: If the response status word is not 0x9000.
         """
-        return commands.get_data(self, slot)
+        slot = constants.StorageSlot(slot)
+        data = self._get_data(slot, 0)
+        if (
+            slot != constants.StorageSlot.NDEF
+            or self._state.version < storage.SEGMENTED_NDEF_VERSION
+        ):
+            return data
+
+        p2 = storage.ndef_next(data)
+        while p2 is not None:
+            segment = self._get_data(slot, p2)
+            if not segment:
+                raise InvalidResponseError(
+                    "Card returned an empty NDEF segment")
+            data += segment
+            p2 = storage.ndef_next(data)
+        return storage.ndef_file(data)
+
+    def _get_data(self, slot: constants.StorageSlot, p2: int) -> bytes:
+        if self._state.is_secure_channel_open:
+            check(self._state, Need.INITIALIZED)
+            return self.send_secure_apdu(
+                ins=constants.INS_GET_DATA, p1=slot, p2=p2)
+        return self.send_apdu(
+            cla=constants.CLA_PROPRIETARY,
+            ins=constants.INS_GET_DATA,
+            p1=slot,
+            p2=p2
+        )
 
     def export_key(
         self,
@@ -632,9 +836,6 @@ class KeyCard(CardInterface):
     ) -> ExportedKey:
         """
         Export a key from the card.
-
-        This is a proxy for :func:`keycard.commands.export_key`, provided here
-        for convenience.
 
         Args:
             derivation_option: One of the derivation options
@@ -656,23 +857,31 @@ class KeyCard(CardInterface):
                 the private key and chain code.
 
         Raises:
-            InvalidStateError: If a key is to be made current on applet 4.0
-                or later.
-
-        See Also:
-            - :func:`keycard.commands.export_key` - for the lower-level
-                implementation
-            - :class:`keycard.types.ExportedKey` - return value
-                structure
+            InvalidStateError: If a key is to be made current on a card that
+                does not use Secure Channel V1, no secure channel is open,
+                the PIN is not verified, or the card is not initialized.
+            ValueError: If no keypath is given unless CURRENT, a byte keypath
+                is not a multiple of 4 bytes, `source` names another start
+                than the path string does, or the path does not start at
+                the master key on applet 4.0 and later.
+            TypeError: If the keypath is neither a string nor bytes.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
-        return commands.export_key(
-            self,
-            derivation_option=derivation_option,
-            public_only=public_only,
-            keypath=keypath,
-            make_current=make_current,
-            source=source
+        if (
+            make_current
+            or derivation_option == DerivationOption.DERIVE_AND_MAKE_CURRENT
+        ):
+            check(self._state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+        check(self._state, Need.SECURE_CHANNEL)
+        check(self._state, Need.PIN_VERIFIED)
+        export_option = (
+            constants.KeyExportOption.PUBLIC_ONLY if public_only
+            else constants.KeyExportOption.PRIVATE_AND_PUBLIC
         )
+        return self._export(
+            derivation_option, export_option, keypath, make_current, source)
 
     def export_current_key(self, public_only: bool = False) -> ExportedKey:
         """
@@ -688,12 +897,20 @@ class KeyCard(CardInterface):
         Returns:
             ExportedKey: An object containing the public key, and optionally
                 the private key and chain code.
+
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
         return self.export_key(
             derivation_option=constants.DerivationOption.CURRENT,
             public_only=public_only
         )
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def export_extended_public_key(
         self,
         keypath: Union[str, bytes, bytearray]
@@ -711,12 +928,49 @@ class KeyCard(CardInterface):
             ExportedKey: The public key and the chain code.
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If the path has no component: the card gives no
-                extended public key for the master key.
+                extended public key for the master key. Also for a byte
+                path that is not a multiple of 4 bytes, or a path that does
+                not start at the master key on applet 4.0 and later.
+            TypeError: If the keypath is neither a string nor bytes.
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
+            InvalidResponseError: If the reply is malformed or has no 0xA1
+                keypair template.
         """
-        return commands.export_extended_public_key(self, keypath)
+        return self._export(
+            DerivationOption.DERIVE,
+            constants.KeyExportOption.EXTENDED_PUBLIC,
+            keypath,
+            False,
+            constants.DerivationSource.MASTER
+        )
+
+    def _export(
+        self,
+        derivation_option: DerivationOption,
+        export_option: constants.KeyExportOption,
+        keypath: Optional[Union[str, bytes, bytearray]],
+        make_current: bool,
+        source: constants.DerivationSource
+    ) -> ExportedKey:
+        p1, data = export_key.request(
+            derivation_option,
+            export_option,
+            keypath,
+            make_current,
+            source,
+            channel_version(self._state.version)
+        )
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_KEY,
+            p1=p1,
+            p2=export_option,
+            data=data
+        )
+        return ExportedKey.parse(response)
 
     def sign(
         self,
@@ -738,9 +992,22 @@ class KeyCard(CardInterface):
         Returns:
             SignatureResult: The signature, its algorithm, the public key
                 and, for ECDSA, the recovery ID.
+
+        Raises:
+            InvalidStateError: If no secure channel is open, a Schnorr
+                signature is asked for before applet 4.0, the PIN is not
+                verified, or the card is not initialized.
+            NotImplementedError: If the algorithm is neither
+                ECDSA_SECP256K1 nor SCHNORR_BIP340.
+            ValueError: If the digest or tweak is not 32 bytes, or a tweak
+                is given for ECDSA.
+            APDUError: If the card returns an error (e.g., SW=0x6985).
+            InvalidResponseError: If the reply is malformed, holds another
+                kind of signature than asked for, or gives no public key or
+                recovery ID for the signature.
         """
-        return commands.sign(
-            self, digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
+        return self._sign(
+            digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
 
     def sign_with_path(
         self,
@@ -769,14 +1036,23 @@ class KeyCard(CardInterface):
 
         Raises:
             InvalidStateError: If make_current is set on applet 4.0 or
-                later.
+                later, no secure channel is open, a Schnorr signature is
+                asked for before applet 4.0, the PIN is not verified, or
+                the card is not initialized.
+            NotImplementedError: If the algorithm is neither
+                ECDSA_SECP256K1 nor SCHNORR_BIP340.
+            ValueError: If the digest or tweak is not 32 bytes, a tweak is
+                given for ECDSA, or the path is empty or invalid.
+            APDUError: If the card returns an error (e.g., SW=0x6985).
+            InvalidResponseError: If the reply is malformed, holds another
+                kind of signature than asked for, or gives no public key or
+                recovery ID for the signature.
         """
         p1 = (
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
         )
-        return commands.sign(
-            self, digest, p1, algorithm, derivation_path=path, tweak=tweak)
+        return self._sign(digest, p1, algorithm, path=path, tweak=tweak)
 
     def sign_pinless(
         self,
@@ -800,9 +1076,51 @@ class KeyCard(CardInterface):
             APDUError: If no PIN-less path is set.
             InvalidStateError: If the card does not use Secure Channel V1
                 or is not initialized.
+            InvalidResponseError: If the reply is malformed or gives no
+                public key or recovery ID for the signature.
         """
-        return commands.sign(self, digest, DerivationOption.PINLESS)
+        return self._sign(digest, DerivationOption.PINLESS)
 
+    def _sign(
+        self,
+        digest: bytes,
+        option: DerivationOption,
+        algorithm: SigningAlgorithm = SigningAlgorithm.ECDSA_SECP256K1,
+        path: Optional[str] = None,
+        tweak: Optional[bytes] = None
+    ) -> SignatureResult:
+        pinless = option == DerivationOption.PINLESS
+        if pinless:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'PIN-less signing')
+        elif option == DerivationOption.DERIVE_AND_MAKE_CURRENT:
+            check(self._state, Need.SECURE_CHANNEL_V1, 'Making a key current')
+        if not pinless:
+            check(self._state, Need.SECURE_CHANNEL)
+        version = channel_version(self._state.version)
+        tweak = sign.arguments(digest, algorithm, tweak, version)
+        if not pinless:
+            check(self._state, Need.PIN_VERIFIED)
+        check(self._state, Need.INITIALIZED)
+
+        p1, data = sign.request(digest, option, path, tweak, version)
+        if pinless and not self._state.is_secure_channel_open:
+            response = self.send_apdu(
+                cla=constants.CLA_PROPRIETARY,
+                ins=constants.INS_SIGN,
+                p1=p1,
+                p2=algorithm,
+                data=data
+            )
+        else:
+            response = self.send_secure_apdu(
+                ins=constants.INS_SIGN,
+                p1=p1,
+                p2=algorithm,
+                data=data
+            )
+        return SignatureResult.parse(response, digest, algorithm)
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def load_key(
         self,
         key_type: constants.LoadKeyType,
@@ -830,20 +1148,23 @@ class KeyCard(CardInterface):
             UID of the loaded key (SHA-256 of public key).
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If an argument does not fit the key type or has the
                 wrong length, or the public key is not the private key's.
+            APDUError: If the response status word is not 0x9000.
         """
-        key_uid = commands.load_key(
-            self,
-            key_type=key_type,
-            public_key=public_key,
-            private_key=private_key,
-            chain_code=chain_code,
-            bip39_seed=bip39_seed
+        data = load_key.request(
+            key_type, public_key, private_key, chain_code, bip39_seed)
+        key_uid = self.send_secure_apdu(
+            ins=constants.INS_LOAD_KEY,
+            p1=key_type,
+            data=data
         )
         self._state.key_loaded(key_type == constants.LoadKeyType.LEE_SEED)
         return key_uid
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def export_lee(self, path: str = 'm') -> LeeKeys:
         """
         Export the LEE keys at a path. Needs applet 4.0 in LEE mode.
@@ -854,9 +1175,27 @@ class KeyCard(CardInterface):
 
         Returns:
             LeeKeys: ASK, NSK, VSK_D and VSK_Z.
-        """
-        return commands.export_lee(self, path)
 
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the path does not start at the master key.
+            InvalidResponseError: If the reply is malformed, or a key is
+                missing or not 32 bytes.
+            APDUError: If the card returns a failure status word.
+        """
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError('LEE keys derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_LEE,
+            data=key_path.data
+        )
+        return LeeKeys.parse(response)
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def export_bip85(self, path: str, length: int) -> bytes:
         """
         Export BIP-85 entropy derived from the loaded key. Needs applet 4.0.
@@ -868,9 +1207,35 @@ class KeyCard(CardInterface):
 
         Returns:
             bytes: The entropy.
-        """
-        return commands.export_bip85(self, path, length)
 
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the length is out of range or the path does not
+                start at the master key.
+            InvalidResponseError: If the card returns a different length.
+            APDUError: If the card returns a failure status word.
+        """
+        if not 1 <= length <= 64:
+            raise ValueError('length must be between 1 and 64')
+
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError(
+                'BIP-85 paths derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_EXPORT_BIP85,
+            p1=length,
+            data=key_path.data
+        )
+        if len(response) != length:
+            raise InvalidResponseError(
+                f'Expected {length} entropy bytes, got {len(response)}')
+        return response
+
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED, Need.APPLET_4)
     def ecdh(self, public_key: bytes, path: str) -> bytes:
         """
         Compute an ECDH shared secret with the key at a path. Needs applet
@@ -885,9 +1250,35 @@ class KeyCard(CardInterface):
 
         Returns:
             bytes: The 32-byte X coordinate of the shared point.
-        """
-        return commands.ecdh(self, public_key, path)
 
+        Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, the card is not initialized, or the applet is
+                older than 4.0.
+            ValueError: If the public key is not a curve point in one of
+                those encodings, or the path does not start at the master
+                key.
+            InvalidResponseError: If the card returns a different length.
+            APDUError: If the card returns a failure status word.
+        """
+        peer = uncompressed_public_key(public_key)
+
+        key_path = KeyPath(path)
+        if key_path.source != constants.DerivationSource.MASTER:
+            raise ValueError(
+                'ECDH keys derive from the master key; start at m')
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_ECDH,
+            p1=DerivationOption.DERIVE,
+            data=peer + key_path.data
+        )
+        if len(response) != 32:
+            raise InvalidResponseError(
+                f'Expected a 32-byte shared secret, got {len(response)}')
+        return response
+
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def set_pinless_path(self, path: str) -> None:
         """
         Set a PIN-less path on the card. Allows signing without PIN/auth if the
@@ -899,11 +1290,22 @@ class KeyCard(CardInterface):
                         pinless path.
 
         Raises:
-            ValueError: If the path does not start at the master key.
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the path does not start at the master key or is
+                not a valid path.
+            APDUError: If the card rejects the path.
         """
-        commands.set_pinless_path(self, path)
+        data = b''
+        if path:
+            keypath = KeyPath(path)
+            if keypath.source != constants.DerivationSource.MASTER:
+                raise ValueError("A PIN-less path is absolute; start at m")
+            data = keypath.data
+        self.send_secure_apdu(ins=constants.INS_SET_PINLESS_PATH, data=data)
 
+    @requires(Need.SECURE_CHANNEL)
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
         """
         Generate a BIP39 mnemonic using the card's RNG.
@@ -915,9 +1317,32 @@ class KeyCard(CardInterface):
         Returns:
             List[int]: List of integers (0-2047) corresponding to wordlist
                 indexes.
-        """
-        return commands.generate_mnemonic(self, checksum_size)
 
+        Raises:
+            InvalidStateError: If no secure channel is open or the card is not
+                initialized.
+            ValueError: If the checksum size is outside the allowed range.
+            APDUError: If the card rejects the request.
+            InvalidResponseError: If the reply has an odd number of bytes.
+        """
+        if not (4 <= checksum_size <= 8):
+            raise ValueError("Checksum size must be between 4 and 8")
+
+        response = self.send_secure_apdu(
+            ins=constants.INS_GENERATE_MNEMONIC,
+            p1=checksum_size
+        )
+
+        if len(response) % 2 != 0:
+            raise InvalidResponseError(
+                "Response must contain an even number of bytes")
+
+        return [
+            (response[i] << 8) | response[i + 1]
+            for i in range(0, len(response), 2)
+        ]
+
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def derive_key(self, path: str) -> None:
         """
         Set the derivation path for subsequent SIGN and EXPORT KEY commands.
@@ -930,9 +1355,18 @@ class KeyCard(CardInterface):
                         the master key current.
 
         Raises:
-            InvalidStateError: If the card does not use Secure Channel V1.
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            ValueError: If the path is not a valid path.
+            APDUError: If the derivation fails or the format is invalid.
         """
-        commands.derive_key(self, path)
+        keypath = KeyPath(path)
+        self.send_secure_apdu(
+            ins=constants.INS_DERIVE_KEY,
+            p1=keypath.source,
+            data=keypath.data
+        )
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:
         '''
