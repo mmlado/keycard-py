@@ -32,6 +32,7 @@ from ._preconditions import Need, check, requires
 from .exceptions import (
     APDUError,
     InvalidResponseError,
+    InvalidStateError,
     PINBlockedError,
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
@@ -392,6 +393,7 @@ class KeyCard:
         '''
         mutually_authenticate.mutually_authenticate(self)
 
+    @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
         self,
         shared_secret: bytes,
@@ -417,7 +419,27 @@ class KeyCard:
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        pairing = Pairing(*pair.pair(self, shared_secret, pairing_mode))
+        secret = pair.secret(shared_secret)
+
+        # A session closed by a transport error may still be open on the card.
+        if self._state.session is not None:
+            raise InvalidStateError(
+                'Pairing needs the secure channel closed: select the applet '
+                'again first')
+
+        client_challenge = os.urandom(32)
+        reply = self.send_apdu(
+            ins=constants.INS_PAIR,
+            p2=pairing_mode,
+            data=client_challenge
+        )
+        cryptogram = pair.answer(secret, client_challenge, reply)
+        reply = self.send_apdu(
+            ins=constants.INS_PAIR,
+            p1=0x01,
+            data=cryptogram
+        )
+        pairing = Pairing(*pair.pairing(secret, reply))
         self._state.paired(pairing)
         return pairing
 

@@ -755,6 +755,62 @@ def test_pair_on_a_v2_card_with_a_channel_open_is_unsupported():
     assert keycard.is_secure_channel_open
 
 
+def initialized_v3_applet():
+    applet = Applet3()
+    keycard = selected_v3_keycard(applet.transport)
+    keycard.init(PIN, PUK, PAIRING_SECRET)
+    keycard.select()
+    return applet, keycard
+
+
+def test_pair_sends_the_pairing_mode_and_keeps_the_card_key():
+    applet, keycard = initialized_v3_applet()
+    sent = applet.transport.sent
+
+    pairing = keycard.pair(PAIRING_SECRET, constants.PairingMode.EPHEMERAL)
+
+    assert applet.transport.sent == sent + 2
+    first = applet.transport.apdus[sent]
+    assert (first[1], first[2], first[3]) == (constants.INS_PAIR, 0x00, 0x01)
+    assert pairing.slot == 0xFF
+    assert pairing.key == applet.fake.pairings[0xFF]
+    assert keycard.pairing == pairing
+
+
+def test_pair_with_the_wrong_secret_raises_cryptogram_mismatch():
+    applet, keycard = initialized_v3_applet()
+    sent = applet.transport.sent
+
+    with pytest.raises(InvalidResponseError, match='Card cryptogram mismatch'):
+        keycard.pair(bytes(32))
+
+    assert applet.transport.sent == sent + 1
+    assert keycard.pairing is None
+
+
+def test_pair_persistent_with_no_free_slot_raises_6a84():
+    applet, keycard = initialized_v3_applet()
+    applet.fake.pairings = {slot: bytes(32) for slot in range(10)}
+
+    with pytest.raises(APDUError) as error:
+        keycard.pair(PAIRING_SECRET, constants.PairingMode.PERSISTENT)
+
+    assert error.value.sw == 0x6A84
+    assert keycard.pairing is None
+
+
+def test_pair_checks_the_secret_before_the_open_channel():
+    applet = Applet3()
+    keycard = applet.open_channel()
+    sent = applet.transport.sent
+
+    with pytest.raises(ValueError, match='32 bytes'):
+        keycard.pair(bytes(31))
+
+    assert applet.transport.sent == sent
+    assert keycard.is_secure_channel_open
+
+
 SIGNING_KEY = ec.derive_private_key(1, ec.SECP256K1())
 
 

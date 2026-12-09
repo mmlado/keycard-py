@@ -1,136 +1,64 @@
-import pytest
 import hashlib
 
-from unittest.mock import patch
+import pytest
 
-from keycard.constants import INS_PAIR, PairingMode
-from keycard._commands import pair as pair_module
-from keycard._commands.pair import pair
-from keycard.exceptions import (
-    APDUError,
-    InvalidResponseError,
-    InvalidStateError,
-)
+from keycard._commands import pair
+from keycard.crypto.generate_pairing_token import generate_pairing_token
+from keycard.exceptions import InvalidResponseError
 
-from tests.states import card_state
-
-
-@pytest.fixture(autouse=True)
-def closed_channel(card):
-    card.state = card_state(channel=False, pin=False)
+SECRET = b'\xAA' * 32
+CLIENT_CHALLENGE = b'\x01' * 32
+CARD_CHALLENGE = b'\x02' * 32
+CARD_CRYPTOGRAM = hashlib.sha256(SECRET + CLIENT_CHALLENGE).digest()
+SALT = b'\x03' * 32
 
 
-@pytest.fixture
-def mock_urandom():
-    with patch.object(pair_module, 'urandom', return_value=b'\x01' * 32):
-        yield
+def test_secret_keeps_32_bytes():
+    assert pair.secret(SECRET) == SECRET
 
 
-def test_pair_success(card, mock_urandom):
-    shared_secret = b'\xAA' * 32
-    client_challenge = b'\x01' * 32
-    card_challenge = b'\x02' * 32
-    expected_card_cryptogram = hashlib.sha256(
-        shared_secret + client_challenge).digest()
-    expected_client_cryptogram = hashlib.sha256(
-        shared_secret + card_challenge).digest()
-
-    first_response = expected_card_cryptogram + card_challenge
-    second_response = b'\x05' + card_challenge
-
-    card.send_apdu.side_effect = [first_response, second_response]
-
-    result = pair(card, shared_secret)
-
-    assert result == (5, expected_client_cryptogram)
-    assert card.send_apdu.call_count == 2
+def test_secret_converts_a_passphrase():
+    assert pair.secret('passphrase') == generate_pairing_token('passphrase')
 
 
-def test_pairing_mode(card, mock_urandom):
-    shared_secret = b'\xAA' * 32
-    client_challenge = b'\x01' * 32
-    card_challenge = b'\x02' * 32
-    expected_card_cryptogram = hashlib.sha256(
-        shared_secret + client_challenge).digest()
-    first_response = expected_card_cryptogram + card_challenge
-    second_response = b'\x05' + card_challenge
-
-    card.send_apdu.side_effect = [first_response, second_response]
-
-    pair(card, shared_secret, PairingMode.EPHEMERAL)
-    card.send_apdu.assert_any_call(
-        ins=INS_PAIR,
-        p2=PairingMode.EPHEMERAL,
-        data=client_challenge
-    )
-
-
-def test_pair_invalid_shared_secret(card, mock_urandom):
+@pytest.mark.parametrize('length', [0, 5, 31, 33])
+def test_secret_must_be_32_bytes(length):
     with pytest.raises(ValueError, match='Shared secret must be 32 bytes'):
-        pair(card, b'short')
+        pair.secret(bytes(length))
 
 
-def test_pair_apdu_error_on_first(card, mock_urandom):
-    card.send_apdu.side_effect = APDUError(0x6A82)
+def test_answer_is_the_client_cryptogram():
+    cryptogram = pair.answer(
+        SECRET, CLIENT_CHALLENGE, CARD_CRYPTOGRAM + CARD_CHALLENGE)
 
-    with pytest.raises(APDUError):
-        pair(card, b'\x00' * 32)
+    assert cryptogram == hashlib.sha256(SECRET + CARD_CHALLENGE).digest()
 
 
-def test_pair_invalid_response_length_first(card, mock_urandom):
-    card.send_apdu.return_value = bytes(10)
-
+@pytest.mark.parametrize('length', [0, 10, 63, 65])
+def test_answer_needs_a_64_byte_reply(length):
     with pytest.raises(
         InvalidResponseError,
         match='Unexpected response length'
     ):
-        pair(card, b'\x00' * 32)
+        pair.answer(SECRET, CLIENT_CHALLENGE, bytes(length))
 
 
-def test_pair_cryptogram_mismatch(card, mock_urandom):
-    wrong_card_cryptogram = b'\xAB' * 32
-    card_challenge = b'\x02' * 32
-    response = wrong_card_cryptogram + card_challenge
-
-    card.send_apdu.side_effect = [response]
-
+def test_answer_checks_the_card_cryptogram():
     with pytest.raises(InvalidResponseError, match='Card cryptogram mismatch'):
-        pair(card, b'\xAA' * 32)
+        pair.answer(SECRET, CLIENT_CHALLENGE, b'\xAB' * 32 + CARD_CHALLENGE)
 
 
-def test_pair_invalid_response_second_apdu(card, mock_urandom):
-    shared_secret = b'\xAA' * 32
-    client_challenge = b'\x01' * 32
-    card_challenge = b'\x02' * 32
-    card_cryptogram = hashlib.sha256(shared_secret + client_challenge).digest()
+def test_pairing_is_the_index_and_the_salted_key():
+    index, key = pair.pairing(SECRET, b'\x05' + SALT)
 
-    first_response = card_cryptogram + card_challenge
-    second_response = b'\x00' * 10
+    assert index == 5
+    assert key == hashlib.sha256(SECRET + SALT).digest()
 
-    card.send_apdu.side_effect = [first_response, second_response]
 
+@pytest.mark.parametrize('length', [0, 10, 32, 34])
+def test_pairing_needs_a_33_byte_reply(length):
     with pytest.raises(
         InvalidResponseError,
         match='Unexpected response length'
     ):
-        pair(card, shared_secret)
-
-
-def test_pair_with_a_channel_open_sends_nothing(card):
-    card.state = card_state()
-
-    with pytest.raises(InvalidStateError, match='close'):
-        pair(card, b'\x00' * 32)
-
-    card.send_apdu.assert_not_called()
-    card.send_secure_apdu.assert_not_called()
-    card.send_raw_apdu.assert_not_called()
-
-
-def test_pair_checks_the_secret_before_the_open_channel(card):
-    card.state = card_state()
-
-    with pytest.raises(ValueError, match='32 bytes'):
-        pair(card, b'\x00' * 31)
-
-    card.send_apdu.assert_not_called()
+        pair.pairing(SECRET, bytes(length))
