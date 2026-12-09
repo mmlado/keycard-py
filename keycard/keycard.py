@@ -1,6 +1,6 @@
 import os
 from types import TracebackType
-from typing import Iterable, Optional, Union
+from typing import Iterable, Optional
 
 from . import constants
 from ._commands import (
@@ -830,9 +830,8 @@ class KeyCard:
         self,
         derivation_option: constants.DerivationOption,
         public_only: bool,
-        keypath: Optional[Union[str, bytes, bytearray]] = None,
-        make_current: bool = False,
-        source: constants.DerivationSource = constants.DerivationSource.MASTER
+        keypath: Optional[str] = None,
+        make_current: bool = False
     ) -> ExportedKey:
         """
         Export a key from the card.
@@ -841,16 +840,13 @@ class KeyCard:
             derivation_option: One of the derivation options
                 (CURRENT, DERIVE, DERIVE_AND_MAKE_CURRENT).
             public_only: If True, only the public key will be returned.
-            keypath: BIP32-style string (e.g. "m/44'/60'/0'/0/0") or packed
-                bytes. If derivation_option is CURRENT, this can be omitted.
-                A string says where it starts: "m/0" at the master key,
-                "../0" at the parent of the current key, "./0" or "0" at
-                the current key. Applet 4.0 and later export from the
-                master key only.
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'/0/0"). If
+                derivation_option is CURRENT, this can be omitted. It says
+                where it starts: "m/0" at the master key, "../0" at the
+                parent of the current key, "./0" or "0" at the current key.
+                Applet 4.0 and later export from the master key only.
             make_current: If True, updates the card’s current derivation path
                 (not on applet 4.0 and later, which keep no current key).
-            source: Where a path in bytes starts: MASTER, PARENT, or
-                CURRENT.
 
         Returns:
             ExportedKey: An object containing the public key, and optionally
@@ -860,11 +856,10 @@ class KeyCard:
             InvalidStateError: If a key is to be made current on a card that
                 does not use Secure Channel V1, no secure channel is open,
                 the PIN is not verified, or the card is not initialized.
-            ValueError: If no keypath is given unless CURRENT, a byte keypath
-                is not a multiple of 4 bytes, `source` names another start
-                than the path string does, or the path does not start at
-                the master key on applet 4.0 and later.
-            TypeError: If the keypath is neither a string nor bytes.
+            ValueError: If no keypath is given unless CURRENT, the keypath
+                is not a valid path, or the path does not start at the
+                master key on applet 4.0 and later.
+            TypeError: If the keypath is not a string.
             APDUError: If the card returns a failure status word.
             InvalidResponseError: If the reply is malformed or has no 0xA1
                 keypair template.
@@ -881,7 +876,7 @@ class KeyCard:
             else constants.KeyExportOption.PRIVATE_AND_PUBLIC
         )
         return self._export(
-            derivation_option, export_option, keypath, make_current, source)
+            derivation_option, export_option, keypath, make_current)
 
     def export_current_key(self, public_only: bool = False) -> ExportedKey:
         """
@@ -913,7 +908,7 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def export_extended_public_key(
         self,
-        keypath: Union[str, bytes, bytearray]
+        keypath: str
     ) -> ExportedKey:
         """
         Exports the public key at a path with its chain code, from which
@@ -921,8 +916,8 @@ class KeyCard:
         card.
 
         Args:
-            keypath: BIP32-style string (e.g. "m/44'/60'/0'") or packed
-                bytes, of at least one component.
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'") of at least
+                one component.
 
         Returns:
             ExportedKey: The public key and the chain code.
@@ -931,10 +926,10 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
             ValueError: If the path has no component: the card gives no
-                extended public key for the master key. Also for a byte
-                path that is not a multiple of 4 bytes, or a path that does
-                not start at the master key on applet 4.0 and later.
-            TypeError: If the keypath is neither a string nor bytes.
+                extended public key for the master key. Also for a path
+                that is not valid, or does not start at the master key on
+                applet 4.0 and later.
+            TypeError: If the keypath is not a string.
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
             InvalidResponseError: If the reply is malformed or has no 0xA1
@@ -944,24 +939,21 @@ class KeyCard:
             DerivationOption.DERIVE,
             constants.KeyExportOption.EXTENDED_PUBLIC,
             keypath,
-            False,
-            constants.DerivationSource.MASTER
+            False
         )
 
     def _export(
         self,
         derivation_option: DerivationOption,
         export_option: constants.KeyExportOption,
-        keypath: Optional[Union[str, bytes, bytearray]],
-        make_current: bool,
-        source: constants.DerivationSource
+        keypath: Optional[str],
+        make_current: bool
     ) -> ExportedKey:
         p1, data = export_key.request(
             derivation_option,
             export_option,
             keypath,
             make_current,
-            source,
             channel_version(self._state.version)
         )
         response = self.send_secure_apdu(
@@ -1359,6 +1351,7 @@ class KeyCard:
                 secure channel is open, the PIN is not verified, or the card
                 is not initialized.
             ValueError: If the path is not a valid path.
+            TypeError: If the path is not a string.
             APDUError: If the derivation fails or the format is invalid.
         """
         keypath = KeyPath(path)

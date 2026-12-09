@@ -1278,8 +1278,7 @@ PATH_DATA = bytes.fromhex('8000002c8000003c800000000000000000000000')
     ),
     (
         lambda kc: kc.export_key(
-            constants.DerivationOption.DERIVE, False, '../0/0',
-            source=constants.DerivationSource.PARENT),
+            constants.DerivationOption.DERIVE, False, '../0/0'),
         0x41, 0x00, bytes(8),
     ),
     (lambda kc: kc.export_current_key(), 0x00, 0x00, b''),
@@ -1345,12 +1344,16 @@ def test_export_key_needs_a_verified_pin_before_sending(call):
         lambda kc: kc.export_key(
             constants.DerivationOption.DERIVE, True, 'm/0',
             source=constants.DerivationSource.CURRENT),
-        ValueError, 'starts at',
+        TypeError, 'source',
     ),
     (
         lambda kc: kc.export_key(
-            constants.DerivationOption.DERIVE, True, b'\x01\x02\x03'),
-        ValueError, 'multiple of 4',
+            constants.DerivationOption.DERIVE, True, bytes(4)),
+        TypeError, 'Path must be a string',
+    ),
+    (
+        lambda kc: kc.export_extended_public_key(bytes(4)),
+        TypeError, 'Path must be a string',
     ),
     (
         lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True),
@@ -1358,13 +1361,16 @@ def test_export_key_needs_a_verified_pin_before_sending(call):
     ),
     (
         lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, 1),
-        TypeError, 'string or bytes',
+        TypeError, 'Path must be a string',
     ),
     (
         lambda kc: kc.export_extended_public_key('m'),
         ValueError, 'at least one component',
     ),
-], ids=['source', 'byte_length', 'no_path', 'type', 'no_component'])
+], ids=[
+    'no_source', 'byte_path', 'extended_byte_path', 'no_path', 'type',
+    'no_component',
+])
 def test_export_key_checks_its_arguments_before_sending(call, error, match):
     transport = FailingOnce(V3Card())
     kc = verified_v3_keycard(transport)
@@ -1374,6 +1380,29 @@ def test_export_key_checks_its_arguments_before_sending(call, error, match):
         call(kc)
 
     assert transport.sent == sent
+
+
+@pytest.mark.parametrize('applet,call', [
+    (Applet3, lambda kc: kc.derive_key(bytes(4))),
+    (Applet3, lambda kc: kc.set_pinless_path(bytes(4))),
+    (Applet3, lambda kc: kc.sign_with_path(DIGEST, bytes(4))),
+    (Applet4, lambda kc: kc.sign_with_path(DIGEST, bytes(4))),
+    (Applet4, lambda kc: kc.export_lee(bytes(4))),
+    (Applet4, lambda kc: kc.export_bip85(bytes(4), 32)),
+    (Applet4, lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, bytes(4))),
+], ids=[
+    'derive_key', 'set_pinless_path', 'sign_with_path_v3',
+    'sign_with_path_v4', 'export_lee', 'export_bip85', 'ecdh',
+])
+def test_a_byte_path_is_refused_before_sending(applet, call):
+    applet = applet()
+    kc = applet.verified()
+    sent = applet.transport.sent
+
+    with pytest.raises(TypeError, match='^Path must be a string$'):
+        call(kc)
+
+    assert applet.transport.sent == sent
 
 
 @pytest.mark.parametrize('call', [

@@ -1,5 +1,3 @@
-from typing import Union
-
 from ..constants import DerivationSource
 
 HARDENED = 0x80000000
@@ -8,25 +6,15 @@ HARDENED = 0x80000000
 class KeyPath:
     MAX_COMPONENTS = 10
 
-    def __init__(
-        self,
-        path: Union[str, bytes, bytearray],
-        source: DerivationSource = DerivationSource.MASTER
-    ):
-        if isinstance(path, str):
-            if path == '':
-                raise ValueError("Empty path")
-            self.source, components = self._parse_path_string(path)
-            if len(components) > self.MAX_COMPONENTS:
-                raise ValueError("Too many components in derivation path")
-            self.data = self._encode_components(components)
-        elif isinstance(path, (bytes, bytearray)):
-            if len(path) % 4 != 0:
-                raise ValueError("Byte path must be a multiple of 4")
-            self.source = source
-            self.data = bytes(path)
-        else:
-            raise TypeError("Path must be a string or bytes")
+    def __init__(self, path: str):
+        if not isinstance(path, str):
+            raise TypeError("Path must be a string")
+        if path == '':
+            raise ValueError("Empty path")
+        self.source, components = self._parse_path_string(path)
+        if len(components) > self.MAX_COMPONENTS:
+            raise ValueError("Too many components in derivation path")
+        self.data = self._encode_components(components)
 
     def _parse_path_string(
         self,

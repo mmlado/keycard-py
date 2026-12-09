@@ -19,13 +19,11 @@ def request(
     derivation_option,
     keypath,
     make_current=False,
-    source=DerivationSource.MASTER,
     version=V1,
     export_option=PUBLIC_ONLY,
 ):
     return export_key.request(
-        derivation_option, export_option, keypath, make_current, source,
-        version)
+        derivation_option, export_option, keypath, make_current, version)
 
 
 def extended(keypath, version=V1):
@@ -43,14 +41,10 @@ def test_export_key_with_path_string_made_current():
         0x02, KeyPath(PATH).data)
 
 
-def test_export_key_invalid_keypath_length_bytes():
-    with pytest.raises(
-        ValueError,
-        match="Byte keypath must be a multiple of 4"
-    ):
-        request(
-            DerivationOption.DERIVE, b'\x01\x02\x03',
-            source=DerivationSource.PARENT)
+@pytest.mark.parametrize('keypath', [b'\x01\x02\x03', bytes(4)])
+def test_export_key_byte_keypath_raises(keypath):
+    with pytest.raises(TypeError, match="Path must be a string"):
+        request(DerivationOption.DERIVE, keypath)
 
 
 def test_export_key_requires_keypath_if_not_current():
@@ -58,14 +52,12 @@ def test_export_key_requires_keypath_if_not_current():
         ValueError,
         match="Keypath required unless using CURRENT derivation"
     ):
-        request(
-            DerivationOption.DERIVE, None, source=DerivationSource.CURRENT)
+        request(DerivationOption.DERIVE, None)
 
 
 def test_export_key_invalid_keypath_type():
-    with pytest.raises(TypeError, match="Keypath must be a string or bytes"):
-        request(
-            DerivationOption.DERIVE, 123, source=DerivationSource.CURRENT)
+    with pytest.raises(TypeError, match="Path must be a string"):
+        request(DerivationOption.DERIVE, 123)
 
 
 @pytest.mark.parametrize('path, source', [
@@ -75,32 +67,17 @@ def test_export_key_takes_source_from_path_string(path, source):
         DerivationOption.DERIVE | source, KeyPath(path).data)
 
 
-def test_export_key_source_agrees_with_path_string():
-    p1, _ = request(
-        DerivationOption.DERIVE, '0', source=DerivationSource.CURRENT)
-
-    assert p1 == 0x81
-
-
-@pytest.mark.parametrize('path, source', [
-    ('m/0', DerivationSource.CURRENT),
-    ('./0', DerivationSource.PARENT),
-    ('../0', DerivationSource.CURRENT),
-])
-def test_export_key_source_differs_from_path_string(path, source):
-    with pytest.raises(ValueError, match='starts at'):
-        request(DerivationOption.DERIVE, path, source=source)
+def test_export_key_takes_no_source():
+    with pytest.raises(TypeError):
+        export_key.request(
+            DerivationOption.DERIVE, PUBLIC_ONLY, '0', False,
+            DerivationSource.CURRENT, V1)
 
 
-@pytest.mark.parametrize('path, source', [
-    ('./0', DerivationSource.MASTER),
-    ('../0', DerivationSource.MASTER),
-    ('0', DerivationSource.MASTER),
-    (bytes(4), DerivationSource.CURRENT),
-])
-def test_export_key_on_v2_starts_at_master(path, source):
+@pytest.mark.parametrize('path', ['./0', '../0', '0'])
+def test_export_key_on_v2_starts_at_master(path):
     with pytest.raises(ValueError, match='start at m'):
-        request(DerivationOption.DERIVE, path, source=source, version=V2)
+        request(DerivationOption.DERIVE, path, version=V2)
 
 
 def test_export_key_on_v2_from_master():
@@ -108,15 +85,18 @@ def test_export_key_on_v2_from_master():
         0x01, KeyPath('m/0').data)
 
 
-@pytest.mark.parametrize('keypath', [
-    "m/44'/60'/0'",
-    bytes.fromhex('8000002c8000003c80000000'),
-], ids=['string', 'bytes'])
 @pytest.mark.parametrize('version', [V1, V2])
-def test_export_extended_public_key(keypath, version):
-    assert extended(keypath, version) == (
+def test_export_extended_public_key(version):
+    assert extended("m/44'/60'/0'", version) == (
         DerivationOption.DERIVE,
         bytes.fromhex('8000002c8000003c80000000'))
+
+
+@pytest.mark.parametrize('keypath', [
+    bytes.fromhex('8000002c8000003c80000000'), b''])
+def test_export_extended_public_key_byte_keypath_raises(keypath):
+    with pytest.raises(TypeError, match='Path must be a string'):
+        extended(keypath)
 
 
 def test_export_extended_public_key_from_the_current_key():
@@ -124,7 +104,7 @@ def test_export_extended_public_key_from_the_current_key():
         DerivationOption.DERIVE | DerivationSource.CURRENT, bytes(4))
 
 
-@pytest.mark.parametrize('keypath', ['m', '.', '..', b''])
+@pytest.mark.parametrize('keypath', ['m', '.', '..'])
 def test_export_extended_public_key_needs_a_component(keypath):
     with pytest.raises(ValueError, match='at least one component'):
         extended(keypath)

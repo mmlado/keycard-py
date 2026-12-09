@@ -23,12 +23,22 @@ def test_keypath_from_string_current_default():
     assert path.to_string() == './1/2/3'
 
 
-def test_keypath_from_bytes():
-    data = bytes.fromhex('8000002c00000001')
-    path = KeyPath(data, source=DerivationSource.PARENT)
+def test_keypath_from_string_parent_hardened():
+    path = KeyPath("../44'/1")
     assert path.source == DerivationSource.PARENT
-    assert path.data == data
+    assert path.data == bytes.fromhex('8000002c00000001')
     assert path.to_string() == "../44'/1"
+
+
+@pytest.mark.parametrize('path', [bytes(4), bytearray(4), b'\x00\x01'])
+def test_keypath_from_bytes_raises(path):
+    with pytest.raises(TypeError, match="Path must be a string"):
+        KeyPath(path)
+
+
+def test_keypath_takes_no_source():
+    with pytest.raises(TypeError):
+        KeyPath('m/0', source=DerivationSource.PARENT)
 
 
 def test_keypath_empty_string_raises():
@@ -68,11 +78,6 @@ def test_keypath_too_many_components():
         KeyPath(long_path)
 
 
-def test_keypath_invalid_byte_length():
-    with pytest.raises(ValueError, match="Byte path must be a multiple of 4"):
-        KeyPath(b'\x00\x01')
-
-
 def test_keypath_invalid_type():
-    with pytest.raises(TypeError, match="Path must be a string or bytes"):
+    with pytest.raises(TypeError, match="Path must be a string$"):
         KeyPath(123)
