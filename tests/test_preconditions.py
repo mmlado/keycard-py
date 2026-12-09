@@ -1,7 +1,7 @@
 import pytest
 from keycard.card_interface import CardInterface
 from keycard.card_state import CardState
-from keycard.preconditions import Need, check, requires
+from keycard._preconditions import Need, check, requires
 from keycard.exceptions import (
     InvalidStateError,
     NotInitializedError,

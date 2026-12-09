@@ -239,14 +239,14 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 
 Using a 4.x feature on a 3.x card raises `APDUError` with the card's status word, except for a Schnorr signature, which raises `UnsupportedByAppletError`.
 
-Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. The functions in `keycard.commands` refuse them the same way: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_secret` with `PinType.PAIRING`, `get_status` with `key_path=True`, `sign` with `PINLESS` or `DERIVE_AND_MAKE_CURRENT`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
+Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 
 All errors derive from `keycard.exceptions.KeyCardError`:
 
 - `APDUError`: the card returned a failure; the status word is in `.sw`
-- `WrongPINError`, `WrongPUKError`: the PIN or the PUK is wrong; both are an `APDUError`, and `tries_left` says how many tries the card still allows. A wrong PUK makes `unblock_pin` raise `WrongPUKError`. A wrong PIN makes `verify_pin` return `False` while tries are left, and `keycard.commands.verify_pin` raise `WrongPINError`. `KeyCard` then also keeps the tries left in `pin_tries_left` or `puk_tries_left`
+- `WrongPINError`, `WrongPUKError`: the PIN or the PUK is wrong; both are an `APDUError`, and `tries_left` says how many tries the card still allows. A wrong PUK makes `unblock_pin` raise `WrongPUKError`. A wrong PIN makes `verify_pin` return `False` while tries are left and raise `PINBlockedError`, a `WrongPINError`, when none are. `KeyCard` then also keeps the tries left in `pin_tries_left` or `puk_tries_left`
 - `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; they are a `WrongPINError` and a `WrongPUKError` with `tries_left` 0
 - `InvalidStateError`: a precondition isn't met. Opening a Secure Channel V1 channel without a Pairing raises it itself; the needs a command checks, and `send_secure_apdu`, each raise their own subclass, so `except InvalidStateError` catches them all:
   - `NotSelectedError`: the card is not selected

@@ -21,33 +21,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Each of these can break code written for 0.6.0.
 
+- `keycard.commands` and `keycard.preconditions` are removed; `KeyCard` is the interface to the card. Each command function has a `KeyCard` method of the same name, except `change_secret` (`change_pin`, `change_puk`, `change_pairing_secret`), `get_status` (`status`, `get_key_path`), `sign` (`sign`, `sign_with_path`, `sign_pinless`) and `export_key` (`export_key`, `export_current_key`); the `client_challenge` argument of `mutually_authenticate` has no counterpart
 - `KeyCard` and `IdentApplet` accept any `CardTransport`, and fall back to `Transport()` only when the argument is `None`; an object that is falsy but is a transport is no longer replaced
 - `Transport.send_apdu`, and so `KeyCard.send_raw_apdu`, return the response data as `bytes`, not a list of ints
 - A command with more than 255 bytes of data raises `ValueError` with its length, where it raised `ValueError: bytes must be in range(0, 256)`
 - `KeyCard`, `IdentApplet` and the secure channels no longer convert `APDUResponse.data` with `bytes(...)`: a transport of your own must return the response data as `bytes`; a list of ints, as `Transport` returned in 0.6.0, now fails
 - `keycard.apdu.encode_lv` is removed; `keycard.apdu.command` builds a command with its Lc
-- `keycard.commands.verify_pin` returned `False` for a wrong PIN; it now raises `WrongPINError`, and still returns `True` for a right one. `KeyCard.verify_pin` still returns `False` for a wrong PIN while tries are left
-- `KeyCard.unblock_pin` and `keycard.commands.unblock_pin` raised a plain `APDUError` for a wrong PUK; they now raise `WrongPUKError`, which is still an `APDUError`
-- `keycard.commands.verify_pin` and `keycard.commands.unblock_pin` no longer set `pin_tries_left` and `puk_tries_left` on the card; the tries left are in the error's `tries_left`. `KeyCard` still has both
+- `KeyCard.unblock_pin` raised a plain `APDUError` for a wrong PUK; it now raises `WrongPUKError`, which is still an `APDUError`
 - `CardInterface` gives the card's state as `state`, a `CardState`, in place of `card_public_key`, `pairing`, `is_initialized`, `is_secure_channel_open`, `is_pin_verified`, `is_selected`, `version`, `identity_certificate`, `pin_tries_left` and `puk_tries_left`, and the commands read `card.state`; a card object of your own needs `state`
 - `KeyCard.session`, `card_public_key`, `pin_tries_left` and `puk_tries_left` can no longer be assigned; `pairing` still can
 - `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
-- `keycard.preconditions` offers `requires` and `Need` in place of `make_precondition` and the four `require_` decorators `require_selected`, `require_initialized`, `require_secure_channel` and `require_pin_verified`; `check` checks one `Need` against a `CardState`
-- The functions in `keycard.commands` refuse the Secure Channel V1 commands and options on a Secure Channel V2 card before sending, as `KeyCard` did: `derive_key`, `pair`, `unpair`, `set_pinless_path`, `mutually_authenticate`, `change_secret` with `PinType.PAIRING`, `get_status` with `key_path=True`, `sign` with `PINLESS` or `DERIVE_AND_MAKE_CURRENT`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`
 - `generate_key` needs a verified PIN and raises `PINNotVerifiedError` before sending without one
 - `NotSelectedError` and `NotInitializedError` are now `InvalidStateError`s, so `except InvalidStateError` catches them
 - A need a command checks before sending raises the subclass of `InvalidStateError` for its rule: `NotSelectedError`, `NotInitializedError`, `SecureChannelNotOpenError`, `PINNotVerifiedError` or `UnsupportedByAppletError`; `KeyCard.send_secure_apdu` raises `SecureChannelNotOpenError` without an open channel. Opening a Secure Channel V1 channel without a Pairing still raises `InvalidStateError` itself
 - `SignatureResult` is a plain dataclass whose constructor takes `algo`, `r` and `s` as 32 bytes each, `public_key` and `recovery_id`, where it took the digest and `r` and `s` as ints and recovered the key itself; `SignatureResult.parse` reads a SIGN reply
 - `sign` raises `InvalidResponseError` for a malformed reply, a signature that gives no public key or recovery ID, or a Schnorr signature for another algorithm, where it raised `ValueError`, `IndexError` or `RuntimeError`
 - `export_key` and `export_extended_public_key` raise `InvalidResponseError` for a reply without its 0xA1 template, where they raised `ValueError`; `ExportedKey.parse` and `LeeKeys.parse` read the EXPORT KEY and EXPORT LEE replies
-- `KeyCard.status` and `keycard.commands.get_status` return an `ApplicationStatus` with `pin_retry_count`, `puk_retry_count` and `has_master_key` in place of a dict, so `status['pin_retry_count']` becomes `status.pin_retry_count`; a malformed status reply raises `InvalidResponseError`, where it raised `ValueError` or `IndexError`
+- `KeyCard.status` returns an `ApplicationStatus` with `pin_retry_count`, `puk_retry_count` and `has_master_key` in place of a dict, so `status['pin_retry_count']` becomes `status.pin_retry_count`; a malformed status reply raises `InvalidResponseError`, where it raised `ValueError` or `IndexError`
 
 ### Fixed
 
-- `KeyCard.derive_key` and `keycard.commands.derive_key` raised `ValueError('Empty path')` when called without a path; `path` is now required, and `'m'` makes the master key current
+- `KeyCard.derive_key` raised `ValueError('Empty path')` when called without a path; `path` is now required, and `'m'` makes the master key current
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
-- `sign_pinless` and `keycard.commands.sign` with `PINLESS` raised `SecureChannelNotOpenError` when no secure channel was open, although applet 3.x signs PIN-less without one; they now send SIGN unencrypted when no channel is open, and through the channel when one is
-- `KeyCard.unblock_pin` sent a PUK or PIN that was not all digits, and `keycard.commands.unblock_pin` checked the digits only of a `str`; both now raise `ValueError` before sending when the PUK or PIN holds anything but the digits 0 to 9
+- `sign_pinless` raised `SecureChannelNotOpenError` when no secure channel was open, although applet 3.x signs PIN-less without one; it now sends SIGN unencrypted when no channel is open, and through the channel when one is
+- `KeyCard.unblock_pin` sent a PUK or PIN that was not all digits; it now raises `ValueError` before sending when the PUK or PIN holds anything but the digits 0 to 9
 - `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
 - `pair` with a secure channel open on a Secure Channel V1 card raised `InvalidResponseError` and left the channel out of step, so the next secured command failed with 6F05; it now raises `InvalidStateError` without sending until the applet is selected again, also after a transport error closed the session, and the channel keeps working
 - `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `InvalidResponseError` for a signature or recovery ID that gives no key

@@ -2,7 +2,34 @@ from types import TracebackType
 from typing import Iterable, Optional, Union
 
 from . import constants
-from . import commands
+from ._commands import (
+    change_secret,
+    derive_key,
+    ecdh,
+    export_bip85,
+    export_key,
+    export_lee,
+    factory_reset,
+    generate_key,
+    generate_mnemonic,
+    get_challenge,
+    get_data,
+    get_status,
+    ident,
+    init,
+    load_key,
+    mutually_authenticate,
+    open_secure_channel,
+    pair,
+    remove_key,
+    select,
+    set_pinless_path,
+    sign,
+    store_data,
+    unblock_pin,
+    unpair,
+    verify_pin,
+)
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
 from .card_interface import CardInterface
@@ -242,7 +269,7 @@ class KeyCard(CardInterface):
         Returns:
             ApplicationInfo: The card's application information.
         '''
-        info = commands.select(self)
+        info = select.select(self)
         self._state.selected(info)
         return info
 
@@ -274,7 +301,7 @@ class KeyCard(CardInterface):
             ValueError: If the pairing secret is missing on V1, given on V2,
                 or a parameter is out of range.
         '''
-        commands.init(
+        init.init(
             self,
             pin,
             puk,
@@ -301,7 +328,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the applet is 4.0 or later.
         '''
-        return commands.ident(self, challenge)
+        return ident.ident(self, challenge)
 
     def open_secure_channel(self) -> None:
         '''
@@ -320,7 +347,7 @@ class KeyCard(CardInterface):
             InvalidResponseError: If the handshake does not verify.
         '''
         try:
-            session = commands.open_secure_channel(self)
+            session = open_secure_channel.open_secure_channel(self)
         except BaseException:
             # The card drops the channel it had, also when the handshake fails.
             self._state.channel_open_failed()
@@ -335,7 +362,7 @@ class KeyCard(CardInterface):
             APDUError: If the authentication fails.
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        commands.mutually_authenticate(self)
+        mutually_authenticate.mutually_authenticate(self)
 
     def pair(
         self,
@@ -362,7 +389,7 @@ class KeyCard(CardInterface):
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        pairing = Pairing(*commands.pair(self, shared_secret, pairing_mode))
+        pairing = Pairing(*pair.pair(self, shared_secret, pairing_mode))
         self._state.paired(pairing)
         return pairing
 
@@ -385,7 +412,7 @@ class KeyCard(CardInterface):
             PINBlockedError: If the PIN has no tries left.
         '''
         try:
-            commands.verify_pin(self, pin.encode('utf-8'))
+            verify_pin.verify_pin(self, pin.encode('utf-8'))
         except PINBlockedError:
             self._state.pin_rejected(0)
             raise
@@ -412,7 +439,7 @@ class KeyCard(CardInterface):
             InvalidStateError: If the secure session is not open.
             InvalidResponseError: If the reply is malformed.
         '''
-        return commands.get_status(self)
+        return get_status.get_status(self)
 
     @property
     def get_key_path(self) -> list[int]:
@@ -427,7 +454,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the secure session is not open.
         '''
-        return commands.get_status(self, key_path=True)
+        return get_status.get_status(self, key_path=True)
 
     def unpair(self, index: int) -> None:
         '''
@@ -439,7 +466,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        commands.unpair(self, index)
+        unpair.unpair(self, index)
         self._state.unpaired(index)
 
     def factory_reset(self) -> None:
@@ -453,7 +480,7 @@ class KeyCard(CardInterface):
         Raises:
             APDUError: If the card returns a failure status word.
         '''
-        commands.factory_reset(self)
+        factory_reset.factory_reset(self)
         self._state.factory_reset_done()
 
     def generate_key(self) -> bytes:
@@ -468,7 +495,7 @@ class KeyCard(CardInterface):
                 verified.
             APDUError: If the response status word is not 0x9000
         '''
-        key_uid = commands.generate_key(self)
+        key_uid = generate_key.generate_key(self)
         self._state.key_generated()
         return key_uid
 
@@ -483,7 +510,7 @@ class KeyCard(CardInterface):
             ValueError: If input format is invalid.
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.change_secret(self, new_value, constants.PinType.USER)
+        change_secret.change_secret(self, new_value, constants.PinType.USER)
 
     def change_puk(self, new_value: str) -> None:
         '''
@@ -496,7 +523,7 @@ class KeyCard(CardInterface):
             ValueError: If input format is invalid.
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.change_secret(self, new_value, constants.PinType.PUK)
+        change_secret.change_secret(self, new_value, constants.PinType.PUK)
 
     def change_pairing_secret(self, new_value: str | bytes) -> None:
         '''
@@ -510,7 +537,7 @@ class KeyCard(CardInterface):
             APDUError: If the response status word is not 0x9000.
             InvalidStateError: If the card does not use Secure Channel V1.
         '''
-        commands.change_secret(self, new_value, constants.PinType.PAIRING)
+        change_secret.change_secret(self, new_value, constants.PinType.PAIRING)
 
     def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
         '''
@@ -536,7 +563,7 @@ class KeyCard(CardInterface):
             new_pin = new_pin.encode("utf-8")
 
         try:
-            commands.unblock_pin(self, puk + new_pin)
+            unblock_pin.unblock_pin(self, puk + new_pin)
         except WrongPUKError as error:
             self._state.puk_rejected(error.tries_left)
             raise
@@ -554,7 +581,7 @@ class KeyCard(CardInterface):
         Raises:
             APDUError: If the response status word is not 0x9000.
         '''
-        commands.remove_key(self)
+        remove_key.remove_key(self)
         self._state.key_removed()
 
     def store_data(
@@ -577,7 +604,7 @@ class KeyCard(CardInterface):
             ValueError: If the slot is not a StorageSlot or one of its
                 values, or the data is too long.
         """
-        commands.store_data(self, data, slot)
+        store_data.store_data(self, data, slot)
 
     def get_challenge(self, length: int) -> bytes:
         """
@@ -598,7 +625,7 @@ class KeyCard(CardInterface):
             ValueError: If the length does not fit in P1.
             InvalidStateError: If a 4.x card has no open secure channel.
         """
-        return commands.get_challenge(self, length)
+        return get_challenge.get_challenge(self, length)
 
     def get_data(
         self,
@@ -620,7 +647,7 @@ class KeyCard(CardInterface):
                 values.
             InvalidResponseError: If segmented NDEF data is malformed.
         """
-        return commands.get_data(self, slot)
+        return get_data.get_data(self, slot)
 
     def export_key(
         self,
@@ -632,9 +659,6 @@ class KeyCard(CardInterface):
     ) -> ExportedKey:
         """
         Export a key from the card.
-
-        This is a proxy for :func:`keycard.commands.export_key`, provided here
-        for convenience.
 
         Args:
             derivation_option: One of the derivation options
@@ -658,14 +682,8 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If a key is to be made current on applet 4.0
                 or later.
-
-        See Also:
-            - :func:`keycard.commands.export_key` - for the lower-level
-                implementation
-            - :class:`keycard.types.ExportedKey` - return value
-                structure
         """
-        return commands.export_key(
+        return export_key.export_key(
             self,
             derivation_option=derivation_option,
             public_only=public_only,
@@ -716,7 +734,7 @@ class KeyCard(CardInterface):
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
         """
-        return commands.export_extended_public_key(self, keypath)
+        return export_key.export_extended_public_key(self, keypath)
 
     def sign(
         self,
@@ -739,7 +757,7 @@ class KeyCard(CardInterface):
             SignatureResult: The signature, its algorithm, the public key
                 and, for ECDSA, the recovery ID.
         """
-        return commands.sign(
+        return sign.sign(
             self, digest, DerivationOption.CURRENT, algorithm, tweak=tweak)
 
     def sign_with_path(
@@ -775,7 +793,7 @@ class KeyCard(CardInterface):
             DerivationOption.DERIVE_AND_MAKE_CURRENT
             if make_current else DerivationOption.DERIVE
         )
-        return commands.sign(
+        return sign.sign(
             self, digest, p1, algorithm, derivation_path=path, tweak=tweak)
 
     def sign_pinless(
@@ -801,7 +819,7 @@ class KeyCard(CardInterface):
             InvalidStateError: If the card does not use Secure Channel V1
                 or is not initialized.
         """
-        return commands.sign(self, digest, DerivationOption.PINLESS)
+        return sign.sign(self, digest, DerivationOption.PINLESS)
 
     def load_key(
         self,
@@ -833,7 +851,7 @@ class KeyCard(CardInterface):
             ValueError: If an argument does not fit the key type or has the
                 wrong length, or the public key is not the private key's.
         """
-        key_uid = commands.load_key(
+        key_uid = load_key.load_key(
             self,
             key_type=key_type,
             public_key=public_key,
@@ -855,7 +873,7 @@ class KeyCard(CardInterface):
         Returns:
             LeeKeys: ASK, NSK, VSK_D and VSK_Z.
         """
-        return commands.export_lee(self, path)
+        return export_lee.export_lee(self, path)
 
     def export_bip85(self, path: str, length: int) -> bytes:
         """
@@ -869,7 +887,7 @@ class KeyCard(CardInterface):
         Returns:
             bytes: The entropy.
         """
-        return commands.export_bip85(self, path, length)
+        return export_bip85.export_bip85(self, path, length)
 
     def ecdh(self, public_key: bytes, path: str) -> bytes:
         """
@@ -886,7 +904,7 @@ class KeyCard(CardInterface):
         Returns:
             bytes: The 32-byte X coordinate of the shared point.
         """
-        return commands.ecdh(self, public_key, path)
+        return ecdh.ecdh(self, public_key, path)
 
     def set_pinless_path(self, path: str) -> None:
         """
@@ -902,7 +920,7 @@ class KeyCard(CardInterface):
             ValueError: If the path does not start at the master key.
             InvalidStateError: If the card does not use Secure Channel V1.
         """
-        commands.set_pinless_path(self, path)
+        set_pinless_path.set_pinless_path(self, path)
 
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
         """
@@ -916,7 +934,7 @@ class KeyCard(CardInterface):
             List[int]: List of integers (0-2047) corresponding to wordlist
                 indexes.
         """
-        return commands.generate_mnemonic(self, checksum_size)
+        return generate_mnemonic.generate_mnemonic(self, checksum_size)
 
     def derive_key(self, path: str) -> None:
         """
@@ -932,7 +950,7 @@ class KeyCard(CardInterface):
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1.
         """
-        commands.derive_key(self, path)
+        derive_key.derive_key(self, path)
 
     def send_raw_apdu(self, apdu: bytes) -> APDUResponse:
         '''
