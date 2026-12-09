@@ -123,11 +123,13 @@ class V3Card:
             return self._respond(self._verify_pin(self._preprocess(apdu)))
         if ins == 0x22 and ins not in self.replies:
             return self._respond(self._unblock_pin(self._preprocess(apdu)))
+        # Only some development 3.x builds answer GET CHALLENGE.
+        challenge = ins == 0x84 and ins in self.replies
         # 3.2 masks off the derivation source bits of SIGN's P1.
         plain = ins in (0xCA, 0x14) or (ins == 0xC0 and p1 & 0x3F == 0x03)
-        if plain and not self.is_open:
+        if (plain or challenge) and not self.is_open:
             return APDUResponse(self._reply(ins), 0x9000)
-        if ins not in INITIALIZED_INS:
+        if ins not in INITIALIZED_INS and not challenge:
             raise _Refused(0x6D00)
         self._preprocess(apdu)
         return self._respond(self._reply(ins))

@@ -469,6 +469,80 @@ def test_get_challenge_before_init():
     assert not keycard.is_initialized
 
 
+@pytest.mark.parametrize('length', [1, 32, 245])
+def test_get_challenge_goes_through_the_channel(length):
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    sent = transport.sent
+
+    assert keycard.get_challenge(length) == bytes(length)
+
+    assert transport.card.inner_apdus[-1] == bytes(
+        [0x80, 0x84, length, 0x00, 0])
+    assert transport.sent == sent + 1
+
+
+def test_get_challenge_without_a_channel_raises_without_sending():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    keycard.select()
+    sent = transport.sent
+
+    with pytest.raises(SecureChannelNotOpenError, match='Secure Channel'):
+        keycard.get_challenge(32)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('length', [0, 256, -1])
+def test_get_challenge_refuses_a_length_without_sending(length):
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='between 1 and 255'):
+        keycard.get_challenge(length)
+
+    assert transport.sent == sent
+
+
+def test_get_challenge_refuses_a_short_reply():
+    card = V4Card()
+    keycard = keycard_for(card)
+    keycard.init(PIN, PUK)
+    card.replies[constants.INS_GET_CHALLENGE] = (bytes(31), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='Expected 32'):
+        keycard.get_challenge(32)
+
+
+@pytest.mark.parametrize('channel_open', [True, False])
+def test_ident_is_refused_without_sending(channel_open):
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    if channel_open:
+        keycard.open_secure_channel()
+    sent = transport.sent
+
+    with pytest.raises(UnsupportedByAppletError, match='identity_certificate'):
+        keycard.ident(bytes(32))
+
+    assert transport.sent == sent
+
+
+def test_factory_reset_is_sent_plain_with_a_channel_open():
+    transport = FailingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+
+    keycard.factory_reset()
+
+    assert transport.apdus[-1] == bytes([0x80, 0xFD, 0xAA, 0x55, 0x00])
+
+
 def v1_only_keycard(state):
     transport = FailingOnce(V4Card())
     keycard = keycard_for(transport)

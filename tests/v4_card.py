@@ -103,6 +103,8 @@ class V4Card:
     def _handle(self, inner: bytes) -> tuple[bytes, int]:
         ins, lc = inner[1], inner[4]
         data = inner[5:5 + lc]
+        if ins in self.replies:
+            return self.replies[ins]
         if ins == 0xFE:
             self.pin, self.puk = data[:6], data[6:18]
             return b'', 0x9000
@@ -123,6 +125,4 @@ class V4Card:
             status = tlv(0x02, b'\x03') + tlv(0x02, b'\x05') + tlv(
                 0x01, b'\x00')
             return tlv(0xA3, status), 0x9000
-        if ins in self.replies:
-            return self.replies[ins]
         return b'', 0x6D00

@@ -3,20 +3,12 @@ import pytest
 from keycard.exceptions import InvalidResponseError
 from keycard.parsing.identity import parse
 
-from tests.identity_helpers import TEST_CA_PUBLIC_KEY, make_card_identity
-
-
-def ber_length(length):
-    return bytes([length]) if length < 0x80 else bytes([0x81, length])
-
-
-def ident_response(certificate, signature_der):
-    signature = signature_der[2:]
-    inner = (
-        b'\x8A' + ber_length(len(certificate)) + certificate
-        + b'\x30' + ber_length(len(signature)) + signature
-    )
-    return b'\xA0' + ber_length(len(inner)) + inner
+from tests.identity_helpers import (
+    TEST_CA_PUBLIC_KEY,
+    ber_length,
+    ident_response,
+    make_card_identity,
+)
 
 
 def test_parse_returns_ca_public_key():
