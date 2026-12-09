@@ -28,6 +28,17 @@ def test_sign_with_derivation_path(option, path):
         option | key_path.source, DIGEST + key_path.data)
 
 
+@pytest.mark.parametrize('path', ['../0', './0', '0'])
+def test_sign_on_v2_starts_at_master(path):
+    with pytest.raises(ValueError, match=f'^Path {path!r} must start at m$'):
+        sign.request(DIGEST, DerivationOption.DERIVE, path, None, V2)
+
+
+def test_sign_on_v2_from_master():
+    assert sign.request(DIGEST, DerivationOption.DERIVE, 'm/0', None, V2) == (
+        DerivationOption.DERIVE, DIGEST + bytes(4))
+
+
 def test_sign_pinless_sends_the_digest():
     assert sign.request(DIGEST, DerivationOption.PINLESS, None, None, V1) == (
         DerivationOption.PINLESS, DIGEST)

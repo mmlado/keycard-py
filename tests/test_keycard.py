@@ -1432,8 +1432,13 @@ def test_export_key_on_applet_4_starts_at_master_before_sending(call):
         lambda kc: kc.sign_with_path(DIGEST, PATH, make_current=True),
         0x02, PATH_DATA,
     ),
+    (lambda kc: kc.sign_with_path(DIGEST, '../0'), 0x41, bytes(4)),
+    (lambda kc: kc.sign_with_path(DIGEST, './0'), 0x81, bytes(4)),
     (lambda kc: kc.sign_pinless(DIGEST), 0x03, b''),
-], ids=['current', 'with_path', 'with_path-make_current', 'pinless'])
+], ids=[
+    'current', 'with_path', 'with_path-make_current', 'from_parent',
+    'from_current', 'pinless',
+])
 def test_sign_sends_the_derivation_option(call, p1, path):
     card = V3Card()
     kc = verified_v3_keycard(card)

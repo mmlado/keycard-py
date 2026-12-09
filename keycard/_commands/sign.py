@@ -74,7 +74,8 @@ def request(
         option: CURRENT, DERIVE, DERIVE_AND_MAKE_CURRENT or PINLESS.
         path: BIP32-style string (e.g. "m/44'/60'/0'/0/0"), required for
             DERIVE and DERIVE_AND_MAKE_CURRENT; "m" is the master key. The
-            source (master/parent/current) is inferred from its prefix.
+            source (master/parent/current) is inferred from its prefix;
+            Secure Channel V2 takes paths from the master key only.
         tweak: The tweak from arguments, sent between the digest and the
             path.
         version: The secure channel version of the card.
@@ -85,7 +86,8 @@ def request(
 
     Raises:
         ValueError: If the option derives and the path is empty or
-            invalid.
+            invalid, or does not start at the master key on Secure Channel
+            V2.
         TypeError: If the option derives and the path is not a string.
     """
     data = digest + (tweak or b'')
@@ -95,7 +97,9 @@ def request(
         DerivationOption.DERIVE_AND_MAKE_CURRENT
     ):
         # KeyPath raises TypeError for a path that is not a string.
-        key_path = KeyPath(cast(str, path))
+        key_path = KeyPath(
+            cast(str, path),
+            from_master=version == SecureChannelVersion.V2)
         data += key_path.data
         source = key_path.source
     elif (

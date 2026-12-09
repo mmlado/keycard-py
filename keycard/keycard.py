@@ -1015,7 +1015,9 @@ class KeyCard:
         Args:
             digest (bytes): 32-byte hash to sign
             path (str): BIP-32-style path (e.g. "m/44'/60'/0'/0/0"); "m" is
-                the master key
+                the master key. "../0" starts at the parent of the current
+                key, "./0" or "0" at the current key. Applet 4.0 and later
+                sign from the master key only.
             make_current (bool): whether to update current path on card
                 (not supported by applet 4.0)
             algorithm (SigningAlgorithm): ECDSA_SECP256K1 (default) or, on
@@ -1034,7 +1036,8 @@ class KeyCard:
             NotImplementedError: If the algorithm is neither
                 ECDSA_SECP256K1 nor SCHNORR_BIP340.
             ValueError: If the digest or tweak is not 32 bytes, a tweak is
-                given for ECDSA, or the path is empty or invalid.
+                given for ECDSA, the path is empty or invalid, or the path
+                does not start at the master key on applet 4.0 and later.
             TypeError: If the path is not a string.
             APDUError: If the card returns an error (e.g., SW=0x6985).
             InvalidResponseError: If the reply is malformed, holds another
