@@ -453,12 +453,14 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open or the card is
                 not initialized.
+            TypeError: If the PIN is not a string.
+            ValueError: If the PIN is not 6 ASCII digits.
             PINBlockedError: If the PIN has no tries left.
             APDUError: For other status word errors returned by the card.
         '''
         try:
-            data = pin.encode('utf-8')
             check(self._state, Need.SECURE_CHANNEL)
+            data = credentials.pin(pin)
             self._send_secret(
                 constants.INS_VERIFY_PIN, data, WrongPINError, PINBlockedError)
         except PINBlockedError:
@@ -578,7 +580,8 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
-            ValueError: If the new PIN is not 6 bytes.
+            TypeError: If the new PIN is not a string.
+            ValueError: If the new PIN is not 6 ASCII digits.
             APDUError: If the response status word is not 0x9000.
         '''
         self._change_secret(constants.PinType.USER, new_value)
@@ -593,7 +596,8 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
-            ValueError: If the new PUK is not 12 bytes.
+            TypeError: If the new PUK is not a string.
+            ValueError: If the new PUK is not 12 ASCII digits.
             APDUError: If the response status word is not 0x9000.
         '''
         self._change_secret(constants.PinType.PUK, new_value)
@@ -631,21 +635,22 @@ class KeyCard:
         )
 
     @requires(Need.SECURE_CHANNEL)
-    def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
+    def unblock_pin(self, puk: str, new_pin: str) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
         The card leaves the new PIN verified. After a wrong PUK the number
         of tries left is in ``puk_tries_left``.
 
         Args:
-            puk (str | bytes): The PUK (12 digits).
-            new_pin (str | bytes): The new PIN (6 digits).
+            puk (str): The PUK (12 digits).
+            new_pin (str): The new PIN (6 digits).
 
         Raises:
             InvalidStateError: If no secure channel is open or the card is
                 not initialized.
-            ValueError: If the PUK or PIN holds anything but digits, or the
-                two are not 18 digits together.
+            TypeError: If the PUK or the new PIN is not a string.
+            ValueError: If the PUK is not 12 ASCII digits or the new PIN
+                not 6.
             WrongPUKError: If the PUK is wrong.
             PUKBlockedError: If the PUK has no tries left; it is a
                 WrongPUKError.

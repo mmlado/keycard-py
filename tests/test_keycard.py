@@ -456,21 +456,46 @@ def test_verify_pin_rejected_clears_previous_verification():
     assert not kc.is_pin_verified
 
 
-@pytest.mark.parametrize('blocked,pin,error', [
-    (True, PIN, PINBlockedError),
-    (False, '12345', APDUError),
-], ids=['blocked', 'other_error'])
-def test_verify_pin_error_leaves_pin_unverified(blocked, pin, error):
+def test_verify_pin_blocked_leaves_pin_unverified():
     card = V3Card()
     kc = verified_v3_keycard(card)
-    if blocked:
-        # Wrong PINs would end the verification this test starts from.
-        card.pin_tries = 0
+    # Wrong PINs would end the verification this test starts from.
+    card.pin_tries = 0
 
-    with pytest.raises(error):
-        kc.verify_pin(pin)
+    with pytest.raises(PINBlockedError):
+        kc.verify_pin(PIN)
 
     assert not kc.is_pin_verified
+
+
+def test_verify_pin_refused_otherwise_leaves_pin_unverified():
+    card = Applet4()
+    kc = card.verified()
+    card.fake.replies[constants.INS_VERIFY_PIN] = (b'', 0x6F00)
+
+    with pytest.raises(APDUError) as error:
+        kc.verify_pin(PIN)
+
+    assert type(error.value) is APDUError
+    assert error.value.sw == 0x6F00
+    assert not kc.is_pin_verified
+
+
+@pytest.mark.parametrize('pin,error,message', [
+    ('12345', ValueError, 'PIN must be 6 digits'),
+    ('12345a', ValueError, 'PIN must be 6 digits'),
+    (b'123456', TypeError, 'PIN must be a string'),
+], ids=['length', 'letter', 'bytes'])
+def test_verify_pin_refuses_a_malformed_pin_without_sending(
+        card, pin, error, message):
+    keycard = card.verified()
+    sent = card.transport.sent
+
+    with pytest.raises(error, match=message):
+        keycard.verify_pin(pin)
+
+    assert card.transport.sent == sent
+    assert not keycard.is_pin_verified
 
 
 @pytest.mark.parametrize('how', ['failing', 'tampered'])
@@ -489,15 +514,19 @@ def test_verify_pin_after_the_channel_closed_clears_verification(how):
     assert not kc.is_pin_verified
 
 
-def test_verify_pin_reads_the_pin_before_checking_the_channel():
-    transport = FailingOnce(V3Card())
-    kc = selected_v3_keycard(transport)
+def test_verify_pin_checks_the_channel_before_the_pin():
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
     sent = transport.sent
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
         kc.verify_pin(b'123456')
 
     assert transport.sent == sent
+    assert not kc.is_pin_verified
 
 
 @pytest.mark.parametrize('call,inner', [
@@ -545,13 +574,27 @@ def test_change_pin_needs_a_verified_pin_before_sending():
     assert transport.sent == sent
 
 
-def test_change_pin_checks_the_length_before_sending():
+@pytest.mark.parametrize('call,error,message', [
+    (lambda kc: kc.change_pin('12345'), ValueError, 'PIN must be 6 digits'),
+    (lambda kc: kc.change_pin('12345a'), ValueError, 'PIN must be 6 digits'),
+    (lambda kc: kc.change_pin(b'123456'), TypeError, 'PIN must be a string'),
+    (
+        lambda kc: kc.change_puk('12345678901a'),
+        ValueError, 'PUK must be 12 digits',
+    ),
+    (
+        lambda kc: kc.change_puk(PUK.encode()),
+        TypeError, 'PUK must be a string',
+    ),
+], ids=['pin-length', 'pin-letter', 'pin-bytes', 'puk-letter', 'puk-bytes'])
+def test_change_secret_checks_the_new_secret_before_sending(
+        call, error, message):
     transport = FailingOnce(V3Card())
     kc = verified_v3_keycard(transport)
     sent = transport.sent
 
-    with pytest.raises(ValueError, match='exactly 6 digits'):
-        kc.change_pin('12345')
+    with pytest.raises(error, match=message):
+        call(kc)
 
     assert transport.sent == sent
 
@@ -1004,17 +1047,12 @@ def test_current_key_operations_reach_only_a_v1_card(card, call, ins, reply):
         assert keycard.is_secure_channel_open
 
 
-@pytest.mark.parametrize('puk,new_pin', [
-    (PUK.encode(), b'654321'),
-    (PUK, '654321'),
-    (PUK, b'654321'),
-], ids=['bytes', 'str', 'mixed'])
-def test_unblock_pin_joins_puk_and_pin(puk, new_pin):
+def test_unblock_pin_joins_puk_and_pin():
     card = V3Card()
     kc = v3_keycard(card)
     block_pin(kc)
 
-    kc.unblock_pin(puk, new_pin)
+    kc.unblock_pin(PUK, '654321')
 
     assert card.inner_apdus[-1] == (
         bytes.fromhex('8022000012') + b'123456789012654321')
@@ -1058,17 +1096,21 @@ def test_unblock_pin_refused_otherwise_clears_verification(card, error):
     assert not keycard.is_pin_verified
 
 
-@pytest.mark.parametrize('puk,new_pin', [
-    ('12345678901A', '654321'),
-    (PUK, '65432A'),
-    (PUK.encode(), b'65432A'),
-], ids=['puk', 'pin', 'bytes'])
-def test_unblock_pin_refuses_a_non_digit_without_sending(card, puk, new_pin):
+@pytest.mark.parametrize('puk,new_pin,error,message', [
+    ('12345678901A', '654321', ValueError, 'PUK must be 12 digits'),
+    (PUK, '65432A', ValueError, 'PIN must be 6 digits'),
+    ('12345678901', '1234567', ValueError, 'PUK must be 12 digits'),
+    (PUK, '1234567', ValueError, 'PIN must be 6 digits'),
+    (b'987654321098', b'123456', TypeError, 'PUK must be a string'),
+    (PUK, b'123456', TypeError, 'PIN must be a string'),
+], ids=['puk-letter', 'pin-letter', 'split', 'pin-length', 'bytes', 'mixed'])
+def test_unblock_pin_checks_puk_and_pin_without_sending(
+        card, puk, new_pin, error, message):
     keycard = card.open_channel()
     card.block_pin()
     sent = card.transport.sent
 
-    with pytest.raises(ValueError, match='numeric digits'):
+    with pytest.raises(error, match=message):
         keycard.unblock_pin(puk, new_pin)
 
     assert card.transport.sent == sent

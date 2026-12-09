@@ -56,7 +56,7 @@ def test_verify_pin_refuses_a_pin_that_is_not_six_digits():
     keycard = opened(card)
 
     with pytest.raises(APDUError) as error:
-        keycard.verify_pin('1234')
+        keycard.send_secure_apdu(ins=constants.INS_VERIFY_PIN, data=b'1234')
 
     assert error.value.sw == 0x6A80
     assert card.pin_tries == 3
