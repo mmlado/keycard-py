@@ -1,13 +1,17 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..constants import DerivationSource
 from ..exceptions import InvalidResponseError
 from ..parsing.keypath import KeyPath
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.PIN_VERIFIED)
-def export_bip85(card: CardInterface, path: str, length: int) -> bytes:
+def export_bip85(card: 'KeyCard', path: str, length: int) -> bytes:
     '''
     Exports BIP-85 entropy derived from the loaded key (applet 4.0).
 

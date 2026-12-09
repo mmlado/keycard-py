@@ -1,11 +1,15 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..exceptions import APDUError, PUKBlockedError, WrongPUKError
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.SECURE_CHANNEL)
-def unblock_pin(card: CardInterface, puk_and_pin: bytes | str) -> None:
+def unblock_pin(card: 'KeyCard', puk_and_pin: bytes | str) -> None:
     """
     Unblocks the user PIN using the provided PUK and sets a new PIN.
 

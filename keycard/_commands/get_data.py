@@ -1,14 +1,18 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..exceptions import InvalidResponseError
 from .._preconditions import Need, check, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 SEGMENTED_NDEF_VERSION = (4, 0)
 
 
 def _send_get_data(
-    card: CardInterface,
+    card: 'KeyCard',
     slot: constants.StorageSlot,
     p2: int = 0
 ) -> bytes:
@@ -28,7 +32,7 @@ def _send_get_data(
     )
 
 
-def _get_ndef_segmented(card: CardInterface) -> bytes:
+def _get_ndef_segmented(card: 'KeyCard') -> bytes:
     data = bytes(_send_get_data(card, constants.StorageSlot.NDEF))
     if len(data) < 2:
         raise InvalidResponseError("NDEF data is missing its length header")
@@ -49,7 +53,7 @@ def _get_ndef_segmented(card: CardInterface) -> bytes:
 
 @requires(Need.SELECTED)
 def get_data(
-    card: CardInterface,
+    card: 'KeyCard',
     slot: constants.StorageSlot | int = constants.StorageSlot.PUBLIC
 ) -> bytes:
     """

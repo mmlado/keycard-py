@@ -22,14 +22,6 @@ keycard.apdu module
    :show-inheritance:
    :undoc-members:
 
-keycard.card\_interface module
-------------------------------
-
-.. automodule:: keycard.card_interface
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
 keycard.card\_state module
 --------------------------
 

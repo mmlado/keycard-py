@@ -1,29 +1,31 @@
-from typing import Literal, overload
+from typing import TYPE_CHECKING, Literal, overload
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..parsing.application_status import ApplicationStatus
 from .._preconditions import Need, check
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @overload
 def get_status(
-    card: CardInterface, key_path: Literal[False] = False
+    card: 'KeyCard', key_path: Literal[False] = False
 ) -> ApplicationStatus: ...
 
 
 @overload
-def get_status(card: CardInterface, key_path: Literal[True]) -> list[int]: ...
+def get_status(card: 'KeyCard', key_path: Literal[True]) -> list[int]: ...
 
 
 @overload
 def get_status(
-    card: CardInterface, key_path: bool = False
+    card: 'KeyCard', key_path: bool = False
 ) -> ApplicationStatus | list[int]: ...
 
 
 def get_status(
-    card: CardInterface,
+    card: 'KeyCard',
     key_path: bool = False
 ) -> ApplicationStatus | list[int]:
     '''

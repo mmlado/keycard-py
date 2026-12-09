@@ -1,9 +1,13 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..parsing.application_info import ApplicationInfo
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
-def select(card: CardInterface) -> ApplicationInfo:
+
+def select(card: 'KeyCard') -> ApplicationInfo:
     '''
     Selects the Keycard application on the smart card and retrieves
     application information.

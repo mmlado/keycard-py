@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from ber_tlv.tlv import Tlv
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -8,8 +8,10 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .. import constants
-from ..card_interface import CardInterface
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 KEY_SIZE = 32
 SEED_TYPES = (constants.LoadKeyType.BIP39_SEED, constants.LoadKeyType.LEE_SEED)
@@ -55,7 +57,7 @@ def _key_template(
 
 @requires(Need.PIN_VERIFIED)
 def load_key(
-    card: CardInterface,
+    card: 'KeyCard',
     key_type: constants.LoadKeyType,
     public_key: Optional[bytes] = None,
     private_key: Optional[bytes] = None,

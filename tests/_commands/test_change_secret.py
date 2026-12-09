@@ -2,7 +2,7 @@ import pytest
 
 from unittest.mock import Mock, patch
 from keycard import constants
-from keycard.card_interface import CardInterface
+from keycard.keycard import KeyCard
 from keycard.exceptions import APDUError
 from keycard._commands import change_secret as change_secret_module
 from keycard._commands.change_secret import change_secret
@@ -12,7 +12,7 @@ from tests.states import card_state
 
 @pytest.fixture
 def mock_card():
-    card = Mock(spec=CardInterface)
+    card = Mock(spec=KeyCard)
     card.state = card_state()
     card.send_secure_apdu = Mock()
     return card

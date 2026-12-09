@@ -1,11 +1,15 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from .._preconditions import Need, check
 from ..crypto.generate_pairing_token import generate_pairing_token
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 def change_secret(
-    card: CardInterface,
+    card: 'KeyCard',
     new_value: bytes | str,
     pin_type: constants.PinType
 ) -> None:

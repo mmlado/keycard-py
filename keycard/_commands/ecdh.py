@@ -1,14 +1,18 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..constants import DerivationOption, DerivationSource
 from ..crypto.ecdh import uncompressed_public_key
 from ..exceptions import InvalidResponseError
 from ..parsing.keypath import KeyPath
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.PIN_VERIFIED)
-def ecdh(card: CardInterface, public_key: bytes, path: str) -> bytes:
+def ecdh(card: 'KeyCard', public_key: bytes, path: str) -> bytes:
     '''
     Computes an ECDH shared secret with the key at a path (applet 4.0).
 

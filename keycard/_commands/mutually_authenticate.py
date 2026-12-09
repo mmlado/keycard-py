@@ -1,13 +1,15 @@
 import os
-from ..card_interface import CardInterface
 from .. import constants
 from .._preconditions import Need, requires
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL)
 def mutually_authenticate(
-    card: CardInterface,
+    card: 'KeyCard',
     client_challenge: Optional[bytes] = None
 ) -> None:
     '''
@@ -19,7 +21,7 @@ def mutually_authenticate(
     function raises an error.
 
     Args:
-        card: The card interface.
+        card (KeyCard): The card.
         client_challenge (bytes, optional): Optional challenge bytes.
             If not provided, a random 32-byte value will be generated.
 

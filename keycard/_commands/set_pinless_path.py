@@ -1,17 +1,21 @@
-from ..card_interface import CardInterface
+from typing import TYPE_CHECKING
+
 from ..constants import INS_SET_PINLESS_PATH, DerivationSource
 from ..parsing.keypath import KeyPath
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.SECURE_CHANNEL_V1, Need.PIN_VERIFIED)
-def set_pinless_path(card: CardInterface, path: str) -> None:
+def set_pinless_path(card: 'KeyCard', path: str) -> None:
     """
     Set a PIN-less path on the card. Allows signing without PIN/auth if the
     current derived key matches this path.
 
     Args:
-        card (CardInterface): The card interface.
+        card (KeyCard): The card interface.
         path (str): BIP-32-style path from the master key (e.g.,
                     "m/44'/60'/0'/0/0"). An empty string disables the
                     pinless path.

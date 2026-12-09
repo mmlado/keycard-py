@@ -21,14 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Each of these can break code written for 0.6.0.
 
-- `keycard.commands` and `keycard.preconditions` are removed; `KeyCard` is the interface to the card. Each command function has a `KeyCard` method of the same name, except `change_secret` (`change_pin`, `change_puk`, `change_pairing_secret`), `get_status` (`status`, `get_key_path`), `sign` (`sign`, `sign_with_path`, `sign_pinless`) and `export_key` (`export_key`, `export_current_key`); the `client_challenge` argument of `mutually_authenticate` has no counterpart
+- `keycard.commands`, `keycard.preconditions` and `CardInterface` are removed; `KeyCard` is the interface to the card. Each command function has a `KeyCard` method of the same name, except `change_secret` (`change_pin`, `change_puk`, `change_pairing_secret`), `get_status` (`status`, `get_key_path`), `sign` (`sign`, `sign_with_path`, `sign_pinless`) and `export_key` (`export_key`, `export_current_key`); the `client_challenge` argument of `mutually_authenticate` has no counterpart
 - `KeyCard` and `IdentApplet` accept any `CardTransport`, and fall back to `Transport()` only when the argument is `None`; an object that is falsy but is a transport is no longer replaced
 - `Transport.send_apdu`, and so `KeyCard.send_raw_apdu`, return the response data as `bytes`, not a list of ints
 - A command with more than 255 bytes of data raises `ValueError` with its length, where it raised `ValueError: bytes must be in range(0, 256)`
 - `KeyCard`, `IdentApplet` and the secure channels no longer convert `APDUResponse.data` with `bytes(...)`: a transport of your own must return the response data as `bytes`; a list of ints, as `Transport` returned in 0.6.0, now fails
 - `keycard.apdu.encode_lv` is removed; `keycard.apdu.command` builds a command with its Lc
 - `KeyCard.unblock_pin` raised a plain `APDUError` for a wrong PUK; it now raises `WrongPUKError`, which is still an `APDUError`
-- `CardInterface` gives the card's state as `state`, a `CardState`, in place of `card_public_key`, `pairing`, `is_initialized`, `is_secure_channel_open`, `is_pin_verified`, `is_selected`, `version`, `identity_certificate`, `pin_tries_left` and `puk_tries_left`, and the commands read `card.state`; a card object of your own needs `state`
 - `KeyCard.session`, `card_public_key`, `pin_tries_left` and `puk_tries_left` can no longer be assigned; `pairing` still can
 - `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
 - `generate_key` needs a verified PIN and raises `PINNotVerifiedError` before sending without one

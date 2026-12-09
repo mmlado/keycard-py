@@ -1,13 +1,17 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from ..constants import DerivationSource
 from ..parsing.keypath import KeyPath
 from ..parsing.lee_keys import LeeKeys
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.PIN_VERIFIED)
-def export_lee(card: CardInterface, path: str = 'm') -> LeeKeys:
+def export_lee(card: 'KeyCard', path: str = 'm') -> LeeKeys:
     '''
     Exports the LEE keys at a path (applet 4.0).
 

@@ -32,7 +32,6 @@ from ._commands import (
 )
 from .apdu import APDUResponse, command, response_data
 from .constants import DerivationOption, PairingMode, SigningAlgorithm
-from .card_interface import CardInterface
 from .card_state import CardState
 from .exceptions import (
     APDUError,
@@ -57,7 +56,7 @@ from .secure_channel import (
 SW_PIN_NOT_BLOCKED = 0x6985
 
 
-class KeyCard(CardInterface):
+class KeyCard:
     '''
     High-level interface for interacting with a Keycard device.
 

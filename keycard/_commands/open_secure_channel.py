@@ -1,7 +1,8 @@
+from typing import TYPE_CHECKING
+
 from os import urandom
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..crypto.ecdh import ecdh_shared_secret, generate_key_pair
 from ..exceptions import (
     InvalidResponseError,
@@ -19,6 +20,9 @@ from ..secure_channel import (
 )
 from ..secure_channel.v2 import transcript_digest
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 CHALLENGE_SIZE = 32
 PUBLIC_KEY_SIZE = 65
 SALT_SIZE = 32
@@ -26,7 +30,7 @@ IV_SIZE = 16
 
 
 @requires(Need.SELECTED)
-def open_secure_channel(card: CardInterface) -> SecureChannel:
+def open_secure_channel(card: 'KeyCard') -> SecureChannel:
     '''
     Opens a secure channel with the selected card, using the channel version
     its applet supports.
@@ -36,7 +40,7 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
     Certificate against the trusted Keycard CAs.
 
     Args:
-        card: The card interface.
+        card (KeyCard): The card.
 
     Returns:
         SecureChannel: The open channel.
@@ -54,7 +58,7 @@ def open_secure_channel(card: CardInterface) -> SecureChannel:
     return _open_v1(card)
 
 
-def _open_v1(card: CardInterface) -> SecureChannelV1:
+def _open_v1(card: 'KeyCard') -> SecureChannelV1:
     check(card.state, Need.INITIALIZED)
     pairing = card.state.pairing
     if pairing is None:
@@ -78,7 +82,7 @@ def _open_v1(card: CardInterface) -> SecureChannelV1:
         shared_secret, pairing.key,
         response[:SALT_SIZE], response[SALT_SIZE:])
 
-    # The channel is not on the card interface yet, so send through it here.
+    # The channel is not in the card's state yet, so send through it here.
     challenge_response = channel.unwrap(card.send_raw_apdu(channel.wrap(
         constants.INS_MUTUALLY_AUTHENTICATE, 0x00, 0x00,
         urandom(CHALLENGE_SIZE))))
@@ -88,7 +92,7 @@ def _open_v1(card: CardInterface) -> SecureChannelV1:
     return channel
 
 
-def _open_v2(card: CardInterface) -> SecureChannelV2:
+def _open_v2(card: 'KeyCard') -> SecureChannelV2:
     identity_certificate = card.state.identity_certificate
     if identity_certificate is None:
         raise InvalidResponseError(

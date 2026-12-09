@@ -1,16 +1,18 @@
-from typing import Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..constants import DerivationOption, KeyExportOption, DerivationSource
 from ..parsing.exported_key import ExportedKey
 from ..parsing.keypath import KeyPath
 from .._preconditions import Need, check, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 def export_key(
-    card: CardInterface,
+    card: 'KeyCard',
     derivation_option: constants.DerivationOption,
     public_only: bool,
     keypath: Optional[Union[str, bytes, bytearray]] = None,
@@ -68,7 +70,7 @@ def export_key(
 
 @requires(Need.PIN_VERIFIED)
 def export_extended_public_key(
-    card: CardInterface,
+    card: 'KeyCard',
     keypath: Union[str, bytes, bytearray]
 ) -> ExportedKey:
     """
@@ -106,7 +108,7 @@ def export_extended_public_key(
 
 
 def _export(
-    card: CardInterface,
+    card: 'KeyCard',
     derivation_option: constants.DerivationOption,
     export_option: KeyExportOption,
     keypath: Optional[Union[str, bytes, bytearray]],

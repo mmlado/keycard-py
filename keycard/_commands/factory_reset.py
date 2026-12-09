@@ -1,10 +1,14 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @requires(Need.SELECTED)
-def factory_reset(card: CardInterface) -> None:
+def factory_reset(card: 'KeyCard') -> None:
     '''
     Sends the FACTORY_RESET command to the card.
 

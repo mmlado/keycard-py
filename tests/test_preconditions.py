@@ -1,5 +1,4 @@
 import pytest
-from keycard.card_interface import CardInterface
 from keycard.card_state import CardState
 from keycard._preconditions import Need, check, requires
 from keycard.exceptions import (
@@ -19,7 +18,7 @@ NO_CHANNEL = 'Secure Channel must be satisfied.'
 NO_PIN = 'PIN verification must be satisfied.'
 
 
-class DummyCard(CardInterface):
+class DummyCard:
     def __init__(self, state):
         self._state = state
 
@@ -148,8 +147,3 @@ def test_requires_keeps_name_and_doc():
 
     assert do_something.__name__ == 'do_something'
     assert do_something.__doc__ == 'Does something.'
-
-
-def test_requires_rejects_other_first_argument():
-    with pytest.raises(TypeError):
-        command(Need.SELECTED)(object())

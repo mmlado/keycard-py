@@ -1,18 +1,22 @@
-from ..card_interface import CardInterface
+from typing import TYPE_CHECKING
+
 from ..constants import INS_GENERATE_MNEMONIC
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @requires(Need.SECURE_CHANNEL)
 def generate_mnemonic(
-    card: CardInterface,
+    card: 'KeyCard',
     checksum_size: int = 6
 ) -> list[int]:
     """
     Generate a BIP39 mnemonic using the card's RNG.
 
     Args:
-        card (CardInterface): The card interface.
+        card (KeyCard): The card interface.
         checksum_size (int): Number of checksum bits
             (between 4 and 8 inclusive).
 

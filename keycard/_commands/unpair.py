@@ -1,10 +1,14 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @requires(Need.SECURE_CHANNEL_V1, Need.PIN_VERIFIED)
-def unpair(card: CardInterface, index: int) -> None:
+def unpair(card: 'KeyCard', index: int) -> None:
     '''
     Sends the UNPAIR command to remove a pairing index from the card.
 

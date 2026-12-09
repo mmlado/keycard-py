@@ -1,17 +1,19 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from .. import constants
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
-from ..card_interface import CardInterface
 from ..exceptions import UnsupportedByAppletError
 from ..parsing.keypath import KeyPath
 from ..parsing.signature_result import SignatureResult
 from .._preconditions import Need, check
 from ..secure_channel import SecureChannelVersion, channel_version
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 def sign(
-    card: CardInterface,
+    card: 'KeyCard',
     digest: bytes,
     p1: DerivationOption = DerivationOption.CURRENT,
     p2: SigningAlgorithm = SigningAlgorithm.ECDSA_SECP256K1,
@@ -38,7 +40,7 @@ def sign(
           PIN-less path is set
 
     Args:
-        card (CardInterface): Active Keycard transport session.
+        card (KeyCard): Active Keycard transport session.
         digest (bytes): 32-byte hash to be signed.
         p1 (DerivationOption): Key derivation option. One of:
             - CURRENT: Sign with the currently loaded key; on applet 4.0,

@@ -1,12 +1,14 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import NotSelectedError
 from .._preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 from ..secure_channel.v1 import one_shot_encrypt
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 DEFAULT_PIN_RETRIES = 3
 DEFAULT_PUK_RETRIES = 5
@@ -19,7 +21,7 @@ PIN_LENGTH = 6
 
 @requires(Need.SELECTED)
 def init(
-    card: CardInterface,
+    card: 'KeyCard',
     pin: str | bytes,
     puk: str | bytes,
     pairing_secret: Optional[str | bytes] = None,
@@ -36,7 +38,7 @@ def init(
     channel, which is opened if needed and stays open.
 
     Args:
-        card: The card interface.
+        card (KeyCard): The card.
         pin: The 6-digit PIN.
         puk: The 12-digit PUK.
         pairing_secret: A 32-byte secret or a passphrase (V1 only).
@@ -70,7 +72,7 @@ def init(
         PIN_RETRIES_RANGE))
 
 
-def _init_v1(card: CardInterface, credentials: bytes) -> None:
+def _init_v1(card: 'KeyCard', credentials: bytes) -> None:
     if card.state.card_public_key is None:
         raise NotSelectedError('Card not selected or missing public key')
 
@@ -81,7 +83,7 @@ def _init_v1(card: CardInterface, credentials: bytes) -> None:
     card.send_apdu(ins=constants.INS_INIT, data=data)
 
 
-def _init_v2(card: CardInterface, credentials: bytes) -> None:
+def _init_v2(card: 'KeyCard', credentials: bytes) -> None:
     if not card.state.is_secure_channel_open:
         card.open_secure_channel()
     card.send_secure_apdu(ins=constants.INS_INIT, data=credentials)

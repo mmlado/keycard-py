@@ -1,16 +1,20 @@
+from typing import TYPE_CHECKING
+
 import hashlib
 from os import urandom
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import InvalidResponseError, InvalidStateError
 from .._preconditions import Need, requires
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
 def pair(
-    card: CardInterface,
+    card: 'KeyCard',
     shared_secret: str | bytes,
     pairing_mode: constants.PairingMode = constants.PairingMode.ANY
 ) -> tuple[int, bytes]:

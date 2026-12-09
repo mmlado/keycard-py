@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from functools import wraps
-from typing import Callable, TypeVar, ParamSpec, cast
+from typing import TYPE_CHECKING, Callable, TypeVar, ParamSpec, cast
 
 from .exceptions import (
     NotInitializedError,
@@ -9,9 +9,11 @@ from .exceptions import (
     SecureChannelNotOpenError,
     UnsupportedByAppletError,
 )
-from .card_interface import CardInterface
 from .card_state import CardState
 from .secure_channel import SecureChannelVersion, channel_version
+
+if TYPE_CHECKING:
+    from .keycard import KeyCard
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -77,7 +79,6 @@ def requires(*needs: Need) -> Callable[[Callable[P, R]], Callable[P, R]]:
     others in the order given.
 
     Raises:
-        TypeError: If the first argument is not a CardInterface.
         InvalidStateError: If the card's state does not meet a need.
     '''
     ordered = sorted(needs, key=lambda n: n is not Need.SECURE_CHANNEL_V1)
@@ -85,11 +86,9 @@ def requires(*needs: Need) -> Callable[[Callable[P, R]], Callable[P, R]]:
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            card = args[0]
-            if not isinstance(card, CardInterface):
-                raise TypeError("First argument must be a CardInterface")
+            state = cast('KeyCard', args[0]).state
             for need in ordered:
-                check(card.state, need, func.__name__)
+                check(state, need, func.__name__)
             return func(*args, **kwargs)
         return cast(Callable[P, R], wrapper)
     return decorator

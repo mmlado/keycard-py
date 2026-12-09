@@ -1,7 +1,7 @@
 import contextlib
 import pytest
 from unittest.mock import Mock
-from keycard.card_interface import CardInterface
+from keycard.keycard import KeyCard
 from keycard._commands.unblock_pin import unblock_pin
 from keycard.exceptions import (
     APDUError,
@@ -97,7 +97,7 @@ def test_puk_blocked_error_needs_no_status_word():
 ])
 def test_unblock_pin_writes_nothing_to_the_card(sw):
     # spec_set, not spec: a write to the card raises AttributeError.
-    card = Mock(spec_set=CardInterface)
+    card = Mock(spec_set=KeyCard)
     card.state = card_state()
     if sw is not None:
         card.send_secure_apdu.side_effect = APDUError(sw)

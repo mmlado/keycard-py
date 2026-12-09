@@ -1,10 +1,14 @@
+from typing import TYPE_CHECKING
+
 from .. import constants
-from ..card_interface import CardInterface
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
-def generate_key(card: CardInterface) -> bytes:
+def generate_key(card: 'KeyCard') -> bytes:
     '''
     Generates a new key on the card and returns the key UID.
 

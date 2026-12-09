@@ -1,6 +1,10 @@
-from ..card_interface import CardInterface
+from typing import TYPE_CHECKING
+
 from ..constants import INS_STORE_DATA, StorageSlot
 from .._preconditions import Need, requires
+
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
 
 
 MAX_DATA_SIZE = 127
@@ -10,7 +14,7 @@ NDEF_CHUNK_SIZE = 220
 CHUNKED_NDEF_VERSION = (3, 2)
 
 
-def _store_ndef_chunked(card: CardInterface, data: bytes) -> None:
+def _store_ndef_chunked(card: 'KeyCard', data: bytes) -> None:
     if len(data) > NDEF_MAX_SIZE:
         raise ValueError(
             f"NDEF data too long. Maximum allowed is {NDEF_MAX_SIZE} bytes.")
@@ -26,7 +30,7 @@ def _store_ndef_chunked(card: CardInterface, data: bytes) -> None:
 
 @requires(Need.PIN_VERIFIED)
 def store_data(
-    card: CardInterface,
+    card: 'KeyCard',
     data: bytes,
     slot: StorageSlot | int = StorageSlot.PUBLIC
 ) -> None:

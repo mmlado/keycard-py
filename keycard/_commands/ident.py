@@ -1,16 +1,18 @@
 import os
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from .. import constants
-from ..card_interface import CardInterface
 from ..exceptions import UnsupportedByAppletError
 from ..parsing.identity import parse
 from .._preconditions import Need, requires
 from ..secure_channel import SecureChannelVersion, channel_version
 
+if TYPE_CHECKING:
+    from ..keycard import KeyCard
+
 
 @requires(Need.SELECTED)
-def ident(card: CardInterface, challenge: Optional[bytes]) -> bytes:
+def ident(card: 'KeyCard', challenge: Optional[bytes]) -> bytes:
     '''
     Sends a challenge to the card to receive a signed identity response,
     through the secure channel when one is open.
