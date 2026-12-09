@@ -1247,7 +1247,8 @@ CHAIN_CODE = bytes(range(32))
         tlv(0xA1, tlv(0x80, SIGNING_PUBLIC_KEY) + tlv(0x81, PRIVATE_KEY)
             + tlv(0x82, CHAIN_CODE)),
     ),
-], ids=['bip39_seed', 'ecc', 'extended_ecc'])
+    (constants.LoadKeyType.LEE_SEED, {'bip39_seed': SEED}, SEED),
+], ids=['bip39_seed', 'ecc', 'extended_ecc', 'lee_seed'])
 def test_load_key_sends_the_key(key_type, keys, data):
     card = V3Card()
     kc = verified_v3_keycard(card)
@@ -1257,6 +1258,38 @@ def test_load_key_sends_the_key(key_type, keys, data):
 
     assert card.inner_apdus[-1] == (
         bytes([0x80, 0xD0, key_type, 0x00, len(data)]) + data)
+
+
+def test_load_key_lee_seed_sends_p1_4():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_LOAD_KEY] = (b'uid', 0x9000)
+
+    kc.load_key(constants.LoadKeyType.LEE_SEED, bip39_seed=SEED)
+
+    assert card.inner_apdus[-1][2] == 0x04
+
+
+def test_load_key_needs_a_verified_pin_before_its_arguments():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b'\x01')
+
+    assert transport.sent == sent
+
+
+def test_load_key_checks_its_arguments_before_sending():
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='Seed must be 16 to 64 bytes'):
+        kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b'\x01')
+
+    assert transport.sent == sent
 
 
 def test_generate_mnemonic_reads_the_word_indexes():
@@ -1392,9 +1425,10 @@ ECDH_PATH = "m/44'/1237'/0'/0/0"
     lambda kc: kc.export_lee(),
     lambda kc: kc.export_bip85(BIP85_PATH, 32),
     lambda kc: kc.ecdh(SIGNING_PUBLIC_KEY, ECDH_PATH),
+    lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=SEED),
 ], ids=[
     'generate_key', 'remove_key', 'derive_key', 'set_pinless_path',
-    'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh',
+    'generate_mnemonic', 'export_lee', 'export_bip85', 'ecdh', 'load_key',
 ])
 @pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
 def test_key_commands_need_an_open_channel_before_sending(call, how):
@@ -1418,9 +1452,10 @@ def test_key_commands_need_an_open_channel_before_sending(call, how):
     lambda kc: kc.export_lee('./0'),
     lambda kc: kc.export_bip85(BIP85_PATH, 0),
     lambda kc: kc.ecdh(b'\x04', ECDH_PATH),
+    lambda kc: kc.load_key(constants.LoadKeyType.BIP39_SEED, bip39_seed=b''),
 ], ids=[
     'derive_key', 'set_pinless_path', 'generate_mnemonic', 'export_lee',
-    'export_bip85', 'ecdh',
+    'export_bip85', 'ecdh', 'load_key',
 ])
 def test_key_commands_check_the_channel_before_their_arguments(call):
     transport = TamperingOnce(V3Card())

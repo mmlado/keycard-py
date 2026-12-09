@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from ber_tlv.tlv import Tlv
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -8,10 +8,6 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .. import constants
-from .._preconditions import Need, requires
-
-if TYPE_CHECKING:
-    from ..keycard import KeyCard
 
 KEY_SIZE = 32
 SEED_TYPES = (constants.LoadKeyType.BIP39_SEED, constants.LoadKeyType.LEE_SEED)
@@ -55,9 +51,7 @@ def _key_template(
     return bytes(Tlv.build([(0xA1, elements)]))
 
 
-@requires(Need.PIN_VERIFIED)
-def load_key(
-    card: 'KeyCard',
+def request(
     key_type: constants.LoadKeyType,
     public_key: Optional[bytes] = None,
     private_key: Optional[bytes] = None,
@@ -65,10 +59,9 @@ def load_key(
     bip39_seed: Optional[bytes] = None
 ) -> bytes:
     """
-    Load a key into the card for signing purposes.
+    Build the data of a LOAD KEY command.
 
     Args:
-        card: The card interface.
         key_type: Key type
         public_key: Optional 65-byte ECC public key of the private key
             (tag 0x80).
@@ -80,11 +73,9 @@ def load_key(
             or LEE_SEED to also derive the LEE keys on applet 4.0).
 
     Returns:
-        UID of the loaded key (SHA-256 of public key).
+        The command data: the seed, or the key template.
 
     Raises:
-        InvalidStateError: If the PIN is not verified or the card is not
-            initialized.
         ValueError: If an argument does not fit the key type or has the
             wrong length, or the public key is not the private key's.
     """
@@ -104,10 +95,4 @@ def load_key(
     if key_type == constants.LoadKeyType.ECC:
         data += b'\x00'
 
-    response = card.send_secure_apdu(
-        ins=constants.INS_LOAD_KEY,
-        p1=key_type,
-        data=data
-    )
-
-    return response
+    return data

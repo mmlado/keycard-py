@@ -954,6 +954,7 @@ class KeyCard:
         """
         return sign.sign(self, digest, DerivationOption.PINLESS)
 
+    @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def load_key(
         self,
         key_type: constants.LoadKeyType,
@@ -981,16 +982,18 @@ class KeyCard:
             UID of the loaded key (SHA-256 of public key).
 
         Raises:
+            InvalidStateError: If no secure channel is open, the PIN is not
+                verified, or the card is not initialized.
             ValueError: If an argument does not fit the key type or has the
                 wrong length, or the public key is not the private key's.
+            APDUError: If the response status word is not 0x9000.
         """
-        key_uid = load_key.load_key(
-            self,
-            key_type=key_type,
-            public_key=public_key,
-            private_key=private_key,
-            chain_code=chain_code,
-            bip39_seed=bip39_seed
+        data = load_key.request(
+            key_type, public_key, private_key, chain_code, bip39_seed)
+        key_uid = self.send_secure_apdu(
+            ins=constants.INS_LOAD_KEY,
+            p1=key_type,
+            data=data
         )
         self._state.key_loaded(key_type == constants.LoadKeyType.LEE_SEED)
         return key_uid
