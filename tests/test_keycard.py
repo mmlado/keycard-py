@@ -240,6 +240,35 @@ def test_ident_with_a_channel_open_goes_through_it():
     assert transport.apdus[-1] != IDENT_APDU
 
 
+def selected_uninitialized_keycard(fake):
+    transport = FailingOnce(fake)
+    keycard = KeyCard(
+        transport, ca_public_keys=[constants.TEST_CA_PUBLIC_KEY])
+    keycard.select()
+    secret = PAIRING_SECRET if isinstance(fake, V3Card) else None
+    return transport, keycard, secret
+
+
+@pytest.mark.parametrize('credentials,error,message', [
+    ({'pin': '12345', 'puk': '1234567890123'}, ValueError, '^PIN must be'),
+    ({'pin': PIN, 'puk': PUK, 'alt_pin': '12345a'}, ValueError,
+     '^Alternate PIN must be 6 digits$'),
+    ({'pin': b'123456', 'puk': PUK}, TypeError, '^PIN must be a string$'),
+], ids=['split', 'alt_pin', 'bytes'])
+@pytest.mark.parametrize('fake', [V3Card, V4Card], ids=['v3', 'v4'])
+def test_init_checks_the_credentials_before_sending(
+        fake, credentials, error, message):
+    transport, keycard, secret = selected_uninitialized_keycard(fake())
+    sent = transport.sent
+
+    with pytest.raises(error, match=message):
+        keycard.init(pairing_secret=secret, **credentials)
+
+    assert transport.sent == sent
+    assert not keycard.is_initialized
+    assert not keycard.is_secure_channel_open
+
+
 def test_open_secure_channel_stores_session():
     kc = selected_v3_keycard(V3Card())
     kc.init(PIN, PUK, PAIRING_SECRET)

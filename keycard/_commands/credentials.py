@@ -31,18 +31,19 @@ PIN_LENGTH = 6
 PUK_LENGTH = 12
 
 
-def pin(value: object) -> bytes:
+def pin(value: object, name: str = 'PIN') -> bytes:
     '''
-    Returns a PIN as the bytes the card takes.
+    Returns a PIN or Alternate PIN as the bytes the card takes.
 
     Args:
         value: The PIN, a string of 6 ASCII digits.
+        name: What the errors call it: 'PIN' or 'Alternate PIN'.
 
     Raises:
         TypeError: If the PIN is not a string.
         ValueError: If the PIN is not 6 ASCII digits.
     '''
-    return _digits(value, PIN_LENGTH, 'PIN')
+    return _digits(value, PIN_LENGTH, name)
 
 
 def puk(value: object) -> bytes:

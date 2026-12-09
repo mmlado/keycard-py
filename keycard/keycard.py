@@ -299,8 +299,13 @@ class KeyCard:
             alt_pin (str): Optional 6-digit Alternate PIN.
 
         Raises:
+            NotSelectedError: If the card is not selected.
+            TypeError: If the PIN, the PUK or the Alternate PIN is not a
+                string.
             ValueError: If the pairing secret is missing on V1, given on V2,
-                or a parameter is out of range.
+                the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
+                12, or a parameter is out of range.
+            APDUError: If the card returns a failure status word.
         '''
         init.init(
             self,

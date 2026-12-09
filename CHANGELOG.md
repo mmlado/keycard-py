@@ -49,6 +49,7 @@ Each of these can break code written for 0.6.0.
 - `change_pin` and `change_puk` check that the new PIN is 6 ASCII digits and the new PUK 12, raising `ValueError: PIN must be 6 digits` or `ValueError: PUK must be 12 digits` before sending, where the card answered 6A80 for one that was not all digits and the messages were 'User PIN must be exactly 6 digits.' and 'PUK must be exactly 12 digits.'
 - `unblock_pin` checks the PUK and the new PIN separately, raising `ValueError: PUK must be 12 digits` or `ValueError: PIN must be 6 digits`, where it checked only that the two were 18 digits together: an 11-digit PUK with a 7-digit PIN was sent and, with the PIN blocked, counted by the card as a wrong PUK
 - `verify_pin`, `change_pin`, `change_puk` and `unblock_pin` take a PIN or PUK as a string only and raise `TypeError` for bytes, where `verify_pin` raised `AttributeError` and the others accepted it
+- `init` raises `ValueError` before sending, and on 4.x before opening the secure channel, for a PIN that is not 6 ASCII digits, a PUK that is not 12 or an Alternate PIN that is not 6. Before, a wrong split between PIN and PUK was accepted (PIN '12345' with PUK '1234567890123' left the card with the PIN 123451), other PIN and PUK formats were refused by the card with 6A80, and an Alternate PIN of 6 characters that were not all digits was stored by the card. The Alternate PIN message is 'Alternate PIN must be 6 digits', where it was 'alt_pin must be 6 digits', and a PIN, PUK or Alternate PIN given as bytes raises `TypeError`, where it was accepted
 
 ### Fixed
 
