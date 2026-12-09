@@ -58,8 +58,12 @@ _Avoid_: PIN session, unlocked card
 ### Keys
 
 **Current Key**:
-On 3.x, the derived key the card keeps selected between commands for signing and export. Does not exist on 4.x, where every operation names its derivation path.
+On 3.x, the derived key the card keeps selected between commands for signing and export. Does not exist on 4.x, where every operation names its key path.
 _Avoid_: active key
+
+**Key Path**:
+The BIP-32 path of a key, written from the master key (m/44'/60'/0'/0/0), from the parent of the Current Key (../0) or from the Current Key (./0 or 0). Applet 4.0 and later take key paths from the master key only.
+_Avoid_: derivation path
 
 **LEE Mode**:
 On 4.x, the state a card enters when a seed is loaded for LEE; the card then derives LEE keys alongside its BIP-32 keys. Loading any other key, generating or removing a key, or a factory reset leaves it.

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, cast
 
 from ..constants import DerivationOption, DerivationSource, SigningAlgorithm
 from ..exceptions import UnsupportedByAppletError
@@ -86,6 +86,7 @@ def request(
     Raises:
         ValueError: If the option derives and the path is empty or
             invalid.
+        TypeError: If the option derives and the path is not a string.
     """
     data = digest + (tweak or b'')
     source = DerivationSource.MASTER
@@ -93,9 +94,8 @@ def request(
         DerivationOption.DERIVE,
         DerivationOption.DERIVE_AND_MAKE_CURRENT
     ):
-        if not path:
-            raise ValueError("Derivation path cannot be empty")
-        key_path = KeyPath(path)
+        # KeyPath raises TypeError for a path that is not a string.
+        key_path = KeyPath(cast(str, path))
         data += key_path.data
         source = key_path.source
     elif (

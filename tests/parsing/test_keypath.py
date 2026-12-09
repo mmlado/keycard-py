@@ -81,3 +81,47 @@ def test_keypath_too_many_components():
 def test_keypath_invalid_type():
     with pytest.raises(TypeError, match="Path must be a string$"):
         KeyPath(123)
+
+
+@pytest.mark.parametrize('path, source', [
+    ('m', DerivationSource.MASTER),
+    ('..', DerivationSource.PARENT),
+    ('.', DerivationSource.CURRENT),
+    ('0', DerivationSource.CURRENT),
+])
+def test_keypath_starts_anywhere_without_from_master(path, source):
+    assert KeyPath(path).source == source
+
+
+def test_keypath_from_master_takes_m():
+    path = KeyPath('m', from_master=True)
+    assert path.source == DerivationSource.MASTER
+    assert path.data == b''
+
+
+@pytest.mark.parametrize('path', ['..', '.', '0', '../0', './0'])
+def test_keypath_from_master_refuses_another_start(path):
+    with pytest.raises(ValueError, match=f'^Path {path!r} must start at m$'):
+        KeyPath(path, from_master=True)
+
+
+def test_keypath_from_master_checks_components_first():
+    with pytest.raises(ValueError, match='Invalid component'):
+        KeyPath('../x', from_master=True)
+
+
+def test_keypath_empty_string_with_allow_empty_is_the_master_key():
+    path = KeyPath('', allow_empty=True)
+    assert path.source == DerivationSource.MASTER
+    assert path.data == b''
+
+
+def test_keypath_empty_string_with_both_keywords_is_the_master_key():
+    path = KeyPath('', from_master=True, allow_empty=True)
+    assert path.source == DerivationSource.MASTER
+    assert path.data == b''
+
+
+def test_keypath_empty_string_without_allow_empty_raises():
+    with pytest.raises(ValueError, match='^Empty path$'):
+        KeyPath('', from_master=True)

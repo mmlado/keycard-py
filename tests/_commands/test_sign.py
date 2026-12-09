@@ -39,10 +39,14 @@ def test_sign_short_digest(length):
         sign.arguments(bytes(length), ECDSA, None, V1)
 
 
-@pytest.mark.parametrize('path', [None, ''])
-def test_sign_missing_path(path):
-    with pytest.raises(ValueError, match="Derivation path cannot be empty"):
-        sign.request(DIGEST, DerivationOption.DERIVE, path, None, V1)
+def test_sign_empty_path():
+    with pytest.raises(ValueError, match="^Empty path$"):
+        sign.request(DIGEST, DerivationOption.DERIVE, '', None, V1)
+
+
+def test_sign_missing_path():
+    with pytest.raises(TypeError, match="Path must be a string"):
+        sign.request(DIGEST, DerivationOption.DERIVE, None, None, V1)
 
 
 def test_sign_not_implemented_algo():

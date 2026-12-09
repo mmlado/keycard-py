@@ -701,7 +701,7 @@ def test_export_lee_starts_at_master_before_sending(path):
     keycard = verified_keycard(card)
     sent = len(card.inner_apdus)
 
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match='must start at m'):
         keycard.export_lee(path)
 
     assert len(card.inner_apdus) == sent
@@ -747,13 +747,14 @@ def test_export_bip85_checks_the_length_before_sending(length):
     assert len(card.inner_apdus) == sent
 
 
-@pytest.mark.parametrize('path', ["../0'", "./0'", "83696968'/0'/0'"])
+@pytest.mark.parametrize(
+    'path', ['../0', "../0'", "./0'", "83696968'/0'/0'"])
 def test_export_bip85_starts_at_master_before_sending(path):
     card = V4Card()
     keycard = verified_keycard(card)
     sent = len(card.inner_apdus)
 
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match='must start at m'):
         keycard.export_bip85(path, 32)
 
     assert len(card.inner_apdus) == sent
@@ -808,13 +809,14 @@ def test_ecdh_checks_the_peer_key_before_sending(public_key):
     assert len(card.inner_apdus) == sent
 
 
-@pytest.mark.parametrize('path', ['../0/0', './0', "44'/1237'/0'/0/0"])
+@pytest.mark.parametrize(
+    'path', ['../0', '../0/0', './0', "44'/1237'/0'/0/0"])
 def test_ecdh_starts_at_master_before_sending(path):
     card = V4Card()
     keycard = verified_keycard(card)
     sent = len(card.inner_apdus)
 
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match='must start at m'):
         keycard.ecdh(PEER_KEY, path)
 
     assert len(card.inner_apdus) == sent

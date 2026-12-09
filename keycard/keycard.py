@@ -1035,6 +1035,7 @@ class KeyCard:
                 ECDSA_SECP256K1 nor SCHNORR_BIP340.
             ValueError: If the digest or tweak is not 32 bytes, a tweak is
                 given for ECDSA, or the path is empty or invalid.
+            TypeError: If the path is not a string.
             APDUError: If the card returns an error (e.g., SW=0x6985).
             InvalidResponseError: If the reply is malformed, holds another
                 kind of signature than asked for, or gives no public key or
@@ -1172,14 +1173,14 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
-            ValueError: If the path does not start at the master key.
+            ValueError: If the path is invalid or does not start at the
+                master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the reply is malformed, or a key is
                 missing or not 32 bytes.
             APDUError: If the card returns a failure status word.
         """
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError('LEE keys derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_EXPORT_LEE,
@@ -1204,18 +1205,16 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
-            ValueError: If the length is out of range or the path does not
-                start at the master key.
+            ValueError: If the length is out of range or the path is
+                invalid or does not start at the master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the card returns a different length.
             APDUError: If the card returns a failure status word.
         """
         if not 1 <= length <= 64:
             raise ValueError('length must be between 1 and 64')
 
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError(
-                'BIP-85 paths derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_EXPORT_BIP85,
@@ -1248,17 +1247,15 @@ class KeyCard:
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
             ValueError: If the public key is not a curve point in one of
-                those encodings, or the path does not start at the master
-                key.
+                those encodings, or the path is invalid or does not start
+                at the master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the card returns a different length.
             APDUError: If the card returns a failure status word.
         """
         peer = uncompressed_public_key(public_key)
 
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError(
-                'ECDH keys derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_ECDH,
@@ -1287,15 +1284,12 @@ class KeyCard:
                 is not initialized.
             ValueError: If the path does not start at the master key or is
                 not a valid path.
+            TypeError: If the path is not a string.
             APDUError: If the card rejects the path.
         """
-        data = b''
-        if path:
-            keypath = KeyPath(path)
-            if keypath.source != constants.DerivationSource.MASTER:
-                raise ValueError("A PIN-less path is absolute; start at m")
-            data = keypath.data
-        self.send_secure_apdu(ins=constants.INS_SET_PINLESS_PATH, data=data)
+        keypath = KeyPath(path, from_master=True, allow_empty=True)
+        self.send_secure_apdu(
+            ins=constants.INS_SET_PINLESS_PATH, data=keypath.data)
 
     @requires(Need.SECURE_CHANNEL)
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:

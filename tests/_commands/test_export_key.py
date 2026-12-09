@@ -76,7 +76,7 @@ def test_export_key_takes_no_source():
 
 @pytest.mark.parametrize('path', ['./0', '../0', '0'])
 def test_export_key_on_v2_starts_at_master(path):
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match=f'Path {path!r} must start at m'):
         request(DerivationOption.DERIVE, path, version=V2)
 
 

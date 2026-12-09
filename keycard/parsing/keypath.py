@@ -6,14 +6,42 @@ HARDENED = 0x80000000
 class KeyPath:
     MAX_COMPONENTS = 10
 
-    def __init__(self, path: str):
+    def __init__(
+        self,
+        path: str,
+        *,
+        from_master: bool = False,
+        allow_empty: bool = False
+    ):
+        """
+        Parse a BIP-32 path string.
+
+        Args:
+            path: "m/44'/60'" starts at the master key, "../0" at the
+                parent of the current key, "./0" or "0" at the current key.
+            from_master: Refuse a path that does not start at m.
+            allow_empty: Read the empty string as the master key itself.
+
+        Raises:
+            TypeError: If the path is not a string.
+            ValueError: If the path is empty unless allow_empty, a component
+                is not a valid index, there are more than MAX_COMPONENTS
+                components, or from_master and the path does not start at
+                m.
+        """
         if not isinstance(path, str):
             raise TypeError("Path must be a string")
         if path == '':
-            raise ValueError("Empty path")
+            if not allow_empty:
+                raise ValueError("Empty path")
+            self.source = DerivationSource.MASTER
+            self.data = b''
+            return
         self.source, components = self._parse_path_string(path)
         if len(components) > self.MAX_COMPONENTS:
             raise ValueError("Too many components in derivation path")
+        if from_master and self.source != DerivationSource.MASTER:
+            raise ValueError(f"Path {path!r} must start at m")
         self.data = self._encode_components(components)
 
     def _parse_path_string(
@@ -21,9 +49,6 @@ class KeyPath:
         path: str
     ) -> tuple[DerivationSource, list[int]]:
         tokens = path.split('/')
-        if not tokens:
-            raise ValueError("Empty path")
-
         first = tokens[0]
         if first == "m":
             source = DerivationSource.MASTER

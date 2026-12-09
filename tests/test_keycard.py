@@ -1408,13 +1408,18 @@ def test_a_byte_path_is_refused_before_sending(applet, call):
 @pytest.mark.parametrize('call', [
     lambda kc: kc.export_key(constants.DerivationOption.DERIVE, True, './0'),
     lambda kc: kc.export_extended_public_key('../0'),
-], ids=['export_key', 'export_extended_public_key'])
+    lambda kc: kc.export_extended_public_key('.'),
+    lambda kc: kc.export_extended_public_key('..'),
+], ids=[
+    'export_key', 'export_extended_public_key', 'extended_current',
+    'extended_parent',
+])
 def test_export_key_on_applet_4_starts_at_master_before_sending(call):
     applet = Applet4()
     kc = applet.verified()
     sent = applet.transport.sent
 
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match='must start at m'):
         call(kc)
 
     assert applet.transport.sent == sent
@@ -1539,12 +1544,16 @@ def test_sign_checks_its_arguments_before_the_pin():
         ValueError, 'Tweak must be',
     ),
     (lambda kc: kc.sign(DIGEST, 0xFF), NotImplementedError, 'algorithm 255'),
-    (lambda kc: kc.sign_with_path(DIGEST, ''), ValueError, 'cannot be empty'),
+    (lambda kc: kc.sign_with_path(DIGEST, ''), ValueError, '^Empty path$'),
+    (
+        lambda kc: kc.sign_with_path(DIGEST, None), TypeError,
+        'Path must be a string',
+    ),
     (lambda kc: kc.sign_with_path(DIGEST, 'x'), ValueError, 'Invalid'),
     (lambda kc: kc.sign_pinless(bytes(31)), ValueError, 'Digest must be'),
 ], ids=[
     'digest', 'ecdsa_tweak', 'tweak_length', 'algorithm', 'empty_path',
-    'invalid_path', 'pinless_digest',
+    'no_path', 'invalid_path', 'pinless_digest',
 ])
 def test_sign_checks_its_arguments_before_sending(call, error, match):
     transport = FailingOnce(V3Card())
@@ -1740,13 +1749,25 @@ def test_set_pinless_path_sends_the_path(path, inner):
     assert card.inner_apdus[-1] == inner
 
 
-@pytest.mark.parametrize('path', ['./5', '../5', '5'])
+@pytest.mark.parametrize('path', ['./5', '../5', '5', '../0'])
 def test_set_pinless_path_starts_at_master_before_sending(path):
     transport = FailingOnce(V3Card())
     kc = verified_v3_keycard(transport)
     sent = transport.sent
 
-    with pytest.raises(ValueError, match='start at m'):
+    with pytest.raises(ValueError, match='must start at m'):
+        kc.set_pinless_path(path)
+
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('path', [None, b''])
+def test_set_pinless_path_takes_a_string_only(path):
+    transport = FailingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(TypeError, match='Path must be a string'):
         kc.set_pinless_path(path)
 
     assert transport.sent == sent

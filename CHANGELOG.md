@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
 - `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
 - `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
+- `KeyPath` takes `from_master`, which refuses a path that does not start at m, and `allow_empty`, which reads the empty string as the master key
 
 ### Changed
 
@@ -42,6 +43,7 @@ Each of these can break code written for 0.6.0.
 - On a 4.x card that is not initialized, with the channel open, `change_pin`, `change_puk`, `remove_key`, `export_lee`, `export_bip85`, `ecdh`, `load_key`, `export_key`, `export_current_key`, `export_extended_public_key`, `sign`, `sign_with_path` and `store_data` raise `NotInitializedError` before the PIN check, and `sign` and `sign_with_path` before their argument checks too, where they raised `PINNotVerifiedError` or an argument error
 - `export_lee`, `export_bip85` and `ecdh` raise `UnsupportedByAppletError` before sending to an applet before 4.0, where the card's refusal raised `APDUError`
 - `KeyPath` parses strings only, raising `TypeError` for anything else, so every method that takes a key path takes it as a string: `export_key`, `export_extended_public_key`, `derive_key`, `set_pinless_path`, `export_lee`, `export_bip85`, `ecdh` and `sign_with_path` raise `TypeError` before sending for a byte path, where they sent it, and `export_key`'s `source` argument is removed
+- A path that does not start at m raises `ValueError: Path '<path>' must start at m` in `export_lee`, `export_bip85`, `ecdh`, `set_pinless_path` and, on applet 4.0 and later, `export_key` and `export_extended_public_key`, where each had its own message; on applet 4.0 and later `export_extended_public_key('.')` and `export_extended_public_key('..')` raise it too, where the message was 'An extended public key needs a path of at least one component'; `sign_with_path` raises `ValueError('Empty path')` for an empty path, where the message was 'Derivation path cannot be empty', and `TypeError` for `None` or another empty value that is not a string, where it raised `ValueError`; `set_pinless_path` raises `TypeError` for `None` or another empty value that is not a string, where it cleared the PIN-less path as `''` still does
 
 ### Fixed
 

@@ -41,20 +41,14 @@ def request(
                 "Keypath required unless using CURRENT derivation")
         data = b""
     else:
-        key_path = KeyPath(keypath)
+        key_path = KeyPath(
+            keypath, from_master=version == SecureChannelVersion.V2)
         data = key_path.data
         source = key_path.source
 
     if export_option == KeyExportOption.EXTENDED_PUBLIC and not data:
         raise ValueError(
             "An extended public key needs a path of at least one component")
-
-    if (
-        source != DerivationSource.MASTER
-        and version == SecureChannelVersion.V2
-    ):
-        raise ValueError(
-            "Applet 4.0 exports from the master key only; start at m")
 
     p1: int
     if make_current:
