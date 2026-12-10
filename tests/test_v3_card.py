@@ -6,6 +6,7 @@ from keycard import constants
 from keycard.apdu import APDUResponse
 from keycard.exceptions import APDUError, PINBlockedError, WrongPUKError
 from keycard.keycard import KeyCard
+from keycard.secure_channel.v1 import one_shot_encrypt
 
 from tests.v3_card import BLOCK, V3Card, aes_cbc, cbc_mac_of
 
@@ -43,9 +44,11 @@ def test_init_refuses_a_pin_that_is_not_digits():
     card = V3Card()
     keycard = KeyCard(card)
     keycard.select()
+    data = one_shot_encrypt(
+        keycard.card_public_key, b'12345a' + PUK.encode() + PAIRING_SECRET)
 
     with pytest.raises(APDUError) as error:
-        keycard.init('12345a', PUK, PAIRING_SECRET)
+        keycard.send_apdu(ins=constants.INS_INIT, data=data)
 
     assert error.value.sw == 0x6A80
     assert card.pin is None
@@ -56,7 +59,7 @@ def test_verify_pin_refuses_a_pin_that_is_not_six_digits():
     keycard = opened(card)
 
     with pytest.raises(APDUError) as error:
-        keycard.verify_pin('1234')
+        keycard.send_secure_apdu(ins=constants.INS_VERIFY_PIN, data=b'1234')
 
     assert error.value.sw == 0x6A80
     assert card.pin_tries == 3

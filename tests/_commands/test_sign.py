@@ -28,6 +28,17 @@ def test_sign_with_derivation_path(option, path):
         option | key_path.source, DIGEST + key_path.data)
 
 
+@pytest.mark.parametrize('path', ['../0', './0', '0'])
+def test_sign_on_v2_starts_at_master(path):
+    with pytest.raises(ValueError, match=f'^Path {path!r} must start at m$'):
+        sign.request(DIGEST, DerivationOption.DERIVE, path, None, V2)
+
+
+def test_sign_on_v2_from_master():
+    assert sign.request(DIGEST, DerivationOption.DERIVE, 'm/0', None, V2) == (
+        DerivationOption.DERIVE, DIGEST + bytes(4))
+
+
 def test_sign_pinless_sends_the_digest():
     assert sign.request(DIGEST, DerivationOption.PINLESS, None, None, V1) == (
         DerivationOption.PINLESS, DIGEST)
@@ -39,10 +50,14 @@ def test_sign_short_digest(length):
         sign.arguments(bytes(length), ECDSA, None, V1)
 
 
-@pytest.mark.parametrize('path', [None, ''])
-def test_sign_missing_path(path):
-    with pytest.raises(ValueError, match="Derivation path cannot be empty"):
-        sign.request(DIGEST, DerivationOption.DERIVE, path, None, V1)
+def test_sign_empty_path():
+    with pytest.raises(ValueError, match="^Empty path$"):
+        sign.request(DIGEST, DerivationOption.DERIVE, '', None, V1)
+
+
+def test_sign_missing_path():
+    with pytest.raises(TypeError, match="Path must be a string"):
+        sign.request(DIGEST, DerivationOption.DERIVE, None, None, V1)
 
 
 def test_sign_not_implemented_algo():

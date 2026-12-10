@@ -1,6 +1,6 @@
 import os
 from types import TracebackType
-from typing import Iterable, Optional, Union
+from typing import Iterable, Optional
 
 from . import constants
 from ._commands import (
@@ -299,8 +299,13 @@ class KeyCard:
             alt_pin (str): Optional 6-digit Alternate PIN.
 
         Raises:
+            NotSelectedError: If the card is not selected.
+            TypeError: If the PIN, the PUK or the Alternate PIN is not a
+                string.
             ValueError: If the pairing secret is missing on V1, given on V2,
-                or a parameter is out of range.
+                the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
+                12, or a parameter is out of range.
+            APDUError: If the card returns a failure status word.
         '''
         init.init(
             self,
@@ -453,12 +458,14 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open or the card is
                 not initialized.
+            TypeError: If the PIN is not a string.
+            ValueError: If the PIN is not 6 ASCII digits.
             PINBlockedError: If the PIN has no tries left.
             APDUError: For other status word errors returned by the card.
         '''
         try:
-            data = pin.encode('utf-8')
             check(self._state, Need.SECURE_CHANNEL)
+            data = credentials.pin(pin)
             self._send_secret(
                 constants.INS_VERIFY_PIN, data, WrongPINError, PINBlockedError)
         except PINBlockedError:
@@ -578,7 +585,8 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
-            ValueError: If the new PIN is not 6 bytes.
+            TypeError: If the new PIN is not a string.
+            ValueError: If the new PIN is not 6 ASCII digits.
             APDUError: If the response status word is not 0x9000.
         '''
         self._change_secret(constants.PinType.USER, new_value)
@@ -593,7 +601,8 @@ class KeyCard:
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
-            ValueError: If the new PUK is not 12 bytes.
+            TypeError: If the new PUK is not a string.
+            ValueError: If the new PUK is not 12 ASCII digits.
             APDUError: If the response status word is not 0x9000.
         '''
         self._change_secret(constants.PinType.PUK, new_value)
@@ -631,21 +640,22 @@ class KeyCard:
         )
 
     @requires(Need.SECURE_CHANNEL)
-    def unblock_pin(self, puk: str | bytes, new_pin: str | bytes) -> None:
+    def unblock_pin(self, puk: str, new_pin: str) -> None:
         '''
         Unblocks the user PIN using the provided PUK and sets a new PIN.
         The card leaves the new PIN verified. After a wrong PUK the number
         of tries left is in ``puk_tries_left``.
 
         Args:
-            puk (str | bytes): The PUK (12 digits).
-            new_pin (str | bytes): The new PIN (6 digits).
+            puk (str): The PUK (12 digits).
+            new_pin (str): The new PIN (6 digits).
 
         Raises:
             InvalidStateError: If no secure channel is open or the card is
                 not initialized.
-            ValueError: If the PUK or PIN holds anything but digits, or the
-                two are not 18 digits together.
+            TypeError: If the PUK or the new PIN is not a string.
+            ValueError: If the PUK is not 12 ASCII digits or the new PIN
+                not 6.
             WrongPUKError: If the PUK is wrong.
             PUKBlockedError: If the PUK has no tries left; it is a
                 WrongPUKError.
@@ -830,9 +840,8 @@ class KeyCard:
         self,
         derivation_option: constants.DerivationOption,
         public_only: bool,
-        keypath: Optional[Union[str, bytes, bytearray]] = None,
-        make_current: bool = False,
-        source: constants.DerivationSource = constants.DerivationSource.MASTER
+        keypath: Optional[str] = None,
+        make_current: bool = False
     ) -> ExportedKey:
         """
         Export a key from the card.
@@ -841,16 +850,13 @@ class KeyCard:
             derivation_option: One of the derivation options
                 (CURRENT, DERIVE, DERIVE_AND_MAKE_CURRENT).
             public_only: If True, only the public key will be returned.
-            keypath: BIP32-style string (e.g. "m/44'/60'/0'/0/0") or packed
-                bytes. If derivation_option is CURRENT, this can be omitted.
-                A string says where it starts: "m/0" at the master key,
-                "../0" at the parent of the current key, "./0" or "0" at
-                the current key. Applet 4.0 and later export from the
-                master key only.
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'/0/0"). If
+                derivation_option is CURRENT, this can be omitted. It says
+                where it starts: "m/0" at the master key, "../0" at the
+                parent of the current key, "./0" or "0" at the current key.
+                Applet 4.0 and later export from the master key only.
             make_current: If True, updates the card’s current derivation path
                 (not on applet 4.0 and later, which keep no current key).
-            source: Where a path in bytes starts: MASTER, PARENT, or
-                CURRENT.
 
         Returns:
             ExportedKey: An object containing the public key, and optionally
@@ -860,11 +866,10 @@ class KeyCard:
             InvalidStateError: If a key is to be made current on a card that
                 does not use Secure Channel V1, no secure channel is open,
                 the PIN is not verified, or the card is not initialized.
-            ValueError: If no keypath is given unless CURRENT, a byte keypath
-                is not a multiple of 4 bytes, `source` names another start
-                than the path string does, or the path does not start at
-                the master key on applet 4.0 and later.
-            TypeError: If the keypath is neither a string nor bytes.
+            ValueError: If no keypath is given unless CURRENT, the keypath
+                is not a valid path, or the path does not start at the
+                master key on applet 4.0 and later.
+            TypeError: If the keypath is not a string.
             APDUError: If the card returns a failure status word.
             InvalidResponseError: If the reply is malformed or has no 0xA1
                 keypair template.
@@ -881,7 +886,7 @@ class KeyCard:
             else constants.KeyExportOption.PRIVATE_AND_PUBLIC
         )
         return self._export(
-            derivation_option, export_option, keypath, make_current, source)
+            derivation_option, export_option, keypath, make_current)
 
     def export_current_key(self, public_only: bool = False) -> ExportedKey:
         """
@@ -913,7 +918,7 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def export_extended_public_key(
         self,
-        keypath: Union[str, bytes, bytearray]
+        keypath: str
     ) -> ExportedKey:
         """
         Exports the public key at a path with its chain code, from which
@@ -921,8 +926,8 @@ class KeyCard:
         card.
 
         Args:
-            keypath: BIP32-style string (e.g. "m/44'/60'/0'") or packed
-                bytes, of at least one component.
+            keypath: BIP32-style string (e.g. "m/44'/60'/0'") of at least
+                one component.
 
         Returns:
             ExportedKey: The public key and the chain code.
@@ -931,10 +936,10 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
             ValueError: If the path has no component: the card gives no
-                extended public key for the master key. Also for a byte
-                path that is not a multiple of 4 bytes, or a path that does
-                not start at the master key on applet 4.0 and later.
-            TypeError: If the keypath is neither a string nor bytes.
+                extended public key for the master key. Also for a path
+                that is not valid, or does not start at the master key on
+                applet 4.0 and later.
+            TypeError: If the keypath is not a string.
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
             InvalidResponseError: If the reply is malformed or has no 0xA1
@@ -944,24 +949,21 @@ class KeyCard:
             DerivationOption.DERIVE,
             constants.KeyExportOption.EXTENDED_PUBLIC,
             keypath,
-            False,
-            constants.DerivationSource.MASTER
+            False
         )
 
     def _export(
         self,
         derivation_option: DerivationOption,
         export_option: constants.KeyExportOption,
-        keypath: Optional[Union[str, bytes, bytearray]],
-        make_current: bool,
-        source: constants.DerivationSource
+        keypath: Optional[str],
+        make_current: bool
     ) -> ExportedKey:
         p1, data = export_key.request(
             derivation_option,
             export_option,
             keypath,
             make_current,
-            source,
             channel_version(self._state.version)
         )
         response = self.send_secure_apdu(
@@ -1023,7 +1025,9 @@ class KeyCard:
         Args:
             digest (bytes): 32-byte hash to sign
             path (str): BIP-32-style path (e.g. "m/44'/60'/0'/0/0"); "m" is
-                the master key
+                the master key. "../0" starts at the parent of the current
+                key, "./0" or "0" at the current key. Applet 4.0 and later
+                sign from the master key only.
             make_current (bool): whether to update current path on card
                 (not supported by applet 4.0)
             algorithm (SigningAlgorithm): ECDSA_SECP256K1 (default) or, on
@@ -1042,7 +1046,9 @@ class KeyCard:
             NotImplementedError: If the algorithm is neither
                 ECDSA_SECP256K1 nor SCHNORR_BIP340.
             ValueError: If the digest or tweak is not 32 bytes, a tweak is
-                given for ECDSA, or the path is empty or invalid.
+                given for ECDSA, the path is empty or invalid, or the path
+                does not start at the master key on applet 4.0 and later.
+            TypeError: If the path is not a string.
             APDUError: If the card returns an error (e.g., SW=0x6985).
             InvalidResponseError: If the reply is malformed, holds another
                 kind of signature than asked for, or gives no public key or
@@ -1180,14 +1186,14 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
-            ValueError: If the path does not start at the master key.
+            ValueError: If the path is invalid or does not start at the
+                master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the reply is malformed, or a key is
                 missing or not 32 bytes.
             APDUError: If the card returns a failure status word.
         """
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError('LEE keys derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_EXPORT_LEE,
@@ -1212,18 +1218,16 @@ class KeyCard:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
-            ValueError: If the length is out of range or the path does not
-                start at the master key.
+            ValueError: If the length is out of range or the path is
+                invalid or does not start at the master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the card returns a different length.
             APDUError: If the card returns a failure status word.
         """
         if not 1 <= length <= 64:
             raise ValueError('length must be between 1 and 64')
 
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError(
-                'BIP-85 paths derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_EXPORT_BIP85,
@@ -1256,17 +1260,15 @@ class KeyCard:
                 verified, the card is not initialized, or the applet is
                 older than 4.0.
             ValueError: If the public key is not a curve point in one of
-                those encodings, or the path does not start at the master
-                key.
+                those encodings, or the path is invalid or does not start
+                at the master key.
+            TypeError: If the path is not a string.
             InvalidResponseError: If the card returns a different length.
             APDUError: If the card returns a failure status word.
         """
         peer = uncompressed_public_key(public_key)
 
-        key_path = KeyPath(path)
-        if key_path.source != constants.DerivationSource.MASTER:
-            raise ValueError(
-                'ECDH keys derive from the master key; start at m')
+        key_path = KeyPath(path, from_master=True)
 
         response = self.send_secure_apdu(
             ins=constants.INS_ECDH,
@@ -1295,15 +1297,12 @@ class KeyCard:
                 is not initialized.
             ValueError: If the path does not start at the master key or is
                 not a valid path.
+            TypeError: If the path is not a string.
             APDUError: If the card rejects the path.
         """
-        data = b''
-        if path:
-            keypath = KeyPath(path)
-            if keypath.source != constants.DerivationSource.MASTER:
-                raise ValueError("A PIN-less path is absolute; start at m")
-            data = keypath.data
-        self.send_secure_apdu(ins=constants.INS_SET_PINLESS_PATH, data=data)
+        keypath = KeyPath(path, from_master=True, allow_empty=True)
+        self.send_secure_apdu(
+            ins=constants.INS_SET_PINLESS_PATH, data=keypath.data)
 
     @requires(Need.SECURE_CHANNEL)
     def generate_mnemonic(self, checksum_size: int = 6) -> list[int]:
@@ -1359,6 +1358,7 @@ class KeyCard:
                 secure channel is open, the PIN is not verified, or the card
                 is not initialized.
             ValueError: If the path is not a valid path.
+            TypeError: If the path is not a string.
             APDUError: If the derivation fails or the format is invalid.
         """
         keypath = KeyPath(path)

@@ -27,32 +27,63 @@ def wrong_secret(
     return wrong(error.sw)
 
 
-def puk_and_pin(puk: str | bytes, new_pin: str | bytes) -> bytes:
+PIN_LENGTH = 6
+PUK_LENGTH = 12
+
+
+def pin(value: object, name: str = 'PIN') -> bytes:
+    '''
+    Returns a PIN or Alternate PIN as the bytes the card takes.
+
+    Args:
+        value: The PIN, a string of 6 ASCII digits.
+        name: What the errors call it: 'PIN' or 'Alternate PIN'.
+
+    Raises:
+        TypeError: If the PIN is not a string.
+        ValueError: If the PIN is not 6 ASCII digits.
+    '''
+    return _digits(value, PIN_LENGTH, name)
+
+
+def puk(value: object) -> bytes:
+    '''
+    Returns a PUK as the bytes the card takes.
+
+    Args:
+        value: The PUK, a string of 12 ASCII digits.
+
+    Raises:
+        TypeError: If the PUK is not a string.
+        ValueError: If the PUK is not 12 ASCII digits.
+    '''
+    return _digits(value, PUK_LENGTH, 'PUK')
+
+
+def _digits(value: object, length: int, name: str) -> bytes:
+    if not isinstance(value, str):
+        raise TypeError(f'{name} must be a string')
+    # str.isdigit alone accepts digits of other scripts.
+    if len(value) != length or not (value.isascii() and value.isdigit()):
+        raise ValueError(f'{name} must be {length} digits')
+    return value.encode('ascii')
+
+
+def puk_and_pin(puk_value: str, new_pin: str) -> bytes:
     '''
     Returns the UNBLOCK PIN data: the PUK followed by the new PIN.
 
+    The card checks only that the two together are 18 digits.
+
     Args:
-        puk: The PUK (12 digits).
-        new_pin: The new PIN (6 digits).
+        puk_value: The PUK, a string of 12 ASCII digits.
+        new_pin: The new PIN, a string of 6 ASCII digits.
 
     Raises:
-        ValueError: If the PUK or PIN holds anything but digits, or the two
-            are not 18 digits together.
+        TypeError: If the PUK or the PIN is not a string.
+        ValueError: If the PUK is not 12 ASCII digits or the PIN not 6.
     '''
-    if isinstance(puk, str):
-        puk = puk.encode('utf-8')
-    if isinstance(new_pin, str):
-        new_pin = new_pin.encode('utf-8')
-    data = puk + new_pin
-
-    if not data.isdigit():
-        raise ValueError('PUK and PIN must be numeric digits.')
-
-    if len(data) != 18:
-        raise ValueError(
-            'Data must be exactly 18 digits (12-digit PUK + 6-digit PIN).')
-
-    return data
+    return puk(puk_value) + pin(new_pin)
 
 
 def new_secret(pin_type: constants.PinType, value: str | bytes) -> bytes:
@@ -61,24 +92,20 @@ def new_secret(pin_type: constants.PinType, value: str | bytes) -> bytes:
 
     Args:
         pin_type: The secret to change: USER, PUK or PAIRING.
-        value: The new secret; a pairing passphrase is converted to the
-            32-byte pairing secret.
+        value: The new secret; a PIN or PUK is a string, and a pairing
+            passphrase is converted to the 32-byte pairing secret.
 
     Raises:
-        ValueError: If a PIN is not 6 bytes, a PUK not 12 bytes, or a
+        TypeError: If a PIN or PUK is not a string.
+        ValueError: If a PIN is not 6 ASCII digits, a PUK not 12, or a
             pairing secret given as bytes not 32 bytes.
     '''
-    if pin_type == constants.PinType.PAIRING:
-        if isinstance(value, str):
-            value = generate_pairing_token(value)
-        elif len(value) != 32:
-            raise ValueError('Pairing secret must be 32 bytes.')
-    elif isinstance(value, str):
-        value = value.encode('utf-8')
-
-    if pin_type == constants.PinType.USER and len(value) != 6:
-        raise ValueError('User PIN must be exactly 6 digits.')
-    elif pin_type == constants.PinType.PUK and len(value) != 12:
-        raise ValueError('PUK must be exactly 12 digits.')
-
+    if pin_type == constants.PinType.USER:
+        return pin(value)
+    if pin_type == constants.PinType.PUK:
+        return puk(value)
+    if isinstance(value, str):
+        return generate_pairing_token(value)
+    if len(value) != 32:
+        raise ValueError('Pairing secret must be 32 bytes.')
     return value

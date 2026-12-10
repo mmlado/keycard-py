@@ -69,58 +69,96 @@ def test_puk_blocked_error_needs_no_status_word():
     assert str(error) == 'PUK is blocked'
 
 
-@pytest.mark.parametrize('puk,new_pin', [
-    ('123456789012', '123456'),
-    (b'123456789012', b'123456'),
-    ('123456789012', b'123456'),
-], ids=['str', 'bytes', 'mixed'])
-def test_puk_and_pin_joins_the_two(puk, new_pin):
-    assert credentials.puk_and_pin(puk, new_pin) == b'123456789012123456'
+ARABIC_INDIC_DIGITS = '\u0661\u0662\u0663\u0664\u0665\u0666'
 
 
-@pytest.mark.parametrize('puk,new_pin', [
-    ('123456789012', '12345'),
-    ('123456789012', '1234567'),
-    (b'123456789012', b'12345'),
-    (b'123456789012', b'1234567'),
+@pytest.mark.parametrize('rule,value', [
+    (credentials.pin, '123456'),
+    (credentials.puk, '123456789012'),
+], ids=['pin', 'puk'])
+def test_a_pin_or_puk_is_encoded_as_ascii(rule, value):
+    assert rule(value) == value.encode('ascii')
+
+
+@pytest.mark.parametrize('value', [
+    '12345', '1234567', '12345a', ARABIC_INDIC_DIGITS, '',
+], ids=['5-digits', '7-digits', 'letter', 'arabic-indic', 'empty'])
+def test_a_pin_must_be_6_ascii_digits(value):
+    with pytest.raises(ValueError, match='^PIN must be 6 digits$'):
+        credentials.pin(value)
+
+
+@pytest.mark.parametrize('value', [
+    '12345678901', '1234567890123', '12345678901a', ARABIC_INDIC_DIGITS * 2,
+], ids=['11-digits', '13-digits', 'letter', 'arabic-indic'])
+def test_a_puk_must_be_12_ascii_digits(value):
+    with pytest.raises(ValueError, match='^PUK must be 12 digits$'):
+        credentials.puk(value)
+
+
+@pytest.mark.parametrize('rule,value,message', [
+    (credentials.pin, b'123456', 'PIN must be a string'),
+    (credentials.pin, 123456, 'PIN must be a string'),
+    (credentials.puk, b'123456789012', 'PUK must be a string'),
+], ids=['pin-bytes', 'pin-int', 'puk-bytes'])
+def test_a_pin_or_puk_must_be_a_string(rule, value, message):
+    with pytest.raises(TypeError, match=message):
+        rule(value)
+
+
+def test_puk_and_pin_joins_the_two():
+    assert credentials.puk_and_pin(
+        '123456789012', '123456') == b'123456789012123456'
+
+
+@pytest.mark.parametrize('puk,new_pin,message', [
+    ('123456789012', '12345', 'PIN must be 6 digits'),
+    ('123456789012', '1234567', 'PIN must be 6 digits'),
+    ('12345678901', '1234567', 'PUK must be 12 digits'),
+    ('1234567890123', '12345', 'PUK must be 12 digits'),
+    ('12345678901A', '123456', 'PUK must be 12 digits'),
+    ('ABCDEFGHIJKL', '123456', 'PUK must be 12 digits'),
+    ('123456789012', '12345A', 'PIN must be 6 digits'),
 ])
-def test_puk_and_pin_must_be_18_digits(puk, new_pin):
-    with pytest.raises(ValueError, match='exactly 18 digits'):
+def test_puk_and_pin_checks_each(puk, new_pin, message):
+    with pytest.raises(ValueError, match=message):
         credentials.puk_and_pin(puk, new_pin)
 
 
-@pytest.mark.parametrize('puk,new_pin', [
-    ('12345678901A', '123456'),
-    ('123456789012', '12345A'),
-    ('ABCDEFGHIJKL', '123456'),
-    (b'12345678901A', b'123456'),
-    (b'123456789012', b'12345A'),
-])
-def test_puk_and_pin_must_be_digits(puk, new_pin):
-    with pytest.raises(ValueError, match='must be numeric digits'):
+@pytest.mark.parametrize('puk,new_pin,message', [
+    (b'123456789012', b'123456', 'PUK must be a string'),
+    ('123456789012', b'123456', 'PIN must be a string'),
+], ids=['bytes', 'mixed'])
+def test_puk_and_pin_must_be_strings(puk, new_pin, message):
+    with pytest.raises(TypeError, match=message):
         credentials.puk_and_pin(puk, new_pin)
 
 
 @pytest.mark.parametrize('pin_type,value', [
     (constants.PinType.USER, '123456'),
-    (constants.PinType.USER, b'123456'),
     (constants.PinType.PUK, '123456789012'),
-    (constants.PinType.PUK, b'123456789012'),
-], ids=['pin-str', 'pin-bytes', 'puk-str', 'puk-bytes'])
+], ids=['pin', 'puk'])
 def test_new_secret_encodes_a_pin_or_puk(pin_type, value):
-    expected = value.encode('utf-8') if isinstance(value, str) else value
-
-    assert credentials.new_secret(pin_type, value) == expected
+    assert credentials.new_secret(pin_type, value) == value.encode('ascii')
 
 
 @pytest.mark.parametrize('pin_type,value,message', [
-    (constants.PinType.USER, '12345', 'User PIN must be exactly 6 digits.'),
-    (constants.PinType.USER, b'12345', 'User PIN must be exactly 6 digits.'),
-    (constants.PinType.PUK, '1234567890', 'PUK must be exactly 12 digits.'),
-    (constants.PinType.PUK, b'1234567890', 'PUK must be exactly 12 digits.'),
-], ids=['pin-str', 'pin-bytes', 'puk-str', 'puk-bytes'])
-def test_new_secret_checks_the_length(pin_type, value, message):
+    (constants.PinType.USER, '12345', 'PIN must be 6 digits'),
+    (constants.PinType.USER, '12345a', 'PIN must be 6 digits'),
+    (constants.PinType.PUK, '1234567890', 'PUK must be 12 digits'),
+    (constants.PinType.PUK, '12345678901a', 'PUK must be 12 digits'),
+], ids=['pin-length', 'pin-letter', 'puk-length', 'puk-letter'])
+def test_new_secret_checks_the_pin_or_puk(pin_type, value, message):
     with pytest.raises(ValueError, match=message):
+        credentials.new_secret(pin_type, value)
+
+
+@pytest.mark.parametrize('pin_type,value,message', [
+    (constants.PinType.USER, b'123456', 'PIN must be a string'),
+    (constants.PinType.PUK, b'123456789012', 'PUK must be a string'),
+], ids=['pin', 'puk'])
+def test_new_secret_refuses_a_pin_or_puk_as_bytes(pin_type, value, message):
+    with pytest.raises(TypeError, match=message):
         credentials.new_secret(pin_type, value)
 
 
