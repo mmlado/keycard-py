@@ -275,6 +275,7 @@ class KeyCard:
         self._state.selected(info)
         return info
 
+    @requires(Need.SELECTED)
     def init(
         self,
         pin: str,
@@ -300,23 +301,37 @@ class KeyCard:
             alt_pin (str): Optional 6-digit Alternate PIN.
 
         Raises:
-            NotSelectedError: If the card is not selected.
+            NotSelectedError: If the card is not selected, or a Secure
+                Channel V1 card reported no public key.
             TypeError: If the PIN, the PUK or the Alternate PIN is not a
                 string.
             ValueError: If the pairing secret is missing on V1, given on V2,
                 the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
-                12, or a parameter is out of range.
+                12, a parameter is out of range, or the V1 data does not fit
+                one APDU.
+            UntrustedCardError: If a V2 card is not trusted.
+            InvalidResponseError: If a V2 card reported no Identity
+                Certificate, or opening its channel or the INIT reply does
+                not verify.
             APDUError: If the card returns a failure status word.
         '''
-        init.init(
-            self,
+        version = channel_version(self._state.version)
+        data = init.init_data(
+            version,
             pin,
             puk,
             pairing_secret,
             pin_retries=pin_retries,
             puk_retries=puk_retries,
             alt_pin=alt_pin,
+            card_public_key=self._state.card_public_key,
         )
+        if version == SecureChannelVersion.V2:
+            if not self._state.is_secure_channel_open:
+                self.open_secure_channel()
+            self.send_secure_apdu(ins=constants.INS_INIT, data=data)
+        else:
+            self.send_apdu(ins=constants.INS_INIT, data=data)
         self._state.initialized()
 
     @requires(Need.SELECTED)

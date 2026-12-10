@@ -272,6 +272,112 @@ def test_init_checks_the_credentials_before_sending(
     assert not keycard.is_secure_channel_open
 
 
+@pytest.mark.parametrize('fake,arguments,error,message', [
+    (V3Card, {}, ValueError,
+     '^Secure Channel V1 cards need a pairing secret$'),
+    (V3Card, {'pairing_secret': b'x' * 160}, ValueError,
+     '^Data too long for single APDU$'),
+    (V3Card, {'pairing_secret': PAIRING_SECRET, 'pin_retries': 11},
+     ValueError, '^pin_retries must be between 2 and 10$'),
+    (V4Card, {'pairing_secret': PAIRING_SECRET}, ValueError,
+     '^Secure Channel V2 cards do not use a pairing secret$'),
+    (V4Card, {'pin_retries': 7}, ValueError,
+     '^pin_retries must be between 2 and 6$'),
+    (V4Card, {'puk_retries': 13}, ValueError,
+     '^puk_retries must be between 3 and 12$'),
+], ids=['v1_no_secret', 'v1_too_long', 'v1_pin_retries', 'v2_secret',
+        'v2_pin_retries', 'v2_puk_retries'])
+def test_init_checks_its_arguments_before_sending(
+        fake, arguments, error, message):
+    transport, keycard, _ = selected_uninitialized_keycard(fake())
+    sent = transport.sent
+
+    with pytest.raises(error, match=message):
+        keycard.init(PIN, PUK, **arguments)
+
+    assert transport.sent == sent
+    assert not keycard.is_initialized
+    assert not keycard.is_secure_channel_open
+
+
+@pytest.mark.parametrize('info,error,message', [
+    (None, NotSelectedError, '^Card Selection must be satisfied.$'),
+    (application_info((3, 2), initialized=False, ecc_public_key=None),
+     NotSelectedError, '^Card not selected or missing public key$'),
+], ids=['not_selected', 'v1_no_card_key'])
+def test_init_without_the_card_state_sends_nothing(info, error, message):
+    keycard = KeyCard(RecordingTransport())
+    if info is not None:
+        keycard.state.selected(info)
+
+    with pytest.raises(error, match=message):
+        keycard.init(PIN, PUK, PAIRING_SECRET)
+
+    assert keycard.transport.calls == []
+    assert not keycard.is_initialized
+
+
+def test_init_on_v1_sends_init_plain():
+    card = V3Card()
+    transport, keycard, secret = selected_uninitialized_keycard(card)
+    sent = transport.sent
+
+    keycard.init(PIN, PUK, secret)
+
+    assert transport.sent == sent + 1
+    assert transport.apdus[-1][:4] == bytes([0x80, 0xFE, 0x00, 0x00])
+    assert transport.apdus[-1][4] == len(transport.apdus[-1]) - 5
+    assert card.pin == PIN.encode() and card.puk == PUK.encode()
+    assert card.pairing_secret == PAIRING_SECRET
+    assert keycard.is_initialized
+    assert not keycard.is_secure_channel_open
+
+
+def test_init_on_v1_refused_raises_the_status_word():
+    transport, keycard, _ = selected_uninitialized_keycard(V3Card())
+
+    with pytest.raises(APDUError) as error:
+        keycard.init(PIN, PUK, b'x' * 10)
+
+    assert error.value.sw == 0x6A80
+    assert not keycard.is_initialized
+
+
+def test_init_on_v2_opens_the_channel_then_sends_init_through_it():
+    card = V4Card()
+    transport, keycard, _ = selected_uninitialized_keycard(card)
+    sent = transport.sent
+
+    keycard.init(PIN, PUK)
+
+    assert [apdu[:2] for apdu in transport.apdus[sent:]] == [
+        bytes([0x80, constants.INS_OPEN_SECURE_CHANNEL]),
+        bytes([0x80, constants.INS_SECURED_APDU]),
+    ]
+    assert card.inner_apdus == [
+        bytes([0x80, 0xFE, 0x00, 0x00, 18]) + PIN.encode() + PUK.encode()]
+    assert keycard.is_initialized
+    assert keycard.is_secure_channel_open
+
+
+def test_init_on_v2_uses_the_channel_already_open():
+    card = V4Card()
+    transport, keycard, _ = selected_uninitialized_keycard(card)
+    keycard.open_secure_channel()
+    session = keycard.session
+    sent = transport.sent
+
+    keycard.init(PIN, PUK, pin_retries=6)
+
+    assert [apdu[:2] for apdu in transport.apdus[sent:]] == [
+        bytes([0x80, constants.INS_SECURED_APDU])]
+    assert card.inner_apdus == [
+        bytes([0x80, 0xFE, 0x00, 0x00, 20]) + PIN.encode() + PUK.encode()
+        + b'\x06\x05']
+    assert keycard.session is session
+    assert keycard.is_initialized
+
+
 def test_open_secure_channel_stores_session():
     kc = selected_v3_keycard(V3Card())
     kc.init(PIN, PUK, PAIRING_SECRET)
