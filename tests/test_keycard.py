@@ -733,16 +733,28 @@ def test_status_reads_the_application_status():
     assert status.has_master_key is True
 
 
-def test_get_key_path_reads_the_path():
+@pytest.mark.parametrize('components,path', [
+    ([], 'm'),
+    ([0x8000002C, 0x8000003C, 0x80000000, 0, 0], "m/44'/60'/0'/0/0"),
+])
+def test_get_key_path_reads_the_path(components, path):
     card = V3Card()
     kc = verified_v3_keycard(card)
-    key_path = [0x8000002C, 0x8000003C]
     card.replies[constants.INS_GET_STATUS] = (
-        b''.join(i.to_bytes(4, 'big') for i in key_path), 0x9000)
+        b''.join(i.to_bytes(4, 'big') for i in components), 0x9000)
 
-    assert kc.get_key_path == key_path
+    assert kc.get_key_path == path
 
     assert card.inner_apdus[-1] == bytes([0x80, 0xF2, 0x01, 0x00, 0x00])
+
+
+def test_get_key_path_refuses_a_partial_component():
+    card = V3Card()
+    kc = verified_v3_keycard(card)
+    card.replies[constants.INS_GET_STATUS] = (bytes(5), 0x9000)
+
+    with pytest.raises(InvalidResponseError, match='5 bytes'):
+        kc.get_key_path
 
 
 @pytest.mark.parametrize('length', [1, 255])

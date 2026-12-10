@@ -1,6 +1,7 @@
 import pytest
-from keycard.parsing.keypath import KeyPath
+from keycard.parsing.keypath import KeyPath, parse
 from keycard.constants import DerivationSource
+from keycard.exceptions import InvalidResponseError
 
 
 def test_keypath_from_string_master():
@@ -74,7 +75,8 @@ def test_keypath_largest_indexes():
 
 def test_keypath_too_many_components():
     long_path = 'm/' + '/'.join('0' for _ in range(11))
-    with pytest.raises(ValueError, match="Too many components"):
+    with pytest.raises(
+            ValueError, match='^Too many components in key path$'):
         KeyPath(long_path)
 
 
@@ -125,3 +127,26 @@ def test_keypath_empty_string_with_both_keywords_is_the_master_key():
 def test_keypath_empty_string_without_allow_empty_raises():
     with pytest.raises(ValueError, match='^Empty path$'):
         KeyPath('', from_master=True)
+
+
+@pytest.mark.parametrize('data,path', [
+    (b'', 'm'),
+    (
+        bytes.fromhex('8000002c8000003c800000000000000000000000'),
+        "m/44'/60'/0'/0/0",
+    ),
+    (bytes.fromhex('7fffffffffffffff'), "m/2147483647/2147483647'"),
+])
+def test_parse_writes_the_path_from_m(data, path):
+    assert parse(data) == path
+
+
+@pytest.mark.parametrize('path', ['m', "m/44'/60'/0'/0/0", "m/1/2'/3"])
+def test_parse_reads_what_keypath_encodes(path):
+    assert parse(KeyPath(path).data) == path
+
+
+@pytest.mark.parametrize('length', [1, 3, 5, 41])
+def test_parse_refuses_a_partial_component(length):
+    with pytest.raises(InvalidResponseError, match=f'^Key path of {length} '):
+        parse(bytes(length))

@@ -62,6 +62,24 @@ def test_export_key_from_the_current_key(verified_keycard):
     assert public_key('./0') == public_key('m/0')
 
 
+def test_get_key_path_names_the_current_key(verified_keycard):
+    keycard = verified_keycard
+    if keycard.secure_channel_version == SecureChannelVersion.V2:
+        pytest.skip('applet 3.x only')
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+
+    assert keycard.get_key_path == 'm'
+
+    keycard.derive_key("m/44'/60'/0'/0/0")
+    assert keycard.get_key_path == "m/44'/60'/0'/0/0"
+
+    keycard.derive_key('../1')
+    assert keycard.get_key_path == "m/44'/60'/0'/0/1"
+
+    keycard.derive_key('m')
+    assert keycard.get_key_path == 'm'
+
+
 def test_export_extended_public_key(verified_keycard):
     keycard = verified_keycard
     keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keycard.apdu.command` builds a command APDU and `keycard.apdu.response_data` gives the data of a response, raising `APDUError` for a status word other than 0x9000
 - `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
 - `KeyPath` takes `from_master`, which refuses a path that does not start at m, and `allow_empty`, which reads the empty string as the master key
+- `keycard.parsing.keypath.parse` reads a key path that a reply gives as 4-byte components, such as GET STATUS for the current key, and returns it as a string from m
 
 ### Changed
 
@@ -50,6 +51,8 @@ Each of these can break code written for 0.6.0.
 - `unblock_pin` checks the PUK and the new PIN separately, raising `ValueError: PUK must be 12 digits` or `ValueError: PIN must be 6 digits`, where it checked only that the two were 18 digits together: an 11-digit PUK with a 7-digit PIN was sent and, with the PIN blocked, counted by the card as a wrong PUK
 - `verify_pin`, `change_pin`, `change_puk` and `unblock_pin` take a PIN or PUK as a string only and raise `TypeError` for bytes, where `verify_pin` raised `AttributeError` and the others accepted it
 - `init` raises `ValueError` before sending, and on 4.x before opening the secure channel, for a PIN that is not 6 ASCII digits, a PUK that is not 12 or an Alternate PIN that is not 6. Before, a wrong split between PIN and PUK was accepted (PIN '12345' with PUK '1234567890123' left the card with the PIN 123451), other PIN and PUK formats were refused by the card with 6A80, and an Alternate PIN of 6 characters that were not all digits was stored by the card. The Alternate PIN message is 'Alternate PIN must be 6 digits', where it was 'alt_pin must be 6 digits', and a PIN, PUK or Alternate PIN given as bytes raises `TypeError`, where it was accepted
+- `get_key_path` returns the key path of the current key as a string in the form the path arguments take, such as `"m/44'/60'/0'/0/0"`, or `"m"` for the master key and when no key is loaded, where it returned a list of ints; a reply that is not a whole number of 4-byte components raises `InvalidResponseError`
+- A key path of more than 10 components raises `ValueError: Too many components in key path`, where the message was 'Too many components in derivation path'
 
 ### Fixed
 
@@ -61,6 +64,7 @@ Each of these can break code written for 0.6.0.
 - `pair` with a secure channel open on a Secure Channel V1 card raised `InvalidResponseError` and left the channel out of step, so the next secured command failed with 6F05; it now raises `InvalidStateError` without sending until the applet is selected again, also after a transport error closed the session, and the channel keeps working
 - `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `InvalidResponseError` for a signature or recovery ID that gives no key
 - A Secure Channel V1 response that was too short, failed its MAC or had no status word raised `ValueError` and left the channel open; it now raises `InvalidResponseError` and closes the channel, as Secure Channel V2 does, so a command that needs the channel raises `SecureChannelNotOpenError` until one is opened again
+- `KeyCard.pair` was typed to take the pairing secret as `bytes` only, although it also takes a passphrase as a string, as `init` and `change_pairing_secret` do; it is now typed `str | bytes`
 
 ## [0.6.0] - 2026-12-06
 

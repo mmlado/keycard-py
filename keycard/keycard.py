@@ -34,7 +34,7 @@ from .parsing.application_info import ApplicationInfo
 from .parsing.application_status import ApplicationStatus
 from .parsing.exported_key import ExportedKey
 from .parsing.identity import parse as parse_identity
-from .parsing.keypath import KeyPath
+from .parsing.keypath import KeyPath, parse as parse_key_path
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
 from .pairing import Pairing
@@ -393,14 +393,19 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
         self,
-        shared_secret: bytes,
+        shared_secret: str | bytes,
         pairing_mode: PairingMode = PairingMode.ANY
     ) -> Pairing:
         '''
-        Pairs with the card using an ECDH-derived shared secret.
+        Pairs with the card using the pairing secret.
 
         Args:
-            shared_secret (bytes): 32-byte ECDH shared secret.
+            shared_secret (str | bytes): The pairing secret: 32 bytes, or a
+                passphrase converted to them.
+            pairing_mode (PairingMode): The slot to pair into: PERSISTENT
+                needs a free persistent slot, EPHEMERAL takes the ephemeral
+                slot, and ANY takes a free persistent slot or else the
+                ephemeral one.
 
         The pairing is stored in ``pairing`` for ``open_secure_channel``.
 
@@ -411,7 +416,7 @@ class KeyCard:
             InvalidStateError: If the card does not use Secure Channel V1, is
                 not initialized, or has a secure channel session, open or
                 closed by a transport error; select the applet again first.
-            ValueError: If the shared secret is not 32 bytes.
+            ValueError: If the shared secret is bytes but not 32 of them.
             APDUError: If the card returns a non-success status word.
             InvalidResponseError: If response lengths or values are
                 unexpected.
@@ -501,29 +506,28 @@ class KeyCard:
             self.send_secure_apdu(ins=constants.INS_GET_STATUS, p1=0x00))
 
     @property
-    def get_key_path(self) -> list[int]:
+    def get_key_path(self) -> str:
         '''
-        Returns the current key derivation path from the card. Applet 4.0
-        and later keep no current key, so this raises InvalidStateError
-        there.
+        Returns the key path of the current key, such as
+        ``"m/44'/60'/0'/0/0"``, or ``"m"`` for the master key and when no
+        key is loaded. Applet 4.0 and later keep no current key, so this
+        raises InvalidStateError there.
 
         Returns:
-            list of int: List of 32-bit integers representing the key path.
+            str: The key path from m, in the form the path arguments take.
 
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1,
                 the secure session is not open, or the card is not
                 initialized.
             APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is not a whole number of
+                4-byte components.
         '''
         check(self._state, Need.SECURE_CHANNEL_V1, 'The current key path')
         check(self._state, Need.SECURE_CHANNEL)
-        response = self.send_secure_apdu(
-            ins=constants.INS_GET_STATUS, p1=0x01)
-        return [
-            int.from_bytes(response[i:i+4], 'big')
-            for i in range(0, len(response), 4)
-        ]
+        return parse_key_path(self.send_secure_apdu(
+            ins=constants.INS_GET_STATUS, p1=0x01))
 
     @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def unpair(self, index: int) -> None:
@@ -855,7 +859,7 @@ class KeyCard:
                 where it starts: "m/0" at the master key, "../0" at the
                 parent of the current key, "./0" or "0" at the current key.
                 Applet 4.0 and later export from the master key only.
-            make_current: If True, updates the card’s current derivation path
+            make_current: If True, updates the card’s current key path
                 (not on applet 4.0 and later, which keep no current key).
 
         Returns:
@@ -1176,7 +1180,7 @@ class KeyCard:
         Export the LEE keys at a path. Needs applet 4.0 in LEE mode.
 
         Args:
-            path (str): Derivation path from the master key, e.g.
+            path (str): Key path from the master key, e.g.
                 "m/44'/60'". Defaults to the master keys.
 
         Returns:
@@ -1344,9 +1348,9 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def derive_key(self, path: str) -> None:
         """
-        Set the derivation path for subsequent SIGN and EXPORT KEY commands.
-        Applet 4.0 and later keep no current key: there every call names
-        its path.
+        Make the key at the path current for subsequent SIGN and EXPORT
+        KEY commands. Applet 4.0 and later keep no current key: there
+        every call names its path.
 
         Args:
             path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0") or

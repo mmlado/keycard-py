@@ -1,4 +1,5 @@
 from ..constants import DerivationSource
+from ..exceptions import InvalidResponseError
 
 HARDENED = 0x80000000
 
@@ -39,7 +40,7 @@ class KeyPath:
             return
         self.source, components = self._parse_path_string(path)
         if len(components) > self.MAX_COMPONENTS:
-            raise ValueError("Too many components in derivation path")
+            raise ValueError("Too many components in key path")
         if from_master and self.source != DerivationSource.MASTER:
             raise ValueError(f"Path {path!r} must start at m")
         self.data = self._encode_components(components)
@@ -87,14 +88,32 @@ class KeyPath:
             DerivationSource.PARENT: '..',
             DerivationSource.CURRENT: '.'
         }.get(self.source, '.')
+        return _written(prefix, self.data)
 
-        components = []
-        for i in range(0, len(self.data), 4):
-            chunk = self.data[i:i+4]
-            val = int.from_bytes(chunk, 'big')
-            if val & 0x80000000:
-                components.append(f"{val & 0x7FFFFFFF}'")
-            else:
-                components.append(str(val))
 
-        return '/'.join([prefix] + components)
+def parse(data: bytes) -> str:
+    '''
+    Returns the key path, from m, of a reply that gives it as 4-byte
+    big-endian components, such as GET STATUS for the current key.
+
+    Raises:
+        InvalidResponseError: If the reply is not a whole number of
+            components.
+    '''
+    if len(data) % 4:
+        raise InvalidResponseError(
+            f'Key path of {len(data)} bytes is not a whole number of '
+            '4-byte components')
+    return _written('m', data)
+
+
+def _written(prefix: str, data: bytes) -> str:
+    components = []
+    for i in range(0, len(data), 4):
+        val = int.from_bytes(data[i:i+4], 'big')
+        if val & HARDENED:
+            components.append(f"{val & 0x7FFFFFFF}'")
+        else:
+            components.append(str(val))
+
+    return '/'.join([prefix] + components)
