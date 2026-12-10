@@ -40,9 +40,7 @@ def application_info(
 
 
 def open_session() -> SecureChannelV1:
-    return SecureChannelV1(
-        enc_key=bytes(32), mac_key=bytes(32), iv=bytes(16),
-        authenticated=True)
+    return SecureChannelV1(bytes(32), bytes(32), bytes(16))
 
 
 def card_state(

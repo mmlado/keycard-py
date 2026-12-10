@@ -54,7 +54,9 @@ def test_v1_open_derives_keys_and_mutually_authenticates(v1_card):
 
     def send_raw_apdu(apdu):
         assert apdu[:4] == bytes([0x80, 0x11, 0x00, 0x00])
-        challenges.append(cbc_decrypt(ENC_KEY, SEED_IV, apdu[21:]))
+        mac, encrypted = apdu[5:21], apdu[21:]
+        assert mac == cbc_mac(MAC_KEY, apdu[:5] + bytes(11) + encrypted)
+        challenges.append(cbc_decrypt(ENC_KEY, SEED_IV, encrypted))
         return card_response(apdu, os.urandom(32))
 
     v1_card.send_raw_apdu.side_effect = send_raw_apdu
@@ -66,7 +68,6 @@ def test_v1_open_derives_keys_and_mutually_authenticates(v1_card):
         p1=PAIRING.slot,
         data=EPHEMERAL_PUBLIC_KEY
     )
-    assert (channel.enc_key, channel.mac_key) == (ENC_KEY, MAC_KEY)
     assert len(challenges) == 1 and len(challenges[0]) == 32
     assert channel.is_open
 

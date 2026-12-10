@@ -1,11 +1,13 @@
-from hashlib import sha256
+from hashlib import sha256, sha512
 
 import pytest
 
 from keycard import constants
 from keycard.apdu import APDUResponse
+from keycard.crypto.ecdh import ecdh_shared_secret, generate_key_pair
 from keycard.exceptions import APDUError, PINBlockedError, WrongPUKError
 from keycard.keycard import KeyCard
+from keycard.secure_channel import SecureChannelV1
 from keycard.secure_channel.v1 import one_shot_encrypt
 
 from tests.v3_card import BLOCK, V3Card, aes_cbc, cbc_mac_of
@@ -160,11 +162,14 @@ def test_the_table_answers_inside_the_channel():
 def test_an_error_from_the_table_carries_no_data():
     card = V3Card()
     keycard = opened(card)
-    card.replies[0xF2] = (b'path', 0x6A88)
+    card.replies[0xF2] = (bytes(2 * BLOCK), 0x6A88)
 
     response = keycard.send_raw_apdu(keycard.session.wrap(0xF2, 0, 0, b''))
 
-    assert keycard.session.unwrap_response(response) == (b'', 0x6A88)
+    assert len(response.data) == 2 * BLOCK
+    with pytest.raises(APDUError) as error:
+        keycard.session.unwrap(response)
+    assert error.value.sw == 0x6A88
 
 
 def test_a_6982_from_the_table_is_plain_and_keeps_the_channel():
@@ -178,21 +183,39 @@ def test_a_6982_from_the_table_is_plain_and_keeps_the_channel():
     assert keycard.verify_pin(PIN)
 
 
+def opened_by_hand(card):
+    keycard = initialized(card)
+    pairing = keycard.pair(PAIRING_SECRET)
+    key, public_key = generate_key_pair()
+    response = keycard.send_apdu(ins=0x10, p1=pairing.slot, data=public_key)
+    assert keycard.card_public_key is not None
+    secret = ecdh_shared_secret(key, keycard.card_public_key)
+    digest = sha512(secret + pairing.key + response[:32]).digest()
+    enc_key, mac_key = digest[:32], digest[32:]
+    channel = SecureChannelV1(enc_key, mac_key, response[32:])
+    reply = keycard.send_raw_apdu(channel.wrap(0x11, 0, 0, bytes(32)))
+    channel.unwrap(reply)
+    return keycard, enc_key, mac_key, reply.data[:BLOCK]
+
+
 def test_padding_beyond_the_last_block_is_refused():
     card = V3Card()
-    keycard = opened(card)
-    session = keycard.session
+    keycard, enc_key, mac_key, iv = opened_by_hand(card)
     decrypted = len(card.inner_apdus)
     plain = PIN.encode() + b'\x80' + bytes(9) + bytes(BLOCK)
-    ciphertext = aes_cbc(session.enc_key, session.iv, plain)
+    ciphertext = aes_cbc(enc_key, iv, plain)
     header = bytes([0x80, 0x20, 0x00, 0x00, BLOCK + len(ciphertext)])
-    session.iv = cbc_mac_of(session.mac_key, header + bytes(11) + ciphertext)
+    mac = cbc_mac_of(mac_key, header + bytes(11) + ciphertext)
+    channel = SecureChannelV1(enc_key, mac_key, mac)
 
-    response = keycard.send_raw_apdu(header + session.iv + ciphertext)
+    response = keycard.send_raw_apdu(header + mac + ciphertext)
 
-    assert session.unwrap_response(response) == (b'', 0x6F05)
+    with pytest.raises(APDUError) as error:
+        channel.unwrap(response)
+    assert error.value.sw == 0x6F05
     assert len(card.inner_apdus) == decrypted
-    assert keycard.verify_pin(PIN)
+    verify_pin = channel.wrap(0x20, 0, 0, PIN.encode())
+    assert channel.unwrap(keycard.send_raw_apdu(verify_pin)) == b''
 
 
 def test_init_with_too_little_data_answers_6a80():

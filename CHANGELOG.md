@@ -54,6 +54,10 @@ Each of these can break code written for 0.6.0.
 - `get_key_path` returns the key path of the current key as a string in the form the path arguments take, such as `"m/44'/60'/0'/0/0"`, or `"m"` for the master key and when no key is loaded, where it returned a list of ints; a reply that is not a whole number of 4-byte components raises `InvalidResponseError`
 - A key path of more than 10 components raises `ValueError: Too many components in key path`, where the message was 'Too many components in derivation path'
 - `KeyCard.mutually_authenticate()` is removed: opening a Secure Channel V1 runs the only MUTUALLY AUTHENTICATE the card accepts, and the card refuses a second one with 6985, so the method could not succeed
+- `SecureChannelV1` is no longer a dataclass: `SecureChannelV1(enc_key, mac_key, iv)` builds an open channel, where it built a closed one unless `authenticated=True` was passed. `enc_key`, `mac_key`, `iv`, `authenticated`, `previous_iv`, `wrap_apdu` and `unwrap_response` are no longer public, and the channel has no dataclass `__eq__` and `__repr__`, so `repr()` no longer shows the session keys
+- `SecureChannelV1.wrap` and `unwrap` on a closed channel raise `InvalidStateError('Secure channel is closed')`, as `SecureChannelV2.wrap` does, where they raised `ValueError('Secure channel not authenticated')`; `unwrap` still raises `APDUError` first for a failure status word
+- A Secure Channel V1 reply whose MAC verifies but whose decrypted data has no valid padding, as when the IVs are out of step, raises `InvalidResponseError` and closes the channel, where `ValueError('Invalid ISO7816 padding')` escaped and the channel stayed open. The padding is checked as ISO/IEC 9797-1 method 2, as the applet checks it: `keycard.secure_channel.v1.cbc_decrypt` raises `ValueError` when anything but zeros follows the last 0x80, or a block or more of zeros does, where it dropped whatever followed the last 0x80
+- A Secure Channel V1 reply whose encrypted data is not a whole number of 16-byte blocks raises `InvalidResponseError` and closes the channel, where `ValueError` escaped from the MAC check and the channel stayed open
 
 ### Fixed
 
