@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keycard.parsing.tlv.Template` reads the tags of a reply and of the templates inside it; a missing template, a missing tag or a value of the wrong length raises `InvalidResponseError` naming the tag and where it was looked for
 - `KeyPath` takes `from_master`, which refuses a path that does not start at m, and `allow_empty`, which reads the empty string as the master key
 - `keycard.parsing.keypath.parse` reads a key path that a reply gives as 4-byte components, such as GET STATUS for the current key, and returns it as a string from m
+- `SecureChannelV1.open(transport, pairing, card_public_key)` and `SecureChannelV2.open(transport, identity_certificate, ca_public_keys, trusted_identity_keys)` run the handshake over a `CardTransport` and return the open channel: on V1 OPEN SECURE CHANNEL and MUTUALLY AUTHENTICATE, on V2 the Identity Certificate check before anything is sent, then OPEN SECURE CHANNEL and the card's signature. `KeyCard.open_secure_channel` checks the card's state and calls them
 
 ### Changed
 

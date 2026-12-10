@@ -8,7 +8,6 @@ from ._commands import (
     export_key,
     init,
     load_key,
-    open_secure_channel,
     pair,
     sign,
     storage,
@@ -22,6 +21,7 @@ from .exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
+    NotSelectedError,
     PINBlockedError,
     PUKBlockedError,
     SecureChannelNotOpenError,
@@ -40,6 +40,8 @@ from .pairing import Pairing
 from .transport import CardTransport, Transport
 from .secure_channel import (
     SecureChannel,
+    SecureChannelV1,
+    SecureChannelV2,
     SecureChannelVersion,
     channel_version,
 )
@@ -367,17 +369,44 @@ class KeyCard:
         A session that was open ends, also when this raises.
 
         Raises:
+            NotSelectedError: If the card is not selected, or a V1 card
+                reported no public key.
+            NotInitializedError: If a V1 card is not initialized.
             InvalidStateError: If a V1 card has no pairing.
             UntrustedCardError: If a V2 card is not trusted.
-            InvalidResponseError: If the handshake does not verify.
+            InvalidResponseError: If a V2 card reported no Identity
+                Certificate, or the handshake does not verify.
+            APDUError: If the card returns a failure status word.
         '''
         try:
-            session = open_secure_channel.open_secure_channel(self)
+            session = self._open_session()
         except BaseException:
             # The card drops the channel it had, also when the handshake fails.
             self._state.channel_open_failed()
             raise
         self._state.channel_opened(session)
+
+    def _open_session(self) -> SecureChannel:
+        check(self._state, Need.SELECTED)
+        if channel_version(self._state.version) == SecureChannelVersion.V2:
+            certificate = self._state.identity_certificate
+            if certificate is None:
+                raise InvalidResponseError(
+                    'Card did not report an Identity Certificate')
+            return SecureChannelV2.open(
+                self.transport, certificate, self.ca_public_keys,
+                self.trusted_identity_keys)
+
+        check(self._state, Need.INITIALIZED)
+        pairing = self._state.pairing
+        if pairing is None:
+            raise InvalidStateError(
+                'Secure Channel V1 needs a pairing: call pair() or set '
+                'pairing')
+        card_public_key = self._state.card_public_key
+        if not card_public_key:
+            raise NotSelectedError('Card not selected or missing public key')
+        return SecureChannelV1.open(self.transport, pairing, card_public_key)
 
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(

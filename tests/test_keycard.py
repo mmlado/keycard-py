@@ -20,6 +20,8 @@ from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
+    NotInitializedError,
+    NotSelectedError,
     PINBlockedError,
     PINNotVerifiedError,
     SecureChannelNotOpenError,
@@ -63,6 +65,7 @@ class RecordingTransport:
         self.calls.append('disconnect')
 
     def send_apdu(self, apdu):
+        self.calls.append(apdu)
         raise AssertionError('no APDU expected')
 
 
@@ -279,6 +282,34 @@ def test_open_secure_channel_stores_session():
 
     assert isinstance(kc.session, SecureChannelV1)
     assert kc.session.is_open
+
+
+@pytest.mark.parametrize('info,pairing,error,message', [
+    (None, Pairing(0, bytes(32)), NotSelectedError,
+     '^Card Selection must be satisfied.$'),
+    (application_info((3, 2), initialized=False), Pairing(0, bytes(32)),
+     NotInitializedError, '^Card Initialization must be satisfied.$'),
+    (application_info((3, 2)), None, InvalidStateError,
+     r'^Secure Channel V1 needs a pairing: call pair\(\) or set pairing$'),
+    (application_info((3, 2), ecc_public_key=None), Pairing(0, bytes(32)),
+     NotSelectedError, '^Card not selected or missing public key$'),
+    (application_info((4, 0)), None, InvalidResponseError,
+     '^Card did not report an Identity Certificate$'),
+], ids=['not_selected', 'v1_not_initialized', 'v1_no_pairing',
+        'v1_no_card_key', 'v2_no_certificate'])
+def test_open_secure_channel_refused_sends_nothing_and_ends_the_session(
+        info, pairing, error, message):
+    keycard = KeyCard(RecordingTransport())
+    if info is not None:
+        keycard.state.selected(info)
+    keycard.state.paired(pairing)
+    keycard.state.channel_opened(open_session())
+
+    with pytest.raises(error, match=message):
+        keycard.open_secure_channel()
+
+    assert keycard.session is None
+    assert keycard.transport.calls == []
 
 
 def test_transport_error_while_opening_ends_the_session_that_was_open(card):

@@ -5,12 +5,16 @@ from typing import Optional
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .. import constants
-from ..apdu import APDUResponse, command
+from ..apdu import APDUResponse, command, response_data
 from ..crypto.ecdh import ecdh_shared_secret, generate_key_pair
 from ..exceptions import APDUError, InvalidResponseError, InvalidStateError
+from ..pairing import Pairing
+from ..transport import CardTransport
 from .base import SecureChannelVersion
 
 BLOCK_SIZE = 16
+SALT_SIZE = 32
+CHALLENGE_SIZE = 32
 STATUS_WORD_PADDING = b'\x80' + bytes(BLOCK_SIZE - 3)
 
 
@@ -131,6 +135,52 @@ class SecureChannelV1:
         """
         digest = sha512(shared_secret + pairing_key + salt).digest()
         return cls(digest[:32], digest[32:], seed_iv)
+
+    @classmethod
+    def open(
+        cls,
+        transport: CardTransport,
+        pairing: Pairing,
+        card_public_key: bytes
+    ) -> "SecureChannelV1":
+        """
+        Runs the handshake: OPEN SECURE CHANNEL, then MUTUALLY AUTHENTICATE
+        through the new channel.
+
+        Args:
+            transport (CardTransport): The link to the selected card.
+            pairing (Pairing): The card's pairing slot and key.
+            card_public_key (bytes): The public key the card reported on
+                SELECT.
+
+        Returns:
+            SecureChannelV1: An open channel.
+
+        Raises:
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If a reply has the wrong length or does
+                not verify.
+            ValueError: If the card public key is not a valid point.
+        """
+        ephemeral_key, ephemeral_public_key = generate_key_pair()
+        response = response_data(transport.send_apdu(command(
+            constants.CLA_PROPRIETARY, constants.INS_OPEN_SECURE_CHANNEL,
+            pairing.slot, 0x00, ephemeral_public_key)))
+        if len(response) != SALT_SIZE + BLOCK_SIZE:
+            raise InvalidResponseError(
+                'OPEN SECURE CHANNEL response is not 48 bytes')
+        shared_secret = ecdh_shared_secret(ephemeral_key, card_public_key)
+        channel = cls.from_handshake(
+            shared_secret, pairing.key,
+            response[:SALT_SIZE], response[SALT_SIZE:])
+
+        challenge_response = channel.unwrap(transport.send_apdu(channel.wrap(
+            constants.INS_MUTUALLY_AUTHENTICATE, 0x00, 0x00,
+            urandom(CHALLENGE_SIZE))))
+        if len(challenge_response) != CHALLENGE_SIZE:
+            raise InvalidResponseError(
+                'Response to MUTUALLY AUTHENTICATE is not 32 bytes')
+        return channel
 
     @property
     def version(self) -> SecureChannelVersion:

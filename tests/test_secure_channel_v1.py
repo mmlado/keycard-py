@@ -18,6 +18,7 @@ from keycard.exceptions import (
     InvalidResponseError,
     InvalidStateError,
 )
+from keycard.pairing import Pairing
 from keycard.secure_channel import (
     SecureChannelV1,
     SecureChannelVersion,
@@ -358,3 +359,150 @@ def test_one_shot_encrypt_card_recovers_plaintext():
     shared_secret = card_key.exchange(ec.ECDH(), ephemeral)
     assert key_length == 65
     assert cbc_decrypt(shared_secret, iv, data[17 + key_length:]) == plaintext
+
+
+PAIRING = Pairing(1, PAIRING_KEY)
+
+
+class HandshakeCard:
+    """Answers the V1 handshake as an applet 3.2 does, keeping what it gets."""
+
+    def __init__(self, open_reply=SALT + SEED_IV, open_sw=0x9000):
+        self.key = ec.generate_private_key(ec.SECP256K1())
+        self.public_key = self.key.public_key().public_bytes(
+            Encoding.X962, PublicFormat.UncompressedPoint)
+        self.open_reply = APDUResponse(open_reply, open_sw)
+        self.payload = bytes(32)
+        self.reply = None
+        self.apdus = []
+        self.challenges = []
+
+    def connect(self):
+        pass
+
+    def disconnect(self):
+        pass
+
+    def send_apdu(self, apdu):
+        self.apdus.append(apdu)
+        if apdu[1] == 0x10:
+            peer = ec.EllipticCurvePublicKey.from_encoded_point(
+                ec.SECP256K1(), apdu[5:])
+            secret = self.key.exchange(ec.ECDH(), peer)
+            digest = sha512(secret + PAIRING.key + SALT).digest()
+            self.enc_key, self.mac_key = digest[:32], digest[32:]
+            return self.open_reply
+        mac, encrypted = apdu[5:21], apdu[21:]
+        assert mac == cbc_mac(self.mac_key, apdu[:5] + bytes(11) + encrypted)
+        self.challenges.append(cbc_decrypt(self.enc_key, SEED_IV, encrypted))
+        if self.reply is not None:
+            return self.reply
+        return self.respond(mac, self.payload)
+
+    def respond(self, iv, payload, sw=0x9000):
+        encrypted = cbc_encrypt(
+            self.enc_key, iv, payload + sw.to_bytes(2, 'big'))
+        lr = (16 + len(encrypted)) & 0xFF
+        mac = cbc_mac(self.mac_key, bytes([lr]) + bytes(15) + encrypted)
+        return APDUResponse(mac + encrypted, 0x9000)
+
+
+def test_open_sends_open_secure_channel_plain_with_the_pairing_slot():
+    card = HandshakeCard()
+
+    SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    command = card.apdus[0]
+    assert command[:5] == bytes([0x80, 0x10, PAIRING.slot, 0x00, 65])
+    assert len(command) == 70 and command[5] == 0x04
+
+
+def test_open_mutually_authenticates_through_the_new_channel():
+    card = HandshakeCard()
+
+    channel = SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    assert len(card.apdus) == 2
+    assert card.apdus[1][:4] == bytes([0x80, 0x11, 0x00, 0x00])
+    assert len(card.challenges) == 1 and len(card.challenges[0]) == 32
+    assert channel.is_open
+
+
+def test_open_returns_a_channel_in_step_with_the_card():
+    card = HandshakeCard()
+    channel = SecureChannelV1.open(card, PAIRING, card.public_key)
+    reply_mac = card.respond(card.apdus[1][5:21], bytes(32)).data[:16]
+
+    command = channel.wrap(0xCA, 0x00, 0x00, b'next')
+
+    mac, encrypted = command[5:21], command[21:]
+    assert mac == cbc_mac(card.mac_key, command[:5] + bytes(11) + encrypted)
+    assert cbc_decrypt(card.enc_key, reply_mac, encrypted) == b'next'
+
+
+def test_open_sends_a_fresh_challenge_each_time():
+    card = HandshakeCard()
+
+    SecureChannelV1.open(card, PAIRING, card.public_key)
+    SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    assert card.challenges[0] != card.challenges[1]
+    assert card.apdus[0] != card.apdus[2]
+
+
+@pytest.mark.parametrize('length', [0, 47, 49])
+def test_open_rejects_an_open_reply_of_the_wrong_length(length):
+    card = HandshakeCard(open_reply=bytes(length))
+
+    with pytest.raises(InvalidResponseError, match='^OPEN SECURE CHANNEL '
+                       'response is not 48 bytes$'):
+        SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    assert len(card.apdus) == 1
+
+
+def test_open_raises_the_status_word_of_a_refused_open():
+    card = HandshakeCard(open_reply=b'', open_sw=0x6A86)
+
+    with pytest.raises(APDUError) as error:
+        SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    assert error.value.sw == 0x6A86
+    assert len(card.apdus) == 1
+
+
+def test_open_rejects_a_short_mutual_authentication():
+    card = HandshakeCard()
+    card.payload = bytes(31)
+
+    with pytest.raises(InvalidResponseError, match='^Response to MUTUALLY '
+                       'AUTHENTICATE is not 32 bytes$'):
+        SecureChannelV1.open(card, PAIRING, card.public_key)
+
+
+def test_open_rejects_a_mutual_authentication_with_a_bad_mac():
+    card = HandshakeCard()
+    good = card.send_apdu
+
+    def tampered(apdu):
+        response = good(apdu)
+        if apdu[1] == 0x10:
+            return response
+        return APDUResponse(
+            bytes([response.data[0] ^ 1]) + response.data[1:], 0x9000)
+
+    card.send_apdu = tampered
+
+    with pytest.raises(InvalidResponseError, match='failed authentication'):
+        SecureChannelV1.open(card, PAIRING, card.public_key)
+
+
+def test_open_raises_the_status_word_of_a_refused_mutual_authentication():
+    card = HandshakeCard()
+    card.reply = APDUResponse(b'', 0x6982)
+
+    with pytest.raises(APDUError) as error:
+        SecureChannelV1.open(card, PAIRING, card.public_key)
+
+    assert error.value.sw == 0x6982
+    assert len(card.apdus) == 2
