@@ -133,6 +133,7 @@ with card:
     print(f'Key UID: {key_uid.hex()}')
 
     exported_key = card.export_current_key(public_only=True)
+    assert exported_key.public_key is not None
     print(f'Master public key: {exported_key.public_key.hex()}')
     check('Key UID', sha256(exported_key.public_key).digest() == key_uid)
 
@@ -147,6 +148,7 @@ with card:
     signature = card.sign_with_path(digest, path)
     derived_key = card.export_key(
         DerivationOption.DERIVE, public_only=True, keypath=path)
+    assert derived_key.public_key is not None
     verify(derived_key.public_key, signature.signature_der, digest)
     print('Signature verified.')
 
@@ -179,7 +181,7 @@ with card:
 
     print('Loading a key from the mnemonic...')
     seed = Mnemonic.to_seed(MNEMONIC, passphrase='')
-    master_priv_key, _ = bip32_master_key(seed)
+    master_priv_key = bip32_master_key(seed)[0]
     key_uid = card.load_key(
         key_type=LoadKeyType.BIP39_SEED,
         bip39_seed=seed
@@ -199,6 +201,7 @@ with card:
         secret = card.ecdh(uncompressed(peer.public_key()), NIP44_PATH)
         card_key = card.export_key(
             DerivationOption.DERIVE, public_only=True, keypath=NIP44_PATH)
+        assert card_key.public_key is not None
         check('Shared secret', secret == peer.exchange(
             ec.ECDH(),
             ec.EllipticCurvePublicKey.from_encoded_point(
