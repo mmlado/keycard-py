@@ -239,7 +239,7 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 
 On a 3.x card, a Schnorr signature, `export_lee`, `export_bip85` and `ecdh` raise `UnsupportedByAppletError` before anything is sent. Loading a LEE seed and GET CHALLENGE still go to the card, which refuses them with `APDUError` and its status word.
 
-Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `mutually_authenticate`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
+Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 

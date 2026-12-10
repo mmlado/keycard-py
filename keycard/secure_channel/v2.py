@@ -1,4 +1,5 @@
 from hashlib import sha256
+from os import urandom
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -6,8 +7,11 @@ from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .. import constants
-from ..apdu import APDUResponse, command
+from ..apdu import APDUResponse, command, response_data
+from ..crypto.ecdh import ecdh_shared_secret, generate_key_pair
 from ..exceptions import APDUError, InvalidResponseError, InvalidStateError
+from ..parsing.certificate import IdentityCertificate
+from ..transport import CardTransport
 from .base import SecureChannelVersion
 
 PROTOCOL_LABEL = b'sc_v2_ccm'
@@ -16,6 +20,8 @@ TAG_SIZE = 8
 COMMAND_HEADER_LENGTH = 5
 MAX_COMMAND_PLAINTEXT = 247
 SW_SECURE_CHANNEL_FAILURE = 0x6982
+SALT_SIZE = 32
+PUBLIC_KEY_SIZE = 65
 
 
 def transcript_digest(
@@ -65,6 +71,58 @@ class SecureChannelV2:
             info=PROTOCOL_LABEL,
         ).derive(shared_x)
         return cls(okm[:16], okm[16:])
+
+    @classmethod
+    def open(
+        cls,
+        transport: CardTransport,
+        identity_certificate: bytes,
+        ca_public_keys: list[bytes],
+        trusted_identity_keys: list[bytes]
+    ) -> 'SecureChannelV2':
+        """
+        Checks the card's Identity Certificate, then runs the handshake:
+        OPEN SECURE CHANNEL, verified by the card's signature over the
+        transcript.
+
+        Args:
+            transport (CardTransport): The link to the selected card.
+            identity_certificate (bytes): The Identity Certificate the card
+                reported on SELECT.
+            ca_public_keys (list[bytes]): Keycard CA public keys trusted to
+                sign Identity Certificates.
+            trusted_identity_keys (list[bytes]): Card Identity Keys trusted
+                even without a certificate from a trusted CA.
+
+        Returns:
+            SecureChannelV2: An open channel.
+
+        Raises:
+            InvalidResponseError: If the certificate is malformed, the reply
+                is too short or the card's signature does not verify.
+            UntrustedCardError: If the card is not trusted; nothing is sent.
+            APDUError: If the card returns a failure status word.
+            ValueError: If the card's public key is not a valid point.
+        """
+        certificate = IdentityCertificate.parse(identity_certificate)
+        certificate.check_trust(ca_public_keys, trusted_identity_keys)
+
+        salt = urandom(SALT_SIZE)
+        ephemeral_key, client_public_key = generate_key_pair()
+        response = response_data(transport.send_apdu(command(
+            constants.CLA_PROPRIETARY, constants.INS_OPEN_SECURE_CHANNEL,
+            0x00, 0x00, salt + client_public_key)))
+        if len(response) <= PUBLIC_KEY_SIZE:
+            raise InvalidResponseError(
+                'OPEN SECURE CHANNEL response too short')
+        card_public_key = response[:PUBLIC_KEY_SIZE]
+
+        certificate.verify(
+            transcript_digest(salt, client_public_key, card_public_key),
+            response[PUBLIC_KEY_SIZE:]
+        )
+        return cls.from_handshake(
+            salt, ecdh_shared_secret(ephemeral_key, card_public_key))
 
     @property
     def version(self) -> SecureChannelVersion:

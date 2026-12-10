@@ -8,8 +8,6 @@ from ._commands import (
     export_key,
     init,
     load_key,
-    mutually_authenticate,
-    open_secure_channel,
     pair,
     sign,
     storage,
@@ -23,6 +21,7 @@ from .exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
+    NotSelectedError,
     PINBlockedError,
     PUKBlockedError,
     SecureChannelNotOpenError,
@@ -41,6 +40,8 @@ from .pairing import Pairing
 from .transport import CardTransport, Transport
 from .secure_channel import (
     SecureChannel,
+    SecureChannelV1,
+    SecureChannelV2,
     SecureChannelVersion,
     channel_version,
 )
@@ -274,6 +275,7 @@ class KeyCard:
         self._state.selected(info)
         return info
 
+    @requires(Need.SELECTED)
     def init(
         self,
         pin: str,
@@ -299,23 +301,37 @@ class KeyCard:
             alt_pin (str): Optional 6-digit Alternate PIN.
 
         Raises:
-            NotSelectedError: If the card is not selected.
+            NotSelectedError: If the card is not selected, or a Secure
+                Channel V1 card reported no public key.
             TypeError: If the PIN, the PUK or the Alternate PIN is not a
                 string.
             ValueError: If the pairing secret is missing on V1, given on V2,
                 the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
-                12, or a parameter is out of range.
+                12, a parameter is out of range, or the V1 data does not fit
+                one APDU.
+            UntrustedCardError: If a V2 card is not trusted.
+            InvalidResponseError: If a V2 card reported no Identity
+                Certificate, or opening its channel or the INIT reply does
+                not verify.
             APDUError: If the card returns a failure status word.
         '''
-        init.init(
-            self,
+        version = channel_version(self._state.version)
+        data = init.init_data(
+            version,
             pin,
             puk,
             pairing_secret,
             pin_retries=pin_retries,
             puk_retries=puk_retries,
             alt_pin=alt_pin,
+            card_public_key=self._state.card_public_key,
         )
+        if version == SecureChannelVersion.V2:
+            if not self._state.is_secure_channel_open:
+                self.open_secure_channel()
+            self.send_secure_apdu(ins=constants.INS_INIT, data=data)
+        else:
+            self.send_apdu(ins=constants.INS_INIT, data=data)
         self._state.initialized()
 
     @requires(Need.SELECTED)
@@ -368,27 +384,44 @@ class KeyCard:
         A session that was open ends, also when this raises.
 
         Raises:
+            NotSelectedError: If the card is not selected, or a V1 card
+                reported no public key.
+            NotInitializedError: If a V1 card is not initialized.
             InvalidStateError: If a V1 card has no pairing.
             UntrustedCardError: If a V2 card is not trusted.
-            InvalidResponseError: If the handshake does not verify.
+            InvalidResponseError: If a V2 card reported no Identity
+                Certificate, or the handshake does not verify.
+            APDUError: If the card returns a failure status word.
         '''
         try:
-            session = open_secure_channel.open_secure_channel(self)
+            session = self._open_session()
         except BaseException:
             # The card drops the channel it had, also when the handshake fails.
             self._state.channel_open_failed()
             raise
         self._state.channel_opened(session)
 
-    def mutually_authenticate(self) -> None:
-        '''
-        Performs mutual authentication between host and card.
+    def _open_session(self) -> SecureChannel:
+        check(self._state, Need.SELECTED)
+        if channel_version(self._state.version) == SecureChannelVersion.V2:
+            certificate = self._state.identity_certificate
+            if certificate is None:
+                raise InvalidResponseError(
+                    'Card did not report an Identity Certificate')
+            return SecureChannelV2.open(
+                self.transport, certificate, self.ca_public_keys,
+                self.trusted_identity_keys)
 
-        Raises:
-            APDUError: If the authentication fails.
-            InvalidStateError: If the card does not use Secure Channel V1.
-        '''
-        mutually_authenticate.mutually_authenticate(self)
+        check(self._state, Need.INITIALIZED)
+        pairing = self._state.pairing
+        if pairing is None:
+            raise InvalidStateError(
+                'Secure Channel V1 needs a pairing: call pair() or set '
+                'pairing')
+        card_public_key = self._state.card_public_key
+        if not card_public_key:
+            raise NotSelectedError('Card not selected or missing public key')
+        return SecureChannelV1.open(self.transport, pairing, card_public_key)
 
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(

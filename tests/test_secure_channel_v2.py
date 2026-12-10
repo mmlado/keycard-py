@@ -5,13 +5,19 @@ import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 
 from keycard.apdu import APDUResponse
+from keycard.constants import OFFICIAL_CA_PUBLIC_KEY, TEST_CA_PUBLIC_KEY
 from keycard.exceptions import (
     APDUError,
     InvalidResponseError,
     InvalidStateError,
+    UntrustedCardError,
 )
 from keycard.secure_channel import SecureChannelV2, SecureChannelVersion
 from keycard.secure_channel.v2 import transcript_digest
+
+from tests.fakes import FailingOnce
+from tests.identity_helpers import make_card_identity
+from tests.v4_card import V4Card
 
 KEY_H2C = bytes(range(16))
 KEY_C2H = bytes(range(16, 32))
@@ -126,3 +132,122 @@ def test_wrap_rejects_too_long_command():
     channel.wrap(0xE2, 0, 0, bytes(242))
     with pytest.raises(ValueError, match='too long'):
         channel.wrap(0xE2, 0, 0, bytes(243))
+
+
+class Answering:
+    """A transport that gives one reply and keeps what it is sent."""
+
+    def __init__(self, reply):
+        self.reply = reply
+        self.apdus = []
+
+    def connect(self):
+        pass
+
+    def disconnect(self):
+        pass
+
+    def send_apdu(self, apdu):
+        self.apdus.append(apdu)
+        return self.reply
+
+
+def open_over(transport, card, ca_public_keys=(TEST_CA_PUBLIC_KEY,),
+              trusted_identity_keys=()):
+    return SecureChannelV2.open(
+        transport, card.identity.certificate, list(ca_public_keys),
+        list(trusted_identity_keys))
+
+
+def test_open_sends_salt_and_client_key_plain():
+    card = V4Card()
+    transport = FailingOnce(card)
+
+    open_over(transport, card)
+
+    assert len(transport.apdus) == 1
+    command = transport.apdus[0]
+    assert command[:5] == bytes([0x80, 0x10, 0x00, 0x00, 97])
+    assert command[37] == 0x04
+
+
+def test_open_returns_a_channel_the_card_accepts():
+    card = V4Card()
+    transport = FailingOnce(card)
+
+    channel = open_over(transport, card)
+
+    assert channel.is_open
+    reply = transport.send_apdu(channel.wrap(0x84, 0x05, 0x00, b''))
+    assert channel.unwrap(reply) == bytes(5)
+    assert card.inner_apdus == [bytes([0x80, 0x84, 0x05, 0x00, 0x00])]
+
+
+def test_open_sends_a_fresh_salt_and_key_each_time():
+    card = V4Card()
+    transport = FailingOnce(card)
+
+    open_over(transport, card)
+    open_over(transport, card)
+
+    first, second = transport.apdus
+    assert first[5:37] != second[5:37]
+    assert first[37:] != second[37:]
+
+
+def test_open_trusts_an_identity_key_without_a_trusted_ca():
+    card = V4Card(identity=make_card_identity(ca_private_key=12345))
+
+    channel = open_over(
+        card, card, ca_public_keys=[OFFICIAL_CA_PUBLIC_KEY],
+        trusted_identity_keys=[card.identity.certificate[:33]])
+
+    assert channel.is_open
+
+
+def test_open_with_an_untrusted_certificate_sends_nothing():
+    card = V4Card()
+    transport = FailingOnce(card)
+
+    with pytest.raises(UntrustedCardError):
+        open_over(transport, card, ca_public_keys=[OFFICIAL_CA_PUBLIC_KEY])
+
+    assert transport.apdus == []
+
+
+def test_open_with_a_malformed_certificate_sends_nothing():
+    transport = Answering(APDUResponse(b'', 0x9000))
+
+    with pytest.raises(InvalidResponseError, match='98 bytes'):
+        SecureChannelV2.open(
+            transport, bytes(97), [TEST_CA_PUBLIC_KEY], [])
+
+    assert transport.apdus == []
+
+
+@pytest.mark.parametrize('length', [0, 65])
+def test_open_rejects_a_short_reply(length):
+    transport = Answering(APDUResponse(bytes(length), 0x9000))
+
+    with pytest.raises(InvalidResponseError,
+                       match='^OPEN SECURE CHANNEL response too short$'):
+        open_over(transport, V4Card())
+
+    assert len(transport.apdus) == 1
+
+
+def test_open_raises_the_status_word_of_a_refused_open():
+    transport = Answering(APDUResponse(b'', 0x6A80))
+
+    with pytest.raises(APDUError) as error:
+        open_over(transport, V4Card())
+
+    assert error.value.sw == 0x6A80
+
+
+def test_open_rejects_a_reply_signed_over_another_transcript():
+    card = V4Card()
+    card.sign_transcript = False
+
+    with pytest.raises(InvalidResponseError, match='signature is invalid'):
+        open_over(card, card)
