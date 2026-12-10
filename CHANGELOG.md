@@ -52,6 +52,7 @@ Each of these can break code written for 0.6.0.
 - `verify_pin`, `change_pin`, `change_puk` and `unblock_pin` take a PIN or PUK as a string only and raise `TypeError` for bytes, where `verify_pin` raised `AttributeError` and the others accepted it
 - `init` raises `ValueError` before sending, and on 4.x before opening the secure channel, for a PIN that is not 6 ASCII digits, a PUK that is not 12 or an Alternate PIN that is not 6. Before, a wrong split between PIN and PUK was accepted (PIN '12345' with PUK '1234567890123' left the card with the PIN 123451), other PIN and PUK formats were refused by the card with 6A80, and an Alternate PIN of 6 characters that were not all digits was stored by the card. The Alternate PIN message is 'Alternate PIN must be 6 digits', where it was 'alt_pin must be 6 digits', and a PIN, PUK or Alternate PIN given as bytes raises `TypeError`, where it was accepted
 - `get_key_path` returns the key path of the current key as a string in the form the path arguments take, such as `"m/44'/60'/0'/0/0"`, or `"m"` for the master key and when no key is loaded, where it returned a list of ints; a reply that is not a whole number of 4-byte components raises `InvalidResponseError`
+- A key path of more than 10 components raises `ValueError: Too many components in key path`, where the message was 'Too many components in derivation path'
 
 ### Fixed
 

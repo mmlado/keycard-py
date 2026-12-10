@@ -859,7 +859,7 @@ class KeyCard:
                 where it starts: "m/0" at the master key, "../0" at the
                 parent of the current key, "./0" or "0" at the current key.
                 Applet 4.0 and later export from the master key only.
-            make_current: If True, updates the card’s current derivation path
+            make_current: If True, updates the card’s current key path
                 (not on applet 4.0 and later, which keep no current key).
 
         Returns:
@@ -1180,7 +1180,7 @@ class KeyCard:
         Export the LEE keys at a path. Needs applet 4.0 in LEE mode.
 
         Args:
-            path (str): Derivation path from the master key, e.g.
+            path (str): Key path from the master key, e.g.
                 "m/44'/60'". Defaults to the master keys.
 
         Returns:
@@ -1348,9 +1348,9 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def derive_key(self, path: str) -> None:
         """
-        Set the derivation path for subsequent SIGN and EXPORT KEY commands.
-        Applet 4.0 and later keep no current key: there every call names
-        its path.
+        Make the key at the path current for subsequent SIGN and EXPORT
+        KEY commands. Applet 4.0 and later keep no current key: there
+        every call names its path.
 
         Args:
             path (str): BIP-32-style path (e.g., "m/44'/60'/0'/0/0") or

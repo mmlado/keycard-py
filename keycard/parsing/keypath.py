@@ -40,7 +40,7 @@ class KeyPath:
             return
         self.source, components = self._parse_path_string(path)
         if len(components) > self.MAX_COMPONENTS:
-            raise ValueError("Too many components in derivation path")
+            raise ValueError("Too many components in key path")
         if from_master and self.source != DerivationSource.MASTER:
             raise ValueError(f"Path {path!r} must start at m")
         self.data = self._encode_components(components)

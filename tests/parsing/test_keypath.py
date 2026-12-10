@@ -75,7 +75,8 @@ def test_keypath_largest_indexes():
 
 def test_keypath_too_many_components():
     long_path = 'm/' + '/'.join('0' for _ in range(11))
-    with pytest.raises(ValueError, match="Too many components"):
+    with pytest.raises(
+            ValueError, match='^Too many components in key path$'):
         KeyPath(long_path)
 
 
