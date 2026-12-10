@@ -377,14 +377,8 @@ def test_bad_command_mac_is_answered_with_a_plain_6982():
     assert error.value.sw == 0x6985
 
 
-def test_mutually_authenticate_on_an_open_channel_raises_6985():
-    keycard = v3_keycard(V3Card())
-
-    with pytest.raises(APDUError) as error:
-        keycard.mutually_authenticate()
-
-    assert error.value.sw == 0x6985
-    assert keycard.verify_pin(PIN)
+def test_keycard_has_no_mutually_authenticate():
+    assert not hasattr(KeyCard, 'mutually_authenticate')
 
 
 def test_pair_stores_and_returns_pairing():
@@ -885,7 +879,6 @@ def test_secure_channel_version(version, expected):
 
 @pytest.mark.parametrize('method,args', [
     ('unpair', (1,)),
-    ('mutually_authenticate', ()),
 ])
 def test_pairing_operations_reach_only_a_v1_card(card, method, args):
     keycard = card.verified()

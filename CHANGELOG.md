@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Each of these can break code written for 0.6.0.
 
-- `keycard.commands`, `keycard.preconditions` and `CardInterface` are removed; `KeyCard` is the interface to the card. Each command function has a `KeyCard` method of the same name, except `change_secret` (`change_pin`, `change_puk`, `change_pairing_secret`), `get_status` (`status`, `get_key_path`), `sign` (`sign`, `sign_with_path`, `sign_pinless`) and `export_key` (`export_key`, `export_current_key`); the `client_challenge` argument of `mutually_authenticate` has no counterpart
+- `keycard.commands`, `keycard.preconditions` and `CardInterface` are removed; `KeyCard` is the interface to the card. Each command function has a `KeyCard` method of the same name, except `change_secret` (`change_pin`, `change_puk`, `change_pairing_secret`), `get_status` (`status`, `get_key_path`), `sign` (`sign`, `sign_with_path`, `sign_pinless`) and `export_key` (`export_key`, `export_current_key`); `mutually_authenticate` is removed and has no `KeyCard` method
 - `KeyCard` and `IdentApplet` accept any `CardTransport`, and fall back to `Transport()` only when the argument is `None`; an object that is falsy but is a transport is no longer replaced
 - `Transport.send_apdu`, and so `KeyCard.send_raw_apdu`, return the response data as `bytes`, not a list of ints
 - A command with more than 255 bytes of data raises `ValueError` with its length, where it raised `ValueError: bytes must be in range(0, 256)`
@@ -53,6 +53,7 @@ Each of these can break code written for 0.6.0.
 - `init` raises `ValueError` before sending, and on 4.x before opening the secure channel, for a PIN that is not 6 ASCII digits, a PUK that is not 12 or an Alternate PIN that is not 6. Before, a wrong split between PIN and PUK was accepted (PIN '12345' with PUK '1234567890123' left the card with the PIN 123451), other PIN and PUK formats were refused by the card with 6A80, and an Alternate PIN of 6 characters that were not all digits was stored by the card. The Alternate PIN message is 'Alternate PIN must be 6 digits', where it was 'alt_pin must be 6 digits', and a PIN, PUK or Alternate PIN given as bytes raises `TypeError`, where it was accepted
 - `get_key_path` returns the key path of the current key as a string in the form the path arguments take, such as `"m/44'/60'/0'/0/0"`, or `"m"` for the master key and when no key is loaded, where it returned a list of ints; a reply that is not a whole number of 4-byte components raises `InvalidResponseError`
 - A key path of more than 10 components raises `ValueError: Too many components in key path`, where the message was 'Too many components in derivation path'
+- `KeyCard.mutually_authenticate()` is removed: opening a Secure Channel V1 runs the only MUTUALLY AUTHENTICATE the card accepts, and the card refuses a second one with 6985, so the method could not succeed
 
 ### Fixed
 

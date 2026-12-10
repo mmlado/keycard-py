@@ -602,7 +602,6 @@ def v1_only_keycard(state):
     lambda keycard: keycard.pair(bytes(32)),
     lambda keycard: keycard.unpair(0),
     lambda keycard: keycard.set_pinless_path("m/44'"),
-    lambda keycard: keycard.mutually_authenticate(),
     lambda keycard: keycard.change_pairing_secret(bytes(32)),
     lambda keycard: keycard.get_key_path,
     lambda keycard: keycard.sign_pinless(bytes(32)),
@@ -614,7 +613,7 @@ def v1_only_keycard(state):
         DerivationOption.DERIVE_AND_MAKE_CURRENT, True, "m/44'"),
 ], ids=[
     'derive_key', 'pair', 'unpair', 'set_pinless_path',
-    'mutually_authenticate', 'change_pairing_secret', 'get_key_path',
+    'change_pairing_secret', 'get_key_path',
     'sign_pinless', 'sign_with_path-make_current',
     'export_key-make_current', 'export_key-derive_and_make_current',
 ])

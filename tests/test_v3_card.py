@@ -96,6 +96,19 @@ def test_pair_with_a_channel_open_is_refused_under_the_previous_iv():
     assert keycard.verify_pin(PIN)
 
 
+def test_a_second_mutually_authenticate_is_refused():
+    keycard = opened(V3Card())
+    command = keycard.session.wrap(
+        constants.INS_MUTUALLY_AUTHENTICATE, 0, 0, bytes(32))
+
+    response = keycard.send_raw_apdu(command)
+
+    with pytest.raises(APDUError) as error:
+        keycard.session.unwrap(response)
+    assert error.value.sw == 0x6985
+    assert keycard.verify_pin(PIN)
+
+
 def test_factory_reset_answers_in_plain_with_a_channel_open():
     card = V3Card()
     keycard = opened(card)

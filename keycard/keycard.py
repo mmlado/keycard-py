@@ -8,7 +8,6 @@ from ._commands import (
     export_key,
     init,
     load_key,
-    mutually_authenticate,
     open_secure_channel,
     pair,
     sign,
@@ -379,16 +378,6 @@ class KeyCard:
             self._state.channel_open_failed()
             raise
         self._state.channel_opened(session)
-
-    def mutually_authenticate(self) -> None:
-        '''
-        Performs mutual authentication between host and card.
-
-        Raises:
-            APDUError: If the authentication fails.
-            InvalidStateError: If the card does not use Secure Channel V1.
-        '''
-        mutually_authenticate.mutually_authenticate(self)
 
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
