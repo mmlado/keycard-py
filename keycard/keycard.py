@@ -34,7 +34,7 @@ from .parsing.application_info import ApplicationInfo
 from .parsing.application_status import ApplicationStatus
 from .parsing.exported_key import ExportedKey
 from .parsing.identity import parse as parse_identity
-from .parsing.keypath import KeyPath
+from .parsing.keypath import KeyPath, parse as parse_key_path
 from .parsing.lee_keys import LeeKeys
 from .parsing.signature_result import SignatureResult
 from .pairing import Pairing
@@ -506,29 +506,28 @@ class KeyCard:
             self.send_secure_apdu(ins=constants.INS_GET_STATUS, p1=0x00))
 
     @property
-    def get_key_path(self) -> list[int]:
+    def get_key_path(self) -> str:
         '''
-        Returns the current key derivation path from the card. Applet 4.0
-        and later keep no current key, so this raises InvalidStateError
-        there.
+        Returns the key path of the current key, such as
+        ``"m/44'/60'/0'/0/0"``, or ``"m"`` for the master key and when no
+        key is loaded. Applet 4.0 and later keep no current key, so this
+        raises InvalidStateError there.
 
         Returns:
-            list of int: List of 32-bit integers representing the key path.
+            str: The key path from m, in the form the path arguments take.
 
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1,
                 the secure session is not open, or the card is not
                 initialized.
             APDUError: If the card returns a failure status word.
+            InvalidResponseError: If the reply is not a whole number of
+                4-byte components.
         '''
         check(self._state, Need.SECURE_CHANNEL_V1, 'The current key path')
         check(self._state, Need.SECURE_CHANNEL)
-        response = self.send_secure_apdu(
-            ins=constants.INS_GET_STATUS, p1=0x01)
-        return [
-            int.from_bytes(response[i:i+4], 'big')
-            for i in range(0, len(response), 4)
-        ]
+        return parse_key_path(self.send_secure_apdu(
+            ins=constants.INS_GET_STATUS, p1=0x01))
 
     @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
     def unpair(self, index: int) -> None:
