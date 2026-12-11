@@ -263,7 +263,8 @@ class KeyCard:
 
         Raises:
             APDUError: If the card returns a failure status word.
-            InvalidResponseError: If the reply is malformed.
+            InvalidResponseError: If the reply is malformed, or its Secure
+                Channel V1 public key is not a valid point.
         '''
         info = ApplicationInfo.parse(self.send_apdu(
             cla=constants.CLAISO7816,

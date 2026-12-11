@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Optional
 
+from cryptography.hazmat.primitives.asymmetric import ec
+
 from ..exceptions import InvalidResponseError
 from .capabilities import Capabilities
 from .tlv import parse_tlv
@@ -26,6 +28,16 @@ def _widen_short_template(data: bytes) -> bytes:
         return data
     length = [actual] if actual < 0x80 else [0x81, actual]
     return bytes([0xA4, *length]) + bytes(data[header:])
+
+
+def _checked_public_key(key: Optional[bytes]) -> Optional[bytes]:
+    if key:
+        try:
+            ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256K1(), key)
+        except ValueError as e:
+            raise InvalidResponseError(
+                'Secure Channel V1 public key is not a valid point') from e
+    return key
 
 
 @dataclass
@@ -95,7 +107,8 @@ class ApplicationInfo:
             ApplicationInfo: The parsed application information.
 
         Raises:
-            InvalidResponseError: If the response is malformed.
+            InvalidResponseError: If the response is malformed, or its
+                Secure Channel V1 public key is not a valid point.
         """
         if data[0] == 0x80:
             length = data[1]
@@ -106,7 +119,7 @@ class ApplicationInfo:
 
             return ApplicationInfo(
                 capabilities=Capabilities.parse(capabilities),
-                ecc_public_key=bytes(pubkey),
+                ecc_public_key=_checked_public_key(bytes(pubkey)),
                 instance_uid=None,
                 key_uid=None,
                 version_major=0,
@@ -137,7 +150,7 @@ class ApplicationInfo:
                 Capabilities.parse(capability_bytes[0])
                 if capability_bytes else None
             ),
-            ecc_public_key=first(0x80),
+            ecc_public_key=_checked_public_key(first(0x80)),
             instance_uid=first(0x8F),
             key_uid=first(0x8E),
             version_major=version[0],
