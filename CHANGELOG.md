@@ -61,6 +61,7 @@ Each of these can break code written for 0.6.0.
 - A Secure Channel V1 reply whose encrypted data is not a whole number of 16-byte blocks raises `InvalidResponseError` and closes the channel, where `ValueError` escaped from the MAC check and the channel stayed open
 - `SecureChannelV1.wrap` checks the length before it encrypts: more than 223 bytes of data raises `ValueError` with the length and the maximum, as `SecureChannelV2.wrap` does, where it raised `ValueError('bytes must be in range(0, 256)')`
 - `KeyCard.select` and `ApplicationInfo.parse` raise `InvalidResponseError` when the SELECT reply holds a Secure Channel V1 public key that is not a valid secp256k1 point, where the key was kept and `open_secure_channel` and `init` raised `ValueError` when they used it. A reply with no key, or an empty one, is accepted as before
+- `KeyCard.open_secure_channel` on a Secure Channel V2 card, and `SecureChannelV2.open`, raise `InvalidResponseError` when the card's public key in the OPEN SECURE CHANNEL reply is not a valid point, where `ValueError` escaped. The card's signature is still checked first
 
 ### Fixed
 
