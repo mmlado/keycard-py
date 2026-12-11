@@ -251,3 +251,20 @@ def test_open_rejects_a_reply_signed_over_another_transcript():
 
     with pytest.raises(InvalidResponseError, match='signature is invalid'):
         open_over(card, card)
+
+
+def test_open_rejects_a_signed_card_key_that_is_not_a_point():
+    card = V4Card()
+    card.ephemeral_public_key = b'\x04' + bytes(64)
+
+    with pytest.raises(InvalidResponseError, match='not a valid point'):
+        open_over(card, card)
+
+
+def test_open_checks_the_signature_before_the_card_key():
+    card = V4Card()
+    card.sign_transcript = False
+    card.ephemeral_public_key = b'\x04' + bytes(64)
+
+    with pytest.raises(InvalidResponseError, match='signature is invalid'):
+        open_over(card, card)

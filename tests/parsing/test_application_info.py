@@ -3,6 +3,11 @@ from keycard.exceptions import InvalidResponseError
 from keycard.parsing.application_info import ApplicationInfo
 from keycard.parsing.capabilities import Capabilities
 
+VALID_POINT = bytes.fromhex(
+    '0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
+    '483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8')
+NOT_A_POINT = b'\x04' + bytes(64)
+
 
 class DummyCapabilities:
     CREDENTIALS_MANAGEMENT = 1
@@ -18,10 +23,10 @@ def test_parse_simple_pubkey(monkeypatch):
         'keycard.parsing.application_info.Capabilities',
         DummyCapabilities
     )
-    data = bytes([0x80, 0x04, 0x01, 0x02, 0x03, 0x04])
+    data = bytes([0x80, 0x41]) + VALID_POINT
     info = ApplicationInfo.parse(data)
 
-    assert info.ecc_public_key == b'\x01\x02\x03\x04'
+    assert info.ecc_public_key == VALID_POINT
     assert info.capabilities == 3
     assert info.instance_uid is None
     assert info.key_uid is None
@@ -61,7 +66,7 @@ def test_parse_tlv_success(monkeypatch):
             }
         return {
             0x8F: [b'\xAA\xBB'],
-            0x80: [b'\x01\x02'],
+            0x80: [VALID_POINT],
             0x8E: [b'\xCC\xDD'],
             0x8D: [b'\x07'],
             0x02: [b'\x02\x05']
@@ -86,7 +91,7 @@ def test_parse_tlv_success(monkeypatch):
     info = ApplicationInfo.parse(data)
 
     assert info.instance_uid == b'\xAA\xBB'
-    assert info.ecc_public_key == b'\x01\x02'
+    assert info.ecc_public_key == VALID_POINT
     assert info.key_uid == b'\xCC\xDD'
     assert info.capabilities == 7
     assert info.version_major == 2
@@ -168,6 +173,9 @@ SELECT_3_2 = bytes.fromhex(
     'd0746c7bfa6b8cfc7ca3e8b936f0b6582a62de669543254a66160d63a55389aa02b4b6db'
     '89284dfda5eda9abb999355e8aa1b0020203020201098e008d011f'
 )
+KEY_3_2 = bytes.fromhex(
+    '04b0a7f30c7daa9ef25cfd57b290d0746c7bfa6b8cfc7ca3e8b936f0b6582a62de'
+    '669543254a66160d63a55389aa02b4b6db89284dfda5eda9abb999355e8aa1b0')
 # 4.0, initialized, key loaded
 SELECT_4_0 = bytes.fromhex(
     'a48190020204008c01138e2032247859e85d192f8d6e57dc3bc238ace85cb96791e8b9ab'
@@ -206,13 +214,31 @@ def test_parse_3_2_select():
     assert (info.version_major, info.version_minor) == (3, 2)
     assert info.instance_uid == bytes.fromhex(
         'f19d991c5540034e2d8a81f7ca96cadb')
-    assert len(info.ecc_public_key) == 65
+    assert info.ecc_public_key == KEY_3_2
     assert info.free_pairing_slots == 9
     assert info.key_uid == b''
     assert info.status is None
     assert info.identity_certificate is None
     assert info.pin_retries is None
     assert info.is_initialized
+
+
+@pytest.mark.parametrize('answer', [
+    b'\x80\x41' + NOT_A_POINT,
+    b'\x80\x04\x01\x02\x03\x04',
+    SELECT_3_2.replace(KEY_3_2, NOT_A_POINT),
+], ids=['not initialized', 'not initialized, 4 bytes', 'initialized'])
+def test_parse_refuses_a_public_key_that_is_not_a_point(answer):
+    with pytest.raises(InvalidResponseError, match='not a valid point'):
+        ApplicationInfo.parse(answer)
+
+
+def test_parse_accepts_an_empty_public_key_in_the_template():
+    inner = bytes.fromhex('020203028000')
+
+    info = ApplicationInfo.parse(bytes([0xA4, len(inner)]) + inner)
+
+    assert info.ecc_public_key == b''
 
 
 def test_parse_4_0_select():

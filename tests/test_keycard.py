@@ -184,6 +184,18 @@ def test_select_sets_card_pubkey():
     assert result.ecc_public_key == public_key
 
 
+def test_select_refuses_a_card_public_key_that_is_not_a_point():
+    transport = MagicMock()
+    transport.send_apdu.return_value = APDUResponse(
+        b'\x80\x41\x04' + bytes(64), 0x9000)
+    kc = KeyCard(transport)
+
+    with pytest.raises(InvalidResponseError, match='not a valid point'):
+        kc.select()
+    assert not kc.is_selected
+    assert kc.card_public_key is None
+
+
 def test_select_sends_the_keycard_aid():
     transport = FailingOnce(V3Card())
 

@@ -99,10 +99,10 @@ class SecureChannelV2:
 
         Raises:
             InvalidResponseError: If the certificate is malformed, the reply
-                is too short or the card's signature does not verify.
+                is too short, the card's signature does not verify or the
+                card's public key is not a valid point.
             UntrustedCardError: If the card is not trusted; nothing is sent.
             APDUError: If the card returns a failure status word.
-            ValueError: If the card's public key is not a valid point.
         """
         certificate = IdentityCertificate.parse(identity_certificate)
         certificate.check_trust(ca_public_keys, trusted_identity_keys)
@@ -121,8 +121,12 @@ class SecureChannelV2:
             transcript_digest(salt, client_public_key, card_public_key),
             response[PUBLIC_KEY_SIZE:]
         )
-        return cls.from_handshake(
-            salt, ecdh_shared_secret(ephemeral_key, card_public_key))
+        try:
+            shared_x = ecdh_shared_secret(ephemeral_key, card_public_key)
+        except ValueError as e:
+            raise InvalidResponseError(
+                "Card's ephemeral public key is not a valid point") from e
+        return cls.from_handshake(salt, shared_x)
 
     @property
     def version(self) -> SecureChannelVersion:

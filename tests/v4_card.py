@@ -37,6 +37,7 @@ class V4Card:
         self.replies: dict[int, tuple[bytes, int]] = {}
         self.data: dict[int, bytes] = {}
         self.sign_transcript = True
+        self.ephemeral_public_key: Optional[bytes] = None
 
     def connect(self) -> None:
         pass
@@ -73,8 +74,9 @@ class V4Card:
     def _open(self, data: bytes) -> APDUResponse:
         salt, client_public_key = data[:32], data[32:97]
         ephemeral = ec.generate_private_key(ec.SECP256K1())
-        card_public_key = ephemeral.public_key().public_bytes(
-            Encoding.X962, PublicFormat.UncompressedPoint)
+        card_public_key = self.ephemeral_public_key or (
+            ephemeral.public_key().public_bytes(
+                Encoding.X962, PublicFormat.UncompressedPoint))
         peer = ec.EllipticCurvePublicKey.from_encoded_point(
             ec.SECP256K1(), client_public_key)
         okm = HKDF(

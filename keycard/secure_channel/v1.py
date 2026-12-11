@@ -15,6 +15,7 @@ from .base import SecureChannelVersion
 BLOCK_SIZE = 16
 SALT_SIZE = 32
 CHALLENGE_SIZE = 32
+MAX_COMMAND_DATA = (255 - BLOCK_SIZE) // BLOCK_SIZE * BLOCK_SIZE - 1
 STATUS_WORD_PADDING = b'\x80' + bytes(BLOCK_SIZE - 3)
 
 
@@ -202,10 +203,16 @@ class SecureChannelV1:
 
         Raises:
             InvalidStateError: If the channel is closed.
-            ValueError: If the protected command is longer than 255 bytes.
+            ValueError: If the data is longer than 223 bytes; the channel
+                stays as it was.
         """
         if not self._open:
             raise InvalidStateError('Secure channel is closed')
+
+        if len(data) > MAX_COMMAND_DATA:
+            raise ValueError(
+                f'Command too long for Secure Channel V1: {len(data)} '
+                f'bytes, maximum {MAX_COMMAND_DATA}')
 
         cla = constants.CLA_PROPRIETARY
         encrypted = cbc_encrypt(self._enc_key, self._iv, data)

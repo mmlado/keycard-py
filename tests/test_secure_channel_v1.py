@@ -256,6 +256,28 @@ def test_wrap_chains_the_iv_from_the_last_response():
     assert _card_reads(command, response.data[:16]) == b'next'
 
 
+def test_wrap_takes_223_bytes():
+    session = _open()
+
+    apdu = session.wrap(0xD0, 0x00, 0x00, bytes(223))
+
+    assert apdu[4] == 240
+    assert _card_reads(apdu, SEED_IV) == bytes(223)
+
+
+def test_wrap_refuses_more_than_223_bytes_and_keeps_the_channel():
+    session = _open()
+    command = session.wrap(0xCA, 0x00, 0x00, b'')
+
+    with pytest.raises(
+            ValueError, match='Secure Channel V1: 224 bytes, maximum 223'):
+        session.wrap(0xD0, 0x00, 0x00, bytes(224))
+
+    assert session.is_open
+    response = _card_response(_command_mac(command), b'result')
+    assert session.unwrap(response) == b'result'
+
+
 def test_unwrap_returns_data():
     session = _open()
     command = session.wrap(0xCA, 0x00, 0x00, b'')
