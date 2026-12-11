@@ -59,6 +59,7 @@ Each of these can break code written for 0.6.0.
 - `SecureChannelV1.wrap` and `unwrap` on a closed channel raise `InvalidStateError('Secure channel is closed')`, as `SecureChannelV2.wrap` does, where they raised `ValueError('Secure channel not authenticated')`; `unwrap` still raises `APDUError` first for a failure status word
 - A Secure Channel V1 reply whose MAC verifies but whose decrypted data has no valid padding, as when the IVs are out of step, raises `InvalidResponseError` and closes the channel, where `ValueError('Invalid ISO7816 padding')` escaped and the channel stayed open. The padding is checked as ISO/IEC 9797-1 method 2, as the applet checks it: `keycard.secure_channel.v1.cbc_decrypt` raises `ValueError` when anything but zeros follows the last 0x80, or a block or more of zeros does, where it dropped whatever followed the last 0x80
 - A Secure Channel V1 reply whose encrypted data is not a whole number of 16-byte blocks raises `InvalidResponseError` and closes the channel, where `ValueError` escaped from the MAC check and the channel stayed open
+- `SecureChannelV1.wrap` checks the length before it encrypts: more than 223 bytes of data raises `ValueError` with the length and the maximum, as `SecureChannelV2.wrap` does, where it raised `ValueError('bytes must be in range(0, 256)')`
 
 ### Fixed
 
