@@ -385,12 +385,8 @@ class KeyCard:
         challenge = challenge or os.urandom(32)
 
         # With a channel open the applet reads IDENTIFY CARD as secured.
-        if self._state.is_secure_channel_open:
-            response = self.send_secure_apdu(
-                ins=constants.INS_IDENT, data=challenge)
-        else:
-            check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
-            response = self.send_apdu(ins=constants.INS_IDENT, data=challenge)
+        response = self._send_secure_or_plain(
+            ins=constants.INS_IDENT, data=challenge)
 
         return parse_identity(challenge, response)
 
@@ -838,16 +834,14 @@ class KeyCard:
         if not 1 <= length <= 0xFF:
             raise ValueError('length must be between 1 and 255')
 
-        if self._state.is_secure_channel_open:
-            response = self.send_secure_apdu(
-                ins=constants.INS_GET_CHALLENGE, p1=length)
         # Only when closed: applet 4.0 answers in the channel also before INIT.
-        elif channel_version(self._state.version) == SecureChannelVersion.V2:
+        if (
+            not self._state.is_secure_channel_open
+            and channel_version(self._state.version) == SecureChannelVersion.V2
+        ):
             check(self._state, Need.SECURE_CHANNEL)
-        else:
-            check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
-            response = self.send_apdu(
-                ins=constants.INS_GET_CHALLENGE, p1=length)
+        response = self._send_secure_or_plain(
+            ins=constants.INS_GET_CHALLENGE, p1=length)
 
         if len(response) != length:
             raise InvalidResponseError(
@@ -908,15 +902,8 @@ class KeyCard:
     def _get_data(self, slot: constants.StorageSlot, p2: int) -> bytes:
         if self._state.is_secure_channel_open:
             check(self._state, Need.INITIALIZED)
-            return self.send_secure_apdu(
-                ins=constants.INS_GET_DATA, p1=slot, p2=p2)
-        check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
-        return self.send_apdu(
-            cla=constants.CLA_PROPRIETARY,
-            ins=constants.INS_GET_DATA,
-            p1=slot,
-            p2=p2
-        )
+        return self._send_secure_or_plain(
+            ins=constants.INS_GET_DATA, p1=slot, p2=p2)
 
     def export_key(
         self,
@@ -1193,21 +1180,8 @@ class KeyCard:
         check(self._state, Need.INITIALIZED)
 
         p1, data = sign.request(digest, option, path, tweak, version)
-        if pinless and not self._state.is_secure_channel_open:
-            response = self.send_apdu(
-                cla=constants.CLA_PROPRIETARY,
-                ins=constants.INS_SIGN,
-                p1=p1,
-                p2=algorithm,
-                data=data
-            )
-        else:
-            response = self.send_secure_apdu(
-                ins=constants.INS_SIGN,
-                p1=p1,
-                p2=algorithm,
-                data=data
-            )
+        response = self._send_secure_or_plain(
+            ins=constants.INS_SIGN, p1=p1, p2=algorithm, data=data)
         return SignatureResult.parse(response, digest, algorithm)
 
     @requires(Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
@@ -1495,3 +1469,24 @@ class KeyCard:
             session.close()
             raise
         return session.unwrap(response)
+
+    def _send_secure_or_plain(
+        self,
+        ins: int,
+        p1: int = 0x00,
+        p2: int = 0x00,
+        data: bytes = b''
+    ) -> bytes:
+        '''
+        Sends a command through the secure channel when one is open, and
+        plain otherwise.
+
+        Raises:
+            InvalidStateError: If the secure channel is lost.
+            APDUError: If the card returns a failure status word.
+            InvalidResponseError: If a secured reply does not verify.
+        '''
+        if self._state.is_secure_channel_open:
+            return self.send_secure_apdu(ins=ins, p1=p1, p2=p2, data=data)
+        check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
+        return self.send_apdu(ins=ins, p1=p1, p2=p2, data=data)
