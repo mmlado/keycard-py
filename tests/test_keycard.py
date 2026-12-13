@@ -289,8 +289,8 @@ def test_init_checks_the_credentials_before_sending(
 @pytest.mark.parametrize('fake,arguments,error,message', [
     (V3Card, {}, ValueError,
      '^Secure Channel V1 cards need a pairing secret$'),
-    (V3Card, {'pairing_secret': b'x' * 160}, ValueError,
-     '^Data too long for single APDU$'),
+    (V3Card, {'pairing_secret': b'x' * 33}, ValueError,
+     '^Pairing secret must be 32 bytes$'),
     (V3Card, {'pairing_secret': PAIRING_SECRET, 'pin_retries': 11},
      ValueError, '^pin_retries must be between 2 and 10$'),
     (V4Card, {'pairing_secret': PAIRING_SECRET}, ValueError,
@@ -299,7 +299,7 @@ def test_init_checks_the_credentials_before_sending(
      '^pin_retries must be between 2 and 6$'),
     (V4Card, {'puk_retries': 13}, ValueError,
      '^puk_retries must be between 3 and 12$'),
-], ids=['v1_no_secret', 'v1_too_long', 'v1_pin_retries', 'v2_secret',
+], ids=['v1_no_secret', 'v1_secret_length', 'v1_pin_retries', 'v2_secret',
         'v2_pin_retries', 'v2_puk_retries'])
 def test_init_checks_its_arguments_before_sending(
         fake, arguments, error, message):
@@ -348,12 +348,17 @@ def test_init_on_v1_sends_init_plain():
 
 
 def test_init_on_v1_refused_raises_the_status_word():
-    transport, keycard, _ = selected_uninitialized_keycard(V3Card())
+    card = V3Card()
+    _, keycard, _ = selected_uninitialized_keycard(card)
+    # The card refuses INIT once another client has initialized it.
+    other = KeyCard(card)
+    other.select()
+    other.init(PIN, PUK, PAIRING_SECRET)
 
     with pytest.raises(APDUError) as error:
-        keycard.init(PIN, PUK, b'x' * 10)
+        keycard.init(PIN, PUK, PAIRING_SECRET)
 
-    assert error.value.sw == 0x6A80
+    assert error.value.sw == 0x6D00
     assert not keycard.is_initialized
 
 

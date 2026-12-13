@@ -313,7 +313,8 @@ class KeyCard:
         Args:
             pin (str): The 6-digit PIN.
             puk (str): The 12-digit PUK.
-            pairing_secret: The pairing secret (Secure Channel V1 only).
+            pairing_secret (str | bytes): The pairing secret, Secure Channel
+                V1 only: 32 bytes, or a passphrase converted to them.
             pin_retries (int): PIN attempts, 2 to 10 on Secure Channel V1
                 and 2 to 6 on V2 (default 3).
             puk_retries (int): PUK attempts, 3 to 12 (default 5).
@@ -325,9 +326,9 @@ class KeyCard:
             TypeError: If the PIN, the PUK or the Alternate PIN is not a
                 string.
             ValueError: If the pairing secret is missing on V1, given on V2,
-                the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
-                12, a parameter is out of range, or the V1 data does not fit
-                one APDU.
+                or bytes but not 32 of them, the PIN or Alternate PIN is not
+                6 ASCII digits, the PUK not 12, or a parameter is out of
+                range.
             UntrustedCardError: If a V2 card is not trusted.
             InvalidResponseError: If a V2 card reported no Identity
                 Certificate, or opening its channel or the INIT reply does
@@ -459,14 +460,14 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
         self,
-        shared_secret: str | bytes,
+        pairing_secret: str | bytes,
         pairing_mode: PairingMode = PairingMode.ANY
     ) -> Pairing:
         '''
         Pairs with the card using the pairing secret.
 
         Args:
-            shared_secret (str | bytes): The pairing secret: 32 bytes, or a
+            pairing_secret (str | bytes): The pairing secret: 32 bytes, or a
                 passphrase converted to them.
             pairing_mode (PairingMode): The slot to pair into: PERSISTENT
                 needs a free persistent slot, EPHEMERAL takes the ephemeral
@@ -482,12 +483,12 @@ class KeyCard:
             InvalidStateError: If the card does not use Secure Channel V1, is
                 not initialized, or may hold a secure channel, open or lost;
                 select the applet again first.
-            ValueError: If the shared secret is bytes but not 32 of them.
+            ValueError: If the pairing secret is bytes but not 32 of them.
             APDUError: If the card returns a non-success status word.
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        secret = pair.secret(shared_secret)
+        secret = credentials.pairing_secret(pairing_secret)
 
         # The card refuses PAIR while it holds a channel.
         if (

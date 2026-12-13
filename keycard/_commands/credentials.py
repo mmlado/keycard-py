@@ -29,6 +29,7 @@ def wrong_secret(
 
 PIN_LENGTH = 6
 PUK_LENGTH = 12
+PAIRING_SECRET_LENGTH = 32
 
 
 def pin(value: object, name: str = 'PIN') -> bytes:
@@ -58,6 +59,25 @@ def puk(value: object) -> bytes:
         ValueError: If the PUK is not 12 ASCII digits.
     '''
     return _digits(value, PUK_LENGTH, 'PUK')
+
+
+def pairing_secret(value: str | bytes) -> bytes:
+    '''
+    Returns a pairing secret as the 32 bytes the card takes.
+
+    Args:
+        value: The pairing secret: 32 bytes, or a passphrase converted to
+            them.
+
+    Raises:
+        ValueError: If the pairing secret is bytes but not 32 of them.
+    '''
+    if isinstance(value, str):
+        return generate_pairing_token(value)
+    if len(value) != PAIRING_SECRET_LENGTH:
+        raise ValueError(
+            f'Pairing secret must be {PAIRING_SECRET_LENGTH} bytes')
+    return value
 
 
 def _digits(value: object, length: int, name: str) -> bytes:
@@ -93,7 +113,7 @@ def new_secret(pin_type: constants.PinType, value: str | bytes) -> bytes:
     Args:
         pin_type: The secret to change: USER, PUK or PAIRING.
         value: The new secret; a PIN or PUK is a string, and a pairing
-            passphrase is converted to the 32-byte pairing secret.
+            secret is 32 bytes or a passphrase converted to them.
 
     Raises:
         TypeError: If a PIN or PUK is not a string.
@@ -104,8 +124,4 @@ def new_secret(pin_type: constants.PinType, value: str | bytes) -> bytes:
         return pin(value)
     if pin_type == constants.PinType.PUK:
         return puk(value)
-    if isinstance(value, str):
-        return generate_pairing_token(value)
-    if len(value) != 32:
-        raise ValueError('Pairing secret must be 32 bytes.')
-    return value
+    return pairing_secret(value)

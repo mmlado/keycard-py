@@ -1,7 +1,6 @@
 from typing import Optional
 
 from . import credentials
-from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import NotSelectedError
 from ..secure_channel import SecureChannelVersion
 from ..secure_channel.v1 import one_shot_encrypt
@@ -12,7 +11,6 @@ PIN_RETRIES_RANGE = range(2, 11)
 # Applet 4.x takes up to 10 and then fails with 6F00 on more than 6.
 PIN_RETRIES_RANGE_V2 = range(2, 7)
 PUK_RETRIES_RANGE = range(3, 13)
-MAX_DATA_SIZE = 255
 
 
 def init_data(
@@ -52,9 +50,9 @@ def init_data(
         NotSelectedError: If a Secure Channel V1 card reported no public
             key.
         TypeError: If the PIN, the PUK or the Alternate PIN is not a string.
-        ValueError: If the pairing secret is missing on V1, given on V2, the
-            PIN or Alternate PIN is not 6 ASCII digits, the PUK not 12, a
-            parameter is out of range, or the V1 data does not fit one APDU.
+        ValueError: If the pairing secret is missing on V1, given on V2, or
+            bytes but not 32 of them, the PIN or Alternate PIN is not 6
+            ASCII digits, the PUK not 12, or a parameter is out of range.
     '''
     if version == SecureChannelVersion.V2:
         if pairing_secret is not None:
@@ -66,18 +64,13 @@ def init_data(
 
     if pairing_secret is None:
         raise ValueError('Secure Channel V1 cards need a pairing secret')
-    if not isinstance(pairing_secret, bytes):
-        pairing_secret = generate_pairing_token(pairing_secret)
     plaintext = _credentials(
-        pin, puk, pairing_secret, pin_retries, puk_retries, alt_pin,
-        PIN_RETRIES_RANGE)
+        pin, puk, credentials.pairing_secret(pairing_secret), pin_retries,
+        puk_retries, alt_pin, PIN_RETRIES_RANGE)
 
     if card_public_key is None:
         raise NotSelectedError('Card not selected or missing public key')
-    data = one_shot_encrypt(card_public_key, plaintext)
-    if len(data) > MAX_DATA_SIZE:
-        raise ValueError('Data too long for single APDU')
-    return data
+    return one_shot_encrypt(card_public_key, plaintext)
 
 
 def _credentials(
