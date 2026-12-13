@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from keycard import constants
+from keycard.apdu import APDUResponse
 from keycard.constants import DerivationOption, LoadKeyType
 from keycard.exceptions import (
     APDUError,
@@ -298,6 +299,39 @@ def test_card_error_comes_back_as_apdu_error():
 
     assert excinfo.value.sw == 0x6D00
     assert keycard.is_secure_channel_open
+
+
+class TamperingOnce(FailingOnce):
+    """Flips a bit of the next command's tag."""
+
+    tamper = False
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        if self.tamper:
+            self.tamper = False
+            apdu = apdu[:-1] + bytes([apdu[-1] ^ 1])
+        return super().send_apdu(apdu)
+
+
+def test_a_command_with_a_bad_tag_closes_the_channel_on_both_sides():
+    card = V4Card()
+    transport = TamperingOnce(card)
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    assert keycard.verify_pin(PIN)
+    transport.tamper = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.status
+
+    assert type(excinfo.value) is APDUError
+    assert excinfo.value.sw == 0x6982
+    assert card.channel is None
+    assert not keycard.is_secure_channel_open
+    assert keycard.state.is_secure_channel_lost
+    assert keycard.is_pin_verified
+    keycard.open_secure_channel()
+    assert keycard.status.pin_retry_count == 3
 
 
 def test_open_secure_channel_after_transport_error():

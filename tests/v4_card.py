@@ -1,6 +1,8 @@
+import contextlib
 from hashlib import sha256
 from typing import Optional
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
@@ -17,6 +19,7 @@ from tests.fakes import tlv
 from tests.identity_helpers import CardIdentity, make_card_identity
 
 LABEL = b'sc_v2_ccm'
+TAG_SIZE = 8
 MASTER_PUBLIC_KEY = b'\x04' + bytes(range(64))
 
 
@@ -82,7 +85,8 @@ class V4Card:
         okm = HKDF(
             algorithm=hashes.SHA256(), length=32, salt=salt, info=LABEL
         ).derive(ephemeral.exchange(ec.ECDH(), peer))
-        self.channel = (AESCCM(okm[:16], 8), AESCCM(okm[16:], 8))
+        self.channel = (
+            AESCCM(okm[:16], TAG_SIZE), AESCCM(okm[16:], TAG_SIZE))
         self.counter = 0
 
         transcript = LABEL + salt + client_public_key + card_public_key
@@ -96,7 +100,13 @@ class V4Card:
         assert self.channel is not None
         h2c, c2h = self.channel
         nonce = self.counter.to_bytes(13, 'big')
-        inner = h2c.decrypt(nonce, data, None)
+        inner: Optional[bytes] = None
+        if len(data) >= 5 + TAG_SIZE:
+            with contextlib.suppress(InvalidTag):
+                inner = h2c.decrypt(nonce, data, None)
+        if inner is None:
+            self.channel = None
+            return APDUResponse(b'', 0x6982)
         self.inner_apdus.append(inner)
         payload, sw = self._handle(inner)
         response = c2h.encrypt(nonce, payload + sw.to_bytes(2, 'big'), None)
