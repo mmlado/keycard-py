@@ -941,8 +941,9 @@ class KeyCard:
                 (not on applet 4.0 and later, which keep no current key).
 
         Returns:
-            ExportedKey: An object containing the public key, and optionally
-                the private key and chain code.
+            ExportedKey: With public_only the public key, otherwise the
+                private key: the card sends no public key with a private
+                one.
 
         Raises:
             InvalidStateError: If a key is to be made current on a card that
@@ -953,8 +954,10 @@ class KeyCard:
                 master key on applet 4.0 and later.
             TypeError: If the keypath is not a string.
             APDUError: If the card returns a failure status word.
-            InvalidResponseError: If the reply is malformed or has no 0xA1
-                keypair template.
+            InvalidResponseError: If the reply is malformed, has no 0xA1
+                keypair template, lacks the key it returns, or holds a
+                public key that is not 65 bytes or a private key or chain
+                code that is not 32.
         """
         if (
             make_current
@@ -982,15 +985,18 @@ class KeyCard:
             public_only (bool): If True, only the public key will be returned.
 
         Returns:
-            ExportedKey: An object containing the public key, and optionally
-                the private key and chain code.
+            ExportedKey: With public_only the public key, otherwise the
+                private key: the card sends no public key with a private
+                one.
 
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
                 verified, or the card is not initialized.
             APDUError: If the card returns a failure status word.
-            InvalidResponseError: If the reply is malformed or has no 0xA1
-                keypair template.
+            InvalidResponseError: If the reply is malformed, has no 0xA1
+                keypair template, lacks the key it returns, or holds a
+                public key that is not 65 bytes or a private key or chain
+                code that is not 32.
         """
         return self.export_key(
             derivation_option=constants.DerivationOption.CURRENT,
@@ -1012,7 +1018,8 @@ class KeyCard:
                 one component.
 
         Returns:
-            ExportedKey: The public key and the chain code.
+            ExportedKey: The public key and the chain code, without the
+                private key.
 
         Raises:
             InvalidStateError: If no secure channel is open, the PIN is not
@@ -1024,8 +1031,10 @@ class KeyCard:
             TypeError: If the keypath is not a string.
             APDUError: If the card refuses the path, as it does for five or
                 more components under m/43'/60'/1581'.
-            InvalidResponseError: If the reply is malformed or has no 0xA1
-                keypair template.
+            InvalidResponseError: If the reply is malformed, has no 0xA1
+                keypair template, lacks the public key or the chain code,
+                or holds a public key that is not 65 bytes or a private key
+                or chain code that is not 32.
         """
         return self._export(
             DerivationOption.DERIVE,
@@ -1054,7 +1063,7 @@ class KeyCard:
             p2=export_option,
             data=data
         )
-        return ExportedKey.parse(response)
+        return ExportedKey.parse(response, export_option)
 
     def sign(
         self,

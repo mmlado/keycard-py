@@ -1353,6 +1353,7 @@ def signature(digest):
 DIGEST = bytes(32)
 SIGNATURE = signature(DIGEST)
 EXPORTED_KEY = tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY))
+EXPORTED_PRIVATE_KEY = tlv(0xA1, tlv(0x81, SEED))
 
 
 @pytest.mark.parametrize('call,ins,reply', [
@@ -1688,9 +1689,13 @@ PATH_DATA = bytes.fromhex('8000002c8000003c800000000000000000000000')
 def test_export_key_sends_the_options(call, p1, p2, data):
     card = V3Card()
     kc = verified_v3_keycard(card)
-    card.replies[constants.INS_EXPORT_KEY] = (EXPORTED_KEY, 0x9000)
+    if p2 == constants.KeyExportOption.PUBLIC_ONLY:
+        reply, key = EXPORTED_KEY, ExportedKey(public_key=CARD_PUBLIC_KEY)
+    else:
+        reply, key = EXPORTED_PRIVATE_KEY, ExportedKey(private_key=SEED)
+    card.replies[constants.INS_EXPORT_KEY] = (reply, 0x9000)
 
-    assert call(kc) == ExportedKey(public_key=CARD_PUBLIC_KEY)
+    assert call(kc) == key
 
     assert card.inner_apdus[-1] == (
         bytes([0x80, 0xC2, p1, p2, len(data)]) + data)
@@ -1720,6 +1725,33 @@ def test_export_extended_public_key_sends_p2_2():
     assert key == ExportedKey(
         public_key=CARD_PUBLIC_KEY, chain_code=chain_code)
     assert key.is_extended
+
+
+@pytest.mark.parametrize('call,reply,match', [
+    (
+        lambda kc: kc.export_key(
+            constants.DerivationOption.DERIVE, True, "m/44'"),
+        EXPORTED_PRIVATE_KEY, 'No tag 0x80',
+    ),
+    (lambda kc: kc.export_current_key(), EXPORTED_KEY, 'No tag 0x81'),
+    (
+        lambda kc: kc.export_extended_public_key("m/44'"),
+        EXPORTED_KEY, 'No tag 0x82',
+    ),
+    (
+        lambda kc: kc.export_current_key(public_only=True),
+        tlv(0xA1, tlv(0x80, CARD_PUBLIC_KEY[:33])), 'is 33 bytes, not 65',
+    ),
+], ids=[
+    'public', 'private', 'extended', 'short_public_key',
+])
+def test_export_reply_without_what_the_export_guarantees_raises(
+        card, call, reply, match):
+    keycard = card.verified()
+    card.fake.replies[constants.INS_EXPORT_KEY] = (reply, 0x9000)
+
+    with pytest.raises(InvalidResponseError, match=match):
+        call(keycard)
 
 
 @pytest.mark.parametrize('call', [
