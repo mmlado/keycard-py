@@ -869,6 +869,9 @@ class KeyCard:
         NDEF data is the complete NDEF file, starting with its 2-byte length.
         From applet 4.0 it is read in segments until the whole file is
         received; earlier applets return at most the first 223 bytes.
+        Through the secure channel applet 3.2 can fail with 6F00 on a file
+        of more than 221 bytes, when the card's APDU buffer is under 262
+        bytes; without a channel it answers.
 
         Args:
             slot (StorageSlot | int): Where to retrieve the data (PUBLIC, NDEF,
