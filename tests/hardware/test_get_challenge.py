@@ -37,11 +37,11 @@ def test_get_challenge_after_reset(reset_keycard):
         assert len(keycard.get_challenge(16)) == 16
         return
 
-    # Release 3.x applets lack the command; development builds answer with
-    # or without a secure channel.
+    # Uninitialized release 3.x answers 6D00; development builds answer.
     try:
         plain = keycard.get_challenge(16)
-    except APDUError:
+    except APDUError as error:
+        assert error.sw == 0x6D00
         return
     assert len(plain) == 16
 
