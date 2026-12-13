@@ -45,6 +45,10 @@ _Avoid_: new channel, CCM channel
 **Pairing**:
 A long-lived shared secret between one client and one 3.x card, stored in one of the card's pairing slots; a factory reset drops every one. Does not exist on 4.x.
 
+**Lost Secure Channel**:
+A secure channel the card may still hold open while the client has no session for it, as after a transport error. It ends when the applet is selected again, a channel opens, the card refuses an open, the card loses power, or the card is factory reset.
+_Avoid_: dropped channel, stale session
+
 ### Credentials
 
 **Alternate PIN**:

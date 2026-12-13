@@ -1,4 +1,6 @@
 import contextlib
+from typing import Optional
+
 import pytest
 from unittest.mock import MagicMock
 
@@ -427,6 +429,7 @@ def test_open_secure_channel_refused_sends_nothing_and_ends_the_session(
         keycard.open_secure_channel()
 
     assert keycard.session is None
+    assert keycard.state.is_secure_channel_lost
     assert keycard.transport.calls == []
 
 
@@ -599,6 +602,172 @@ def test_unpair_needs_an_open_channel_before_sending(how):
 
     assert transport.sent == sent
     assert kc.pairing == pairing
+
+
+LOST = (
+    '^Secure channel lost: select the applet or open the secure channel '
+    'again first$')
+PLAIN_CALLS = [
+    lambda kc: kc.get_data(),
+    lambda kc: kc.get_challenge(32),
+    lambda kc: kc.sign_pinless(DIGEST),
+    lambda kc: kc.ident(CHALLENGE),
+]
+PLAIN_IDS = ['get_data', 'get_challenge', 'sign_pinless', 'ident']
+
+
+def plain_card():
+    """A V3Card answering the commands sent plain without a channel."""
+    card = card_with_identity()
+    card.replies[constants.INS_GET_DATA] = (b'data', 0x9000)
+    card.replies[constants.INS_GET_CHALLENGE] = (bytes(32), 0x9000)
+    card.replies[constants.INS_SIGN] = (SIGNATURE, 0x9000)
+    return card
+
+
+class SpoilingOnce(FailingOnce):
+    """Loses or tampers with the reply to the next command of an INS."""
+
+    ins: Optional[int] = None
+    lose = True
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        response = super().send_apdu(apdu)
+        if apdu[1] != self.ins:
+            return response
+        self.ins = None
+        if self.lose:
+            raise ConnectionError('reply lost')
+        return APDUResponse(
+            bytes([response.data[0] ^ 1]) + response.data[1:],
+            response.status_word)
+
+
+def lose_the_channel_opening(transport, keycard, lose):
+    keycard.select()
+    transport.ins = constants.INS_MUTUALLY_AUTHENTICATE
+    transport.lose = lose
+    with pytest.raises((ConnectionError, InvalidResponseError)):
+        keycard.open_secure_channel()
+
+
+@pytest.mark.parametrize('how', ['failing', 'tampered'])
+@pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
+def test_plain_command_refuses_a_lost_channel_without_sending(call, how):
+    transport = TamperingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    assert kc.state.is_secure_channel_lost
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match=LOST) as error:
+        call(kc)
+
+    assert type(error.value) is InvalidStateError
+    assert transport.sent == sent
+
+
+@pytest.mark.parametrize('lose', [True, False], ids=['lost', 'tampered'])
+@pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
+def test_open_failing_after_the_card_opened_loses_the_channel(call, lose):
+    transport = SpoilingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    lose_the_channel_opening(transport, kc, lose)
+    assert kc.state.is_secure_channel_lost
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match=LOST):
+        call(kc)
+
+    assert transport.sent == sent
+
+
+def test_open_losing_its_first_reply_loses_the_channel():
+    transport = SpoilingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    kc.select()
+    transport.ins = constants.INS_OPEN_SECURE_CHANNEL
+
+    with pytest.raises(ConnectionError):
+        kc.open_secure_channel()
+
+    assert kc.state.is_secure_channel_lost
+
+
+@pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
+def test_select_ends_a_lost_channel(call):
+    card = plain_card()
+    transport = TamperingOnce(card)
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'failing')
+    before = len(card.inner_apdus)
+
+    kc.select()
+    call(kc)
+
+    assert not kc.state.is_secure_channel_lost
+    assert len(card.inner_apdus) == before
+
+
+@pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
+def test_opening_the_channel_again_ends_a_lost_channel(call):
+    card = plain_card()
+    transport = TamperingOnce(card)
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, 'tampered')
+
+    kc.open_secure_channel()
+    before = len(card.inner_apdus)
+    call(kc)
+
+    assert not kc.state.is_secure_channel_lost
+    assert len(card.inner_apdus) == before + 1
+
+
+@pytest.mark.parametrize('lose', [True, False], ids=['lost', 'tampered'])
+def test_pair_after_a_failed_open_needs_a_select(lose):
+    transport = SpoilingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    pairing = kc.pairing
+    lose_the_channel_opening(transport, kc, lose)
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match='close'):
+        kc.pair(PAIRING_SECRET)
+
+    assert transport.sent == sent
+    kc.select()
+    assert kc.pair(PAIRING_SECRET).slot == (pairing.slot + 1)
+
+
+def test_open_the_card_refuses_loses_no_channel():
+    transport = FailingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    kc.select()
+    kc.pairing = Pairing(kc.pairing.slot, bytes(32))
+
+    with pytest.raises(APDUError) as error:
+        kc.open_secure_channel()
+
+    assert error.value.sw == 0x6982
+    assert not kc.state.is_secure_channel_lost
+    assert kc.get_data() == b'data'
+    assert kc.pair(PAIRING_SECRET)
+
+
+def test_open_without_a_pairing_loses_no_channel():
+    transport = FailingOnce(V3Card())
+    kc = selected_v3_keycard(transport)
+    kc.init(PIN, PUK, PAIRING_SECRET)
+    kc.select()
+
+    with pytest.raises(InvalidStateError, match='needs a pairing'):
+        kc.open_secure_channel()
+
+    assert not kc.state.is_secure_channel_lost
+    kc.pair(PAIRING_SECRET)
+    kc.open_secure_channel()
+    assert kc.is_secure_channel_open
 
 
 def test_verify_pin_sends_the_pin_as_bytes():

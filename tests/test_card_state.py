@@ -20,6 +20,7 @@ def fields(state):
     return {
         'application_info': state.application_info,
         'session': state.session,
+        'is_secure_channel_lost': state.is_secure_channel_lost,
         'is_pin_verified': state.is_pin_verified,
         'pin_tries_left': state.pin_tries_left,
         'puk_tries_left': state.puk_tries_left,
@@ -50,6 +51,13 @@ def rejected_state():
     return state
 
 
+def lost_state():
+    state = verified_state()
+    state.channel_opening()
+    state.channel_open_failed()
+    return state
+
+
 SELECTED_INFO = application_info((4, 0), initialized=True)
 LEE_INFO = application_info((4, 0), initialized=True, status=0x33)
 
@@ -57,6 +65,7 @@ EVENTS = [
     ('select', lambda s: s.selected(SELECTED_INFO), {
         'application_info': SELECTED_INFO,
         'session': None,
+        'is_secure_channel_lost': False,
         'is_pin_verified': False,
         'pin_tries_left': None,
         'puk_tries_left': None,
@@ -66,6 +75,7 @@ EVENTS = [
     ('select_lee_mode', lambda s: s.selected(LEE_INFO), {
         'application_info': LEE_INFO,
         'session': None,
+        'is_secure_channel_lost': False,
         'is_pin_verified': False,
         'pin_tries_left': None,
         'puk_tries_left': None,
@@ -73,11 +83,21 @@ EVENTS = [
         'is_lee_mode': True,
     }),
     ('init', lambda s: s.initialized(), {'is_initialized': True}),
+    ('channel_opening', lambda s: s.channel_opening(), {
+        'session': None,
+        'is_secure_channel_lost': True,
+    }),
     ('channel_opened', lambda s: s.channel_opened(OTHER_SESSION), {
         'session': OTHER_SESSION,
+        'is_secure_channel_lost': False,
     }),
     ('open_secure_channel_raises', lambda s: s.channel_open_failed(), {
         'session': None,
+        'is_secure_channel_lost': True,
+    }),
+    ('card_refuses_the_open', lambda s: s.channel_open_refused(), {
+        'session': None,
+        'is_secure_channel_lost': False,
     }),
     ('right_pin', lambda s: s.pin_verified(), {
         'is_pin_verified': True,
@@ -109,6 +129,7 @@ EVENTS = [
     ('key_removed', lambda s: s.key_removed(), {'is_lee_mode': False}),
     ('factory_reset', lambda s: s.factory_reset_done(), {
         'session': None,
+        'is_secure_channel_lost': False,
         'is_pin_verified': False,
         'pin_tries_left': None,
         'puk_tries_left': None,
@@ -122,7 +143,8 @@ EVENTS = [
 ]
 
 
-@pytest.mark.parametrize('start', [verified_state, rejected_state])
+@pytest.mark.parametrize(
+    'start', [verified_state, rejected_state, lost_state])
 @pytest.mark.parametrize(
     'event,changes', [(e, c) for _, e, c in EVENTS],
     ids=[name for name, _, _ in EVENTS])
@@ -179,6 +201,7 @@ def test_new_state_knows_nothing():
     assert state.card_public_key is None
     assert state.session is None
     assert not state.is_secure_channel_open
+    assert not state.is_secure_channel_lost
     assert not state.is_initialized
     assert not state.is_pin_verified
     assert state.pin_tries_left is None
@@ -227,11 +250,31 @@ def test_secure_channel_is_open_while_the_session_is():
     assert not state.is_secure_channel_open
 
 
+def test_secure_channel_is_lost_when_its_session_closes():
+    session = open_session()
+    state = CardState()
+    state.channel_opened(session)
+    assert not state.is_secure_channel_lost
+
+    session.close()
+
+    assert state.is_secure_channel_lost
+
+
+def test_opening_loses_nothing_when_no_channel_opened_before():
+    state = CardState()
+    state.selected(application_info())
+
+    state.channel_opening()
+
+    assert not state.is_secure_channel_lost
+
+
 @pytest.mark.parametrize('name', [
     'application_info', 'session', 'pairing', 'is_initialized',
     'is_pin_verified', 'pin_tries_left', 'puk_tries_left', 'is_selected',
     'version', 'identity_certificate', 'card_public_key',
-    'is_secure_channel_open', 'is_lee_mode',
+    'is_secure_channel_open', 'is_secure_channel_lost', 'is_lee_mode',
 ])
 def test_fields_are_read_only(name):
     state = CardState()

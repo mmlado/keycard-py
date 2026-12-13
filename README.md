@@ -248,7 +248,7 @@ All errors derive from `keycard.exceptions.KeyCardError`:
 - `APDUError`: the card returned a failure; the status word is in `.sw`
 - `WrongPINError`, `WrongPUKError`: the PIN or the PUK is wrong; both are an `APDUError`, and `tries_left` says how many tries the card still allows. A wrong PUK makes `unblock_pin` raise `WrongPUKError`. A wrong PIN makes `verify_pin` return `False` while tries are left and raise `PINBlockedError`, a `WrongPINError`, when none are. `KeyCard` then also keeps the tries left in `pin_tries_left` or `puk_tries_left`
 - `PINBlockedError`, `PUKBlockedError`: the PIN or the PUK has no tries left; they are a `WrongPINError` and a `WrongPUKError` with `tries_left` 0
-- `InvalidStateError`: a precondition isn't met. Opening a Secure Channel V1 channel without a Pairing raises it itself; the needs a command checks, and `send_secure_apdu`, each raise their own subclass, so `except InvalidStateError` catches them all:
+- `InvalidStateError`: a precondition isn't met. Opening a Secure Channel V1 channel without a Pairing and `pair` while the card may hold a secure channel raise it itself, as do `get_data`, `get_challenge`, `sign_pinless` and `ident` when they would send in plain while the secure channel is lost; the other needs a command checks, and `send_secure_apdu`, each raise their own subclass, so `except InvalidStateError` catches them all:
   - `NotSelectedError`: the card is not selected
   - `NotInitializedError`: the card is not initialized
   - `SecureChannelNotOpenError`: a command needs an open secure channel, or `send_secure_apdu` has none
