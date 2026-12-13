@@ -187,7 +187,7 @@ def test_commands_after_init_use_the_channel():
 
     assert keycard.verify_pin(PIN) is True
     assert keycard.verify_pin('000000') is False
-    assert keycard.status.pin_retry_count == 3
+    assert keycard.status.pin_retry_count == 2
     assert card.counter == 4
 
 
@@ -202,7 +202,7 @@ def test_tries_left_after_a_wrong_pin_and_a_wrong_puk():
     assert keycard.verify_pin(PIN) is True
     assert keycard.pin_tries_left is None
 
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(APDUError):
         keycard.unblock_pin('000000000000', '654321')
     assert keycard.puk_tries_left == 4
@@ -214,7 +214,7 @@ def test_last_wrong_pin_raises_pin_blocked_with_no_tries_left():
     card = V4Card()
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
-    card.wrong_pin_sw = 0x63C0
+    card.pin_tries = 1
 
     with pytest.raises(PINBlockedError):
         keycard.verify_pin('000000')
@@ -248,7 +248,7 @@ def test_wrong_puk_raises_with_the_tries_left(sw, error, tries_left):
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     card.wrong_puk_sw = sw
 
     with pytest.raises(error) as excinfo:
@@ -263,7 +263,7 @@ def test_unblock_pin_forgets_both_tries_left():
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', '654321')
 
@@ -278,10 +278,10 @@ def test_unblock_pin_refused_while_not_blocked_keeps_the_tries_left():
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', '654321')
-    card.pin_blocked = False
+    card.pin_tries = 2
 
     with pytest.raises(APDUError):
         keycard.unblock_pin(PUK, '654321')

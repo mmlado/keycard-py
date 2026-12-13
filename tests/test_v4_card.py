@@ -4,6 +4,7 @@ from keycard import constants
 from keycard.apdu import APDUResponse, command
 from keycard.exceptions import APDUError
 from keycard.parsing.application_info import ApplicationInfo
+from keycard.parsing.application_status import ApplicationStatus
 from keycard.secure_channel import SecureChannelV2
 
 from tests.v4_card import V4Card
@@ -12,6 +13,8 @@ PIN = '123456'
 PUK = '123456789012'
 SELECT = bytes([0x00, 0xA4, 0x04, 0x00, 0x08]) + constants.KEYCARD_AID
 GET_STATUS = constants.INS_GET_STATUS
+VERIFY_PIN = constants.INS_VERIFY_PIN
+UNBLOCK_PIN = constants.INS_UNBLOCK_PIN
 
 
 def selected():
@@ -111,3 +114,88 @@ def test_after_a_bad_tag_commands_need_a_new_channel():
         secured(card, session, 0x99)
     assert error.value.sw == 0x6D00
     assert card.channel is not None
+
+
+def refused(card, session, ins, data):
+    with pytest.raises(APDUError) as error:
+        secured(card, session, ins, data)
+    return error.value.sw
+
+
+def pin_tries(card, session):
+    reply = secured(card, session, GET_STATUS)
+    return ApplicationStatus.parse(reply).pin_retry_count
+
+
+def blocked():
+    card, session = initialized()
+    for _ in range(3):
+        refused(card, session, VERIFY_PIN, b'000000')
+    return card, session
+
+
+def test_wrong_pins_count_the_tries_down_to_a_block():
+    card, session = initialized()
+    assert pin_tries(card, session) == 3
+
+    sws = [refused(card, session, VERIFY_PIN, b'000000') for _ in range(3)]
+
+    assert sws == [0x63C2, 0x63C1, 0x63C0]
+    assert refused(card, session, VERIFY_PIN, PIN.encode()) == 0x63C0
+    assert refused(card, session, VERIFY_PIN, b'000000') == 0x63C0
+    assert pin_tries(card, session) == 0
+
+
+def test_the_right_pin_restores_the_tries():
+    card, session = initialized()
+    refused(card, session, VERIFY_PIN, b'000000')
+    refused(card, session, VERIFY_PIN, b'000000')
+
+    assert secured(card, session, VERIFY_PIN, PIN.encode()) == b''
+
+    assert pin_tries(card, session) == 3
+    assert refused(card, session, VERIFY_PIN, b'000000') == 0x63C2
+
+
+@pytest.mark.parametrize('tries', [3, 2, 0])
+def test_select_reports_the_tries_left(tries):
+    card, session = initialized()
+    for _ in range(3 - tries):
+        refused(card, session, VERIFY_PIN, b'000000')
+
+    info = ApplicationInfo.parse(card.send_apdu(SELECT).data)
+
+    assert info.is_initialized
+    assert info.pin_retries == tries
+
+
+def test_unblock_pin_with_the_right_puk_restores_the_tries():
+    card, session = blocked()
+    new_pin = b'654321'
+
+    assert secured(card, session, UNBLOCK_PIN, PUK.encode() + new_pin) == b''
+
+    assert pin_tries(card, session) == 3
+    assert secured(card, session, VERIFY_PIN, new_pin) == b''
+    assert refused(card, session, VERIFY_PIN, PIN.encode()) == 0x63C2
+
+
+def test_unblock_pin_with_a_wrong_puk_keeps_the_block():
+    card, session = blocked()
+
+    sw = refused(card, session, UNBLOCK_PIN, b'000000000000654321')
+
+    assert sw == 0x63C4
+    assert pin_tries(card, session) == 0
+    assert refused(card, session, VERIFY_PIN, PIN.encode()) == 0x63C0
+
+
+def test_unblock_pin_is_refused_while_tries_are_left():
+    card, session = initialized()
+    refused(card, session, VERIFY_PIN, b'000000')
+
+    sw = refused(card, session, UNBLOCK_PIN, PUK.encode() + b'654321')
+
+    assert sw == 0x6985
+    assert pin_tries(card, session) == 2
+    assert secured(card, session, VERIFY_PIN, PIN.encode()) == b''
