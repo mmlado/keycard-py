@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `WrongPINError` and `WrongPUKError` for a wrong PIN or PUK: both are an `APDUError`, and `tries_left` says how many tries the card still allows. `PINBlockedError` and `PUKBlockedError` derive from them, with `tries_left` 0
 - `CardState` holds what is known of a card: its answer to SELECT, the session, the Pairing, whether it is initialized, whether the PIN is verified, and the tries left. `KeyCard.state` gives it, and the properties of `KeyCard` read it
+- `CardState.is_secure_channel_lost` says whether the card may hold a secure channel that has no open session here, as after a transport error: a channel opened, or `open_secure_channel` failed after sending, since the last `select()`, `factory_reset()` or open the card refused, and no session is open now
 - `KeyCard.is_lee_mode` says whether the card is in LEE mode: SELECT reports it, `load_key` with `LoadKeyType.LEE_SEED` turns it on, and another key type, `generate_key`, `remove_key` and `factory_reset` turn it off. `CardState` has it as `is_lee_mode`
 - `SecureChannelNotOpenError`, `PINNotVerifiedError` and `UnsupportedByAppletError`, each an `InvalidStateError`: the first is raised when a command needs an open secure channel, the second when it needs a verified PIN, the third for a Secure Channel V1 command or option on a Secure Channel V2 card and for a Schnorr signature, `export_lee`, `export_bip85` or `ecdh` before applet 4.0
 - `keycard.transport.CardTransport`, a `typing.Protocol` for what `KeyCard` and `IdentApplet` need of a transport: `connect`, `disconnect` and `send_apdu`
@@ -35,7 +36,7 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.is_session_open` is removed; `is_secure_channel_open` tells whether the secure channel is open
 - `generate_key` needs a verified PIN and raises `PINNotVerifiedError` before sending without one
 - `NotSelectedError` and `NotInitializedError` are now `InvalidStateError`s, so `except InvalidStateError` catches them
-- A need a command checks before sending raises the subclass of `InvalidStateError` for its rule: `NotSelectedError`, `NotInitializedError`, `SecureChannelNotOpenError`, `PINNotVerifiedError` or `UnsupportedByAppletError`; `KeyCard.send_secure_apdu` raises `SecureChannelNotOpenError` without an open channel. Opening a Secure Channel V1 channel without a Pairing still raises `InvalidStateError` itself
+- A need a command checks before sending raises the subclass of `InvalidStateError` for its rule: `NotSelectedError`, `NotInitializedError`, `SecureChannelNotOpenError`, `PINNotVerifiedError` or `UnsupportedByAppletError`; `KeyCard.send_secure_apdu` raises `SecureChannelNotOpenError` without an open channel. Opening a Secure Channel V1 channel without a Pairing still raises `InvalidStateError` itself, as do `pair` while the card may hold a secure channel and `get_data`, `get_challenge`, `sign_pinless` and `ident` when they would send in plain while the secure channel is lost
 - `SignatureResult` is a plain dataclass whose constructor takes `algo`, `r` and `s` as 32 bytes each, `public_key` and `recovery_id`, where it took the digest and `r` and `s` as ints and recovered the key itself; `SignatureResult.parse` reads a SIGN reply
 - `sign` raises `InvalidResponseError` for a malformed reply, a signature that gives no public key or recovery ID, or a Schnorr signature for another algorithm, where it raised `ValueError`, `IndexError` or `RuntimeError`
 - `export_key` and `export_extended_public_key` raise `InvalidResponseError` for a reply without its 0xA1 template, where they raised `ValueError`; `ExportedKey.parse` and `LeeKeys.parse` read the EXPORT KEY and EXPORT LEE replies
@@ -62,18 +63,21 @@ Each of these can break code written for 0.6.0.
 - `SecureChannelV1.wrap` checks the length before it encrypts: more than 223 bytes of data raises `ValueError` with the length and the maximum, as `SecureChannelV2.wrap` does, where it raised `ValueError('bytes must be in range(0, 256)')`
 - `KeyCard.select` and `ApplicationInfo.parse` raise `InvalidResponseError` when the SELECT reply holds a Secure Channel V1 public key that is not a valid secp256k1 point, where the key was kept and `open_secure_channel` and `init` raised `ValueError` when they used it. A reply with no key, or an empty one, is accepted as before
 - `KeyCard.open_secure_channel` on a Secure Channel V2 card, and `SecureChannelV2.open`, raise `InvalidResponseError` when the card's public key in the OPEN SECURE CHANNEL reply is not a valid point, where `ValueError` escaped. The card's signature is still checked first
+- `ident` raises `InvalidStateError` without sending while the secure channel is lost, where it sent IDENTIFY CARD in plain and applet 3.x refused it once with 6982
 
 ### Fixed
 
 - `KeyCard.derive_key` raised `ValueError('Empty path')` when called without a path; `path` is now required, and `'m'` makes the master key current
 - `factory_reset` kept `pairing` although the card drops every pairing on FACTORY RESET; it now clears it
-- `sign_pinless` raised `SecureChannelNotOpenError` when no secure channel was open, although applet 3.x signs PIN-less without one; it now sends SIGN unencrypted when no channel is open, and through the channel when one is
+- `sign_pinless` raised `InvalidStateError` when no secure channel was open, although applet 3.x signs PIN-less without one; it now sends SIGN unencrypted when no channel is open or lost, and through the channel when one is open
 - `KeyCard.unblock_pin` sent a PUK or PIN that was not all digits; it now raises `ValueError` before sending when the PUK or PIN holds anything but the digits 0 to 9
 - `store_data` and `get_data` raised `AttributeError` for a slot that was not a `StorageSlot`, such as the int 2, which applets 3.2 and 4.0.1 accept; they now take an int 0, 1 or 2, and any other value, such as the int 3 or a string, raises `ValueError` before sending
 - `pair` with a secure channel open on a Secure Channel V1 card raised `InvalidResponseError` and left the channel out of step, so the next secured command failed with 6F05; it now raises `InvalidStateError` without sending until the applet is selected again, also after a transport error closed the session, and the channel keeps working
 - `sign` raised `ValueError` on a raw signature reply (tag 0x80, r || s || recovery ID); it now gives the public key at the reply's recovery ID, 65 bytes as from the 0xA0 template, and raises `InvalidResponseError` for a signature or recovery ID that gives no key
 - A Secure Channel V1 response that was too short, failed its MAC or had no status word raised `ValueError` and left the channel open; it now raises `InvalidResponseError` and closes the channel, as Secure Channel V2 does, so a command that needs the channel raises `SecureChannelNotOpenError` until one is opened again
 - `KeyCard.pair` was typed to take the pairing secret as `bytes` only, although it also takes a passphrase as a string, as `init` and `change_pairing_secret` do; it is now typed `str | bytes`
+- `get_data` returned the card's encrypted reply to a plain command as the data, and `get_challenge` on applet 3.x raised `InvalidResponseError` or, for 32 bytes, returned that reply, after a secure channel session closed on an error or an open failed after sending: the card still held its channel. They now raise `InvalidStateError` without sending while the secure channel is lost
+- `pair` after `open_secure_channel` failed after sending raised `InvalidResponseError` when the card had opened the channel; it now raises `InvalidStateError` without sending while the secure channel is lost, as it does while a session is open
 
 ## [0.6.0] - 2026-12-06
 

@@ -7,6 +7,7 @@ from keycard.exceptions import (
     UntrustedCardError,
 )
 from keycard.keycard import KeyCard
+from keycard.pairing import Pairing
 from keycard.secure_channel import SecureChannelVersion, channel_version
 
 pytestmark = pytest.mark.card
@@ -113,3 +114,20 @@ def test_init_with_the_most_pin_retries(reset_keycard):
     assert keycard.is_initialized
     if keycard.secure_channel_version == SecureChannelVersion.V2:
         assert keycard.state.application_info.pin_retries == 6
+
+
+@pytest.mark.destructive
+def test_v1_open_the_card_refuses_leaves_plain_commands(verified_keycard):
+    keycard = verified_keycard
+    if keycard.secure_channel_version != SecureChannelVersion.V1:
+        pytest.skip('Secure Channel V1 only')
+    keycard.store_data(b'kept')
+    keycard.select()
+    keycard.pairing = Pairing(keycard.pairing.slot, bytes(32))
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.open_secure_channel()
+
+    assert excinfo.value.sw == 0x6982
+    assert not keycard.state.is_secure_channel_lost
+    assert keycard.get_data() == b'kept'

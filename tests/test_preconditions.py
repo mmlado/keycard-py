@@ -16,6 +16,9 @@ NOT_SELECTED = 'Card Selection must be satisfied.'
 NOT_INITIALIZED = 'Card Initialization must be satisfied.'
 NO_CHANNEL = 'Secure Channel must be satisfied.'
 NO_PIN = 'PIN verification must be satisfied.'
+LOST = (
+    'Secure channel lost: select the applet or open the secure channel '
+    'again first')
 
 
 class DummyCard:
@@ -56,6 +59,13 @@ def uninitialized_with_pin():
     return card_state(initialized=False)
 
 
+def channel_lost():
+    state = card_state(pin=False)
+    assert state.session is not None
+    state.session.close()
+    return state
+
+
 @pytest.mark.parametrize('need, state', [
     (Need.SELECTED, card_state(channel=False, pin=False)),
     (Need.INITIALIZED, card_state(channel=False, pin=False)),
@@ -65,6 +75,8 @@ def uninitialized_with_pin():
     (Need.SECURE_CHANNEL_V1, unselected()),
     (Need.APPLET_4, card_state(version=(4, 0))),
     (Need.APPLET_4, card_state(version=(4, 1))),
+    (Need.SECURE_CHANNEL_NOT_LOST, card_state()),
+    (Need.SECURE_CHANNEL_NOT_LOST, channel_closed()),
 ])
 def test_need_passes(need, state):
     assert command(need)(DummyCard(state), 3, y=4) == 7
@@ -80,6 +92,7 @@ def test_need_passes(need, state):
     (Need.PIN_VERIFIED, pin_rejected(), NO_PIN),
     (Need.SECURE_CHANNEL, uninitialized_with_channel(), NOT_INITIALIZED),
     (Need.PIN_VERIFIED, uninitialized_with_pin(), NOT_INITIALIZED),
+    (Need.SECURE_CHANNEL_NOT_LOST, channel_lost(), LOST),
 ])
 def test_need_fails(need, state, message):
     with pytest.raises(InvalidStateError) as exc:
@@ -98,6 +111,7 @@ def test_need_fails(need, state, message):
     (Need.SECURE_CHANNEL_V1, card_state(version=(4, 0)),
      UnsupportedByAppletError),
     (Need.APPLET_4, card_state(version=(3, 2)), UnsupportedByAppletError),
+    (Need.SECURE_CHANNEL_NOT_LOST, channel_lost(), InvalidStateError),
 ])
 def test_need_raises_its_own_error(need, state, error):
     with pytest.raises(error) as exc:

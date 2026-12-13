@@ -331,6 +331,7 @@ def test_untrusted_ca_is_rejected_before_handshake():
         keycard.open_secure_channel()
 
     assert card.channel is None
+    assert not keycard.state.is_secure_channel_lost
 
 
 def test_default_trust_is_official_ca_only():
@@ -366,6 +367,7 @@ def test_bad_handshake_signature_is_rejected():
         keycard.open_secure_channel()
 
     assert not keycard.is_secure_channel_open
+    assert keycard.state.is_secure_channel_lost
 
 
 def test_failed_handshake_ends_the_session_that_was_open():
@@ -379,6 +381,38 @@ def test_failed_handshake_ends_the_session_that_was_open():
 
     assert keycard.session is None
     assert not keycard.is_secure_channel_open
+    assert keycard.state.is_secure_channel_lost
+
+
+LOST = (
+    '^Secure channel lost: select the applet or open the secure channel '
+    'again first$')
+
+
+@pytest.mark.parametrize('how', ['transport', 'handshake'])
+def test_get_data_refuses_a_lost_channel_without_sending(how):
+    card = V4Card()
+    card.data[constants.StorageSlot.PUBLIC] = b'data'
+    transport = FailingOnce(card)
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    if how == 'transport':
+        transport.error = ConnectionError('reader gone')
+        with pytest.raises(ConnectionError):
+            keycard.status
+    else:
+        card.sign_transcript = False
+        with pytest.raises(InvalidResponseError):
+            keycard.open_secure_channel()
+        card.sign_transcript = True
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match=LOST):
+        keycard.get_data()
+
+    assert transport.sent == sent
+    keycard.open_secure_channel()
+    assert keycard.get_data() == b'data'
 
 
 def test_pairing_secret_rejected_on_v2():
@@ -594,6 +628,11 @@ def v1_only_keycard(state):
         keycard.verify_pin(PIN)
     elif state == 'channel-closed':
         keycard.select()
+    elif state == 'channel-lost':
+        transport.error = ConnectionError('reader gone')
+        with pytest.raises(ConnectionError):
+            keycard.status
+        assert keycard.state.is_secure_channel_lost
     return keycard, transport
 
 
@@ -618,7 +657,8 @@ def v1_only_keycard(state):
     'export_key-make_current', 'export_key-derive_and_make_current',
 ])
 @pytest.mark.parametrize('state', [
-    'ready', 'pin-not-verified', 'channel-closed', 'not-initialized'])
+    'ready', 'pin-not-verified', 'channel-closed', 'channel-lost',
+    'not-initialized'])
 def test_secure_channel_v1_calls_refused_on_v2_without_sending(call, state):
     keycard, transport = v1_only_keycard(state)
     sent = transport.sent

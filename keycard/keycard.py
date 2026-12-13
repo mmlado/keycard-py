@@ -49,6 +49,24 @@ from .secure_channel import (
 SW_PIN_NOT_BLOCKED = 0x6985
 
 
+class _WatchedTransport:
+    '''Passes APDUs on to a transport and notes whether it sent any.'''
+
+    def __init__(self, transport: CardTransport) -> None:
+        self._transport = transport
+        self.sent = False
+
+    def connect(self) -> None:
+        self._transport.connect()
+
+    def disconnect(self) -> None:
+        self._transport.disconnect()
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        self.sent = True
+        return self._transport.send_apdu(apdu)
+
+
 class KeyCard:
     '''
     High-level interface for interacting with a Keycard device.
@@ -350,8 +368,9 @@ class KeyCard:
             bytes: The public key extracted from the card's identity response.
 
         Raises:
-            InvalidStateError: If the card is not selected, or the applet is
-                4.0 or later.
+            InvalidStateError: If the card is not selected, the applet is
+                4.0 or later, or the secure channel is lost (see
+                ``open_secure_channel``).
             APDUError: If the card returns a failure status word.
             InvalidResponseError: If the reply is malformed or the signature
                 does not verify.
@@ -369,6 +388,7 @@ class KeyCard:
             response = self.send_secure_apdu(
                 ins=constants.INS_IDENT, data=challenge)
         else:
+            check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
             response = self.send_apdu(ins=constants.INS_IDENT, data=challenge)
 
         return parse_identity(challenge, response)
@@ -382,7 +402,12 @@ class KeyCard:
         an Identity Certificate signed by one of ``ca_public_keys``, or an
         Identity Key in ``trusted_identity_keys``.
 
-        A session that was open ends, also when this raises.
+        A session that was open ends, also when this raises. The card may
+        still hold a channel then: the one that was open, or the new one
+        when the open fails after sending, unless the card refused it with
+        an error status word. ``state.is_secure_channel_lost`` is then true
+        until ``select()``, ``factory_reset()``, or an open that succeeds or
+        that the card refuses.
 
         Raises:
             NotSelectedError: If the card is not selected, or a V1 card
@@ -394,15 +419,22 @@ class KeyCard:
                 Certificate, or the handshake does not verify.
             APDUError: If the card returns a failure status word.
         '''
+        self._state.channel_opening()
+        transport = _WatchedTransport(self.transport)
         try:
-            session = self._open_session()
+            session = self._open_session(transport)
+        except APDUError:
+            # The card answers in plain only with its channel closed.
+            self._state.channel_open_refused()
+            raise
         except BaseException:
-            # The card drops the channel it had, also when the handshake fails.
-            self._state.channel_open_failed()
+            # Unsent, the open leaves the card's channel as it was.
+            if transport.sent:
+                self._state.channel_open_failed()
             raise
         self._state.channel_opened(session)
 
-    def _open_session(self) -> SecureChannel:
+    def _open_session(self, transport: CardTransport) -> SecureChannel:
         check(self._state, Need.SELECTED)
         if channel_version(self._state.version) == SecureChannelVersion.V2:
             certificate = self._state.identity_certificate
@@ -410,7 +442,7 @@ class KeyCard:
                 raise InvalidResponseError(
                     'Card did not report an Identity Certificate')
             return SecureChannelV2.open(
-                self.transport, certificate, self.ca_public_keys,
+                transport, certificate, self.ca_public_keys,
                 self.trusted_identity_keys)
 
         check(self._state, Need.INITIALIZED)
@@ -422,7 +454,7 @@ class KeyCard:
         card_public_key = self._state.card_public_key
         if not card_public_key:
             raise NotSelectedError('Card not selected or missing public key')
-        return SecureChannelV1.open(self.transport, pairing, card_public_key)
+        return SecureChannelV1.open(transport, pairing, card_public_key)
 
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
@@ -448,8 +480,8 @@ class KeyCard:
 
         Raises:
             InvalidStateError: If the card does not use Secure Channel V1, is
-                not initialized, or has a secure channel session, open or
-                closed by a transport error; select the applet again first.
+                not initialized, or may hold a secure channel, open or lost;
+                select the applet again first.
             ValueError: If the shared secret is bytes but not 32 of them.
             APDUError: If the card returns a non-success status word.
             InvalidResponseError: If response lengths or values are
@@ -457,8 +489,11 @@ class KeyCard:
         '''
         secret = pair.secret(shared_secret)
 
-        # A session closed by a transport error may still be open on the card.
-        if self._state.session is not None:
+        # The card refuses PAIR while it holds a channel.
+        if (
+            self._state.is_secure_channel_open
+            or self._state.is_secure_channel_lost
+        ):
             raise InvalidStateError(
                 'Pairing needs the secure channel closed: select the applet '
                 'again first')
@@ -793,8 +828,9 @@ class KeyCard:
 
         Raises:
             ValueError: If the length does not fit in P1.
-            InvalidStateError: If the card is not selected, or a 4.x card has
-                no open secure channel.
+            InvalidStateError: If the card is not selected, a 4.x card has
+                no open secure channel, or the secure channel is lost (see
+                ``open_secure_channel``).
             InvalidResponseError: If the card returns a different length.
             APDUError: If the card returns a failure status word.
         """
@@ -808,6 +844,7 @@ class KeyCard:
         elif channel_version(self._state.version) == SecureChannelVersion.V2:
             check(self._state, Need.SECURE_CHANNEL)
         else:
+            check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
             response = self.send_apdu(
                 ins=constants.INS_GET_CHALLENGE, p1=length)
 
@@ -826,7 +863,8 @@ class KeyCard:
         in the specified slot.
 
         It is read through the secure channel when one is open, and in plain
-        otherwise.
+        when none is open or lost, which applet 4.0 and later refuse with
+        6985.
 
         NDEF data is the complete NDEF file, starting with its 2-byte length.
         From applet 4.0 it is read in segments until the whole file is
@@ -837,8 +875,9 @@ class KeyCard:
                 CASH); the int 0, 1 or 2 is read as the slot of that value.
 
         Raises:
-            InvalidStateError: If the card is not selected, or a secure
-                channel is open on a card that is not initialized.
+            InvalidStateError: If the card is not selected, a secure
+                channel is open on a card that is not initialized, or the
+                secure channel is lost (see ``open_secure_channel``).
             ValueError: If the slot is not a StorageSlot or one of its
                 values.
             InvalidResponseError: If segmented NDEF data is malformed.
@@ -867,6 +906,7 @@ class KeyCard:
             check(self._state, Need.INITIALIZED)
             return self.send_secure_apdu(
                 ins=constants.INS_GET_DATA, p1=slot, p2=p2)
+        check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
         return self.send_apdu(
             cla=constants.CLA_PROPRIETARY,
             ins=constants.INS_GET_DATA,
@@ -1104,9 +1144,9 @@ class KeyCard:
     ) -> SignatureResult:
         """
         Sign using the predefined PIN-less path.
-        Does not require a PIN or a secure channel: with none open, SIGN is
-        sent unencrypted; with one open, through it. Applet 4.0 and later
-        have no PIN-less path.
+        Does not require a PIN or a secure channel: with none open or lost,
+        SIGN is sent unencrypted; with one open, through it. Applet 4.0 and
+        later have no PIN-less path.
 
         Args:
             digest (bytes): 32-byte hash to sign
@@ -1118,8 +1158,9 @@ class KeyCard:
         Raises:
             ValueError: If the digest is not 32 bytes.
             APDUError: If no PIN-less path is set.
-            InvalidStateError: If the card does not use Secure Channel V1
-                or is not initialized.
+            InvalidStateError: If the card does not use Secure Channel V1,
+                the secure channel is lost (see ``open_secure_channel``), or
+                the card is not initialized.
             InvalidResponseError: If the reply is malformed or gives no
                 public key or recovery ID for the signature.
         """
@@ -1136,6 +1177,7 @@ class KeyCard:
         pinless = option == DerivationOption.PINLESS
         if pinless:
             check(self._state, Need.SECURE_CHANNEL_V1, 'PIN-less signing')
+            check(self._state, Need.SECURE_CHANNEL_NOT_LOST)
         elif option == DerivationOption.DERIVE_AND_MAKE_CURRENT:
             check(self._state, Need.SECURE_CHANNEL_V1, 'Making a key current')
         if not pinless:

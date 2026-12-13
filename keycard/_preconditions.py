@@ -3,6 +3,7 @@ from functools import wraps
 from typing import TYPE_CHECKING, Callable, TypeVar, ParamSpec, cast
 
 from .exceptions import (
+    InvalidStateError,
     NotInitializedError,
     NotSelectedError,
     PINNotVerifiedError,
@@ -21,6 +22,9 @@ R = TypeVar("R")
 
 NOT_SELECTED = 'Card Selection must be satisfied.'
 NOT_INITIALIZED = 'Card Initialization must be satisfied.'
+SECURE_CHANNEL_LOST = (
+    'Secure channel lost: select the applet or open the secure channel '
+    'again first')
 
 
 class Need(Enum):
@@ -31,6 +35,7 @@ class Need(Enum):
     PIN_VERIFIED = auto()
     SECURE_CHANNEL_V1 = auto()
     APPLET_4 = auto()
+    SECURE_CHANNEL_NOT_LOST = auto()
 
 
 def check(
@@ -48,8 +53,8 @@ def check(
             applet 4.0 messages.
 
     Raises:
-        InvalidStateError: If the state does not meet the need; the
-            subclass says which.
+        InvalidStateError: If the state does not meet the need; a
+            subclass says which, except for SECURE_CHANNEL_NOT_LOST.
     '''
     if need is Need.SELECTED:
         if not state.is_selected:
@@ -75,6 +80,9 @@ def check(
         if channel_version(state.version) != SecureChannelVersion.V2:
             raise UnsupportedByAppletError(
                 f'{operation} needs applet 4.0 or later')
+    elif need is Need.SECURE_CHANNEL_NOT_LOST:
+        if state.is_secure_channel_lost:
+            raise InvalidStateError(SECURE_CHANNEL_LOST)
 
 
 def requires(*needs: Need) -> Callable[[Callable[P, R]], Callable[P, R]]:

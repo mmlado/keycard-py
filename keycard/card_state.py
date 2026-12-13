@@ -7,14 +7,15 @@ from .secure_channel import SecureChannel
 
 class CardState:
     '''
-    What is known of a card: its answer to SELECT, the session, the Pairing,
-    the state of the PIN, and LEE Mode. Events change it; everything else
-    reads it.
+    What is known of a card: its answer to SELECT, the session, whether the
+    card may hold a secure channel, the Pairing, the state of the PIN, and
+    LEE Mode. Events change it; everything else reads it.
     '''
 
     def __init__(self) -> None:
         self._application_info: Optional[ApplicationInfo] = None
         self._session: Optional[SecureChannel] = None
+        self._card_may_hold_channel = False
         self._pairing: Optional[Pairing] = None
         self._is_initialized = False
         self._is_pin_verified = False
@@ -96,10 +97,21 @@ class CardState:
         '''Whether there is a session and it is open.'''
         return self._session is not None and self._session.is_open
 
+    @property
+    def is_secure_channel_lost(self) -> bool:
+        '''
+        Whether the card may hold a secure channel that has no open session
+        here, as after a transport error: a channel opened, or an open
+        failed after sending, since the last SELECT, FACTORY RESET or open
+        the card refused, and no session is open now.
+        '''
+        return self._card_may_hold_channel and not self.is_secure_channel_open
+
     def selected(self, info: ApplicationInfo) -> None:
         '''The card answered SELECT with this.'''
         self._application_info = info
         self._session = None
+        self._card_may_hold_channel = False
         self._is_pin_verified = False
         self._pin_tries_left = None
         self._puk_tries_left = None
@@ -110,13 +122,24 @@ class CardState:
         '''The card accepted INIT.'''
         self._is_initialized = True
 
+    def channel_opening(self) -> None:
+        '''A secure channel is to open, which ends the session.'''
+        self._session = None
+
     def channel_opened(self, session: SecureChannel) -> None:
         '''A secure channel opened with this session.'''
         self._session = session
+        self._card_may_hold_channel = True
 
     def channel_open_failed(self) -> None:
-        '''Opening a secure channel failed.'''
+        '''Opening a secure channel failed after sending to the card.'''
         self._session = None
+        self._card_may_hold_channel = True
+
+    def channel_open_refused(self) -> None:
+        '''The card answered opening a secure channel with an error.'''
+        self._session = None
+        self._card_may_hold_channel = False
 
     def pin_verified(self) -> None:
         '''The card accepted the PIN.'''
@@ -167,6 +190,7 @@ class CardState:
     def factory_reset_done(self) -> None:
         '''The card accepted FACTORY RESET.'''
         self._session = None
+        self._card_may_hold_channel = False
         self._is_pin_verified = False
         self._pin_tries_left = None
         self._puk_tries_left = None
