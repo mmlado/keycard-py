@@ -67,6 +67,7 @@ Each of these can break code written for 0.6.0.
 - `pair` and `change_pairing_secret` raise `ValueError('Pairing secret must be 32 bytes')` for a pairing secret given as bytes that is not 32 long, where the messages were 'Shared secret must be 32 bytes' and 'Pairing secret must be 32 bytes.'
 - `pair` takes the pairing secret as `pairing_secret`, as `init` does, where the parameter was `shared_secret`
 - `Capabilities.parse` is removed; `Capabilities(value)` gives the same flags
+- `keycard.parsing.tlv.parse_tlv` is no longer public; `Template` reads the tags of a reply and of the templates inside it
 - `KeyCard.select` and `ApplicationInfo.parse` raise `InvalidResponseError('No template 0xA4 in reply')` for a SELECT reply that neither starts with the 0x80 public key nor holds the 0xA4 template, where the message was 'Invalid top-level tag, expected 0xA4'
 
 ### Fixed
