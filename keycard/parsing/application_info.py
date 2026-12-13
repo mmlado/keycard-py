@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from ..exceptions import InvalidResponseError
 from .capabilities import Capabilities
-from .tlv import parse_tlv
+from .tlv import Template
 
 STATUS_INITIALIZED = 0x10
 STATUS_LEE_MODE = 0x20
@@ -48,7 +48,8 @@ class ApplicationInfo:
     Fields a card version does not report are None.
 
     Attributes:
-        capabilities (Optional[int]): Parsed capabilities value, if present.
+        capabilities (Optional[Capabilities]): The card's capabilities, if
+            present.
         ecc_public_key (Optional[bytes]): Secure Channel V1 public key
             (3.x only).
         instance_uid (Optional[bytes]): Instance UID (3.x only).
@@ -60,7 +61,7 @@ class ApplicationInfo:
         identity_certificate (Optional[bytes]): The card's Identity
             Certificate (4.x only).
     """
-    capabilities: Optional[int]
+    capabilities: Optional[Capabilities]
     ecc_public_key: Optional[bytes]
     instance_uid: Optional[bytes]
     key_uid: Optional[bytes]
@@ -98,7 +99,9 @@ class ApplicationInfo:
     @staticmethod
     def parse(data: bytes) -> "ApplicationInfo":
         """
-        Parses a SELECT response.
+        Parses a SELECT response: the 0xA4 template or, when the reply
+        starts with it, the bare 0x80 Secure Channel V1 public key of a 3.x
+        card that is not initialized.
 
         Args:
             data (bytes): The response data.
@@ -107,57 +110,50 @@ class ApplicationInfo:
             ApplicationInfo: The parsed application information.
 
         Raises:
-            InvalidResponseError: If the response is malformed, or its
-                Secure Channel V1 public key is not a valid point.
+            InvalidResponseError: If the response is not BER-TLV, neither
+                starts with the public key nor holds the template, has no
+                version in the template, or its Secure Channel V1 public key
+                is not a valid point.
         """
-        if data[0] == 0x80:
-            length = data[1]
-            pubkey = data[2:2+length]
+        reply = Template(_widen_short_template(data))
+        if data[:1] == b'\x80':
+            public_key = reply.require(0x80)
             capabilities = Capabilities.CREDENTIALS_MANAGEMENT
-            if pubkey:
+            if public_key:
                 capabilities |= Capabilities.SECURE_CHANNEL
 
             return ApplicationInfo(
-                capabilities=Capabilities.parse(capabilities),
-                ecc_public_key=_checked_public_key(bytes(pubkey)),
+                capabilities=capabilities,
+                ecc_public_key=_checked_public_key(public_key),
                 instance_uid=None,
                 key_uid=None,
                 version_major=0,
                 version_minor=0,
             )
 
-        tlv = parse_tlv(_widen_short_template(data))
-        if 0xA4 not in tlv:
-            raise InvalidResponseError(
-                "Invalid top-level tag, expected 0xA4")
-
-        inner = parse_tlv(tlv[0xA4][0])
-        integers = inner.get(0x02, [])
+        inner = reply.template(0xA4)
+        integers = inner.all(0x02)
         version = next((v for v in integers if len(v) == 2), None)
         if version is None:
             raise InvalidResponseError("Missing application version")
         free_slots = next((v[0] for v in integers if len(v) == 1), None)
 
-        def first(tag: int) -> Optional[bytes]:
-            values = inner.get(tag)
-            return bytes(values[0]) if values else None
-
-        capability_bytes = first(0x8D)
-        status = first(0x8C)
+        capability_bytes = inner.get(0x8D)
+        status = inner.get(0x8C)
 
         return ApplicationInfo(
             capabilities=(
-                Capabilities.parse(capability_bytes[0])
+                Capabilities(capability_bytes[0])
                 if capability_bytes else None
             ),
-            ecc_public_key=_checked_public_key(first(0x80)),
-            instance_uid=first(0x8F),
-            key_uid=first(0x8E),
+            ecc_public_key=_checked_public_key(inner.get(0x80)),
+            instance_uid=inner.get(0x8F),
+            key_uid=inner.get(0x8E),
             version_major=version[0],
             version_minor=version[1],
             free_pairing_slots=free_slots,
             status=status[0] if status else None,
-            identity_certificate=first(0x8A),
+            identity_certificate=inner.get(0x8A),
         )
 
     def __str__(self) -> str:

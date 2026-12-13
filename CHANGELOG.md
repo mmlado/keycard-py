@@ -66,6 +66,8 @@ Each of these can break code written for 0.6.0.
 - `ident` raises `InvalidStateError` without sending while the secure channel is lost, where it sent IDENTIFY CARD in plain and applet 3.x refused it once with 6982
 - `pair` and `change_pairing_secret` raise `ValueError('Pairing secret must be 32 bytes')` for a pairing secret given as bytes that is not 32 long, where the messages were 'Shared secret must be 32 bytes' and 'Pairing secret must be 32 bytes.'
 - `pair` takes the pairing secret as `pairing_secret`, as `init` does, where the parameter was `shared_secret`
+- `Capabilities.parse` is removed; `Capabilities(value)` gives the same flags
+- `KeyCard.select` and `ApplicationInfo.parse` raise `InvalidResponseError('No template 0xA4 in reply')` for a SELECT reply that neither starts with the 0x80 public key nor holds the 0xA4 template, where the message was 'Invalid top-level tag, expected 0xA4'
 
 ### Fixed
 
@@ -81,6 +83,7 @@ Each of these can break code written for 0.6.0.
 - `get_data` returned the card's encrypted reply to a plain command as the data, and `get_challenge` on applet 3.x raised `InvalidResponseError` or, for 32 bytes, returned that reply, after a secure channel session closed on an error or an open failed after sending: the card still held its channel. They now raise `InvalidStateError` without sending while the secure channel is lost
 - `pair` after `open_secure_channel` failed after sending raised `InvalidResponseError` when the card had opened the channel; it now raises `InvalidStateError` without sending while the secure channel is lost, as it does while a session is open
 - `init` sent a pairing secret given as bytes at any length. Applet 3.x reads the INIT data at fixed offsets, so it took a longer secret's bytes past the 32nd as the PIN and PUK retry limits and the Alternate PIN, took the retry limits and the Alternate PIN after a shorter secret as part of the secret, or refused the data with 6A80. `init` now raises `ValueError('Pairing secret must be 32 bytes')` before sending, as `pair` and `change_pairing_secret` do, where a secret too long for one APDU raised `ValueError('Data too long for single APDU')`
+- `KeyCard.select` and `ApplicationInfo.parse` raised `IndexError` for an empty SELECT reply or the single byte 0x80; they now raise `InvalidResponseError`, as for any other malformed reply
 
 ## [0.6.0] - 2026-12-06
 

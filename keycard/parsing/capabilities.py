@@ -24,21 +24,6 @@ class Capabilities(IntFlag):
     NDEF = 0x08
     FACTORY_RESET = 0x10
 
-    @classmethod
-    def parse(cls, value: int) -> "Capabilities":
-        """
-        Parses an integer value and returns a corresponding Capabilities
-        instance.
-
-        Args:
-            value (int): The integer value representing the capabilities.
-
-        Returns:
-            Capabilities: An instance of the Capabilities class corresponding
-            to the given value.
-        """
-        return cls(value)
-
     def __str__(self) -> str:
         return " | ".join(
             name
