@@ -168,12 +168,21 @@ def test_new_secret_converts_a_pairing_passphrase():
     ) == generate_pairing_token('pairingtoken')
 
 
-def test_new_secret_keeps_a_32_byte_pairing_secret():
-    secret = b'a' * 32
-
-    assert credentials.new_secret(constants.PinType.PAIRING, secret) == secret
-
-
 def test_new_secret_pairing_secret_must_be_32_bytes():
-    with pytest.raises(ValueError, match='Pairing secret must be 32 bytes.'):
+    with pytest.raises(ValueError, match='^Pairing secret must be 32 bytes$'):
         credentials.new_secret(constants.PinType.PAIRING, b'a' * 31)
+
+
+def test_pairing_secret_keeps_32_bytes():
+    assert credentials.pairing_secret(b'\xAA' * 32) == b'\xAA' * 32
+
+
+def test_pairing_secret_converts_a_passphrase():
+    assert credentials.pairing_secret('passphrase') == (
+        generate_pairing_token('passphrase'))
+
+
+@pytest.mark.parametrize('length', [0, 5, 31, 33])
+def test_pairing_secret_must_be_32_bytes(length):
+    with pytest.raises(ValueError, match='^Pairing secret must be 32 bytes$'):
+        credentials.pairing_secret(bytes(length))

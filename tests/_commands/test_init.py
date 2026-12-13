@@ -14,7 +14,7 @@ from keycard.secure_channel.v1 import cbc_decrypt
 PIN = '123456'
 PUK = '123456789012'
 CREDENTIALS = b'123456123456789012'
-PAIRING_SECRET = b'abcdefgh'
+PAIRING_SECRET = b'abcdefgh' * 4
 CARD_KEY = ec.derive_private_key(0x1234, ec.SECP256K1())
 CARD_PUBLIC_KEY = CARD_KEY.public_key().public_bytes(
     Encoding.X962, PublicFormat.UncompressedPoint)
@@ -69,20 +69,6 @@ def test_v1_data_converts_a_passphrase():
         CREDENTIALS + generate_pairing_token('KeycardTest'))
 
 
-@pytest.mark.parametrize('secret_length', [10, 128])
-def test_v1_data_fits_one_apdu(secret_length):
-    data = v1_data(b'x' * secret_length)
-
-    assert len(data) <= 255
-    assert card_reads(data) == CREDENTIALS + b'x' * secret_length
-
-
-@pytest.mark.parametrize('secret_length', [160, 240])
-def test_v1_data_too_long_for_one_apdu_raises(secret_length):
-    with pytest.raises(ValueError, match='^Data too long for single APDU$'):
-        v1_data(b'x' * secret_length)
-
-
 def test_v1_data_requires_pairing_secret():
     with pytest.raises(
             ValueError, match='^Secure Channel V1 cards need a pairing '
@@ -105,12 +91,6 @@ def test_v1_data_checks_the_pairing_secret_before_the_pin():
 def test_v1_data_checks_the_credentials_before_the_card_public_key():
     with pytest.raises(ValueError, match='^PIN must be 6 digits$'):
         init_data(V1, '12345', PUK, PAIRING_SECRET)
-
-
-def test_v1_data_checks_the_credentials_before_the_length():
-    with pytest.raises(ValueError, match='^PIN must be 6 digits$'):
-        init_data(
-            V1, '12345', PUK, b'x' * 240, card_public_key=CARD_PUBLIC_KEY)
 
 
 def test_v2_data_is_the_credentials():

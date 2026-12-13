@@ -313,7 +313,8 @@ class KeyCard:
         Args:
             pin (str): The 6-digit PIN.
             puk (str): The 12-digit PUK.
-            pairing_secret: The pairing secret (Secure Channel V1 only).
+            pairing_secret (str | bytes): The pairing secret, Secure Channel
+                V1 only: 32 bytes, or a passphrase converted to them.
             pin_retries (int): PIN attempts, 2 to 10 on Secure Channel V1
                 and 2 to 6 on V2 (default 3).
             puk_retries (int): PUK attempts, 3 to 12 (default 5).
@@ -325,9 +326,9 @@ class KeyCard:
             TypeError: If the PIN, the PUK or the Alternate PIN is not a
                 string.
             ValueError: If the pairing secret is missing on V1, given on V2,
-                the PIN or Alternate PIN is not 6 ASCII digits, the PUK not
-                12, a parameter is out of range, or the V1 data does not fit
-                one APDU.
+                or bytes but not 32 of them, the PIN or Alternate PIN is not
+                6 ASCII digits, the PUK not 12, or a parameter is out of
+                range.
             UntrustedCardError: If a V2 card is not trusted.
             InvalidResponseError: If a V2 card reported no Identity
                 Certificate, or opening its channel or the INIT reply does
@@ -487,7 +488,7 @@ class KeyCard:
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        secret = pair.secret(shared_secret)
+        secret = credentials.pairing_secret(shared_secret)
 
         # The card refuses PAIR while it holds a channel.
         if (

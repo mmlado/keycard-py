@@ -64,6 +64,7 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.select` and `ApplicationInfo.parse` raise `InvalidResponseError` when the SELECT reply holds a Secure Channel V1 public key that is not a valid secp256k1 point, where the key was kept and `open_secure_channel` and `init` raised `ValueError` when they used it. A reply with no key, or an empty one, is accepted as before
 - `KeyCard.open_secure_channel` on a Secure Channel V2 card, and `SecureChannelV2.open`, raise `InvalidResponseError` when the card's public key in the OPEN SECURE CHANNEL reply is not a valid point, where `ValueError` escaped. The card's signature is still checked first
 - `ident` raises `InvalidStateError` without sending while the secure channel is lost, where it sent IDENTIFY CARD in plain and applet 3.x refused it once with 6982
+- `pair` and `change_pairing_secret` raise `ValueError('Pairing secret must be 32 bytes')` for a pairing secret given as bytes that is not 32 long, where the messages were 'Shared secret must be 32 bytes' and 'Pairing secret must be 32 bytes.'
 
 ### Fixed
 
@@ -78,6 +79,7 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.pair` was typed to take the pairing secret as `bytes` only, although it also takes a passphrase as a string, as `init` and `change_pairing_secret` do; it is now typed `str | bytes`
 - `get_data` returned the card's encrypted reply to a plain command as the data, and `get_challenge` on applet 3.x raised `InvalidResponseError` or, for 32 bytes, returned that reply, after a secure channel session closed on an error or an open failed after sending: the card still held its channel. They now raise `InvalidStateError` without sending while the secure channel is lost
 - `pair` after `open_secure_channel` failed after sending raised `InvalidResponseError` when the card had opened the channel; it now raises `InvalidStateError` without sending while the secure channel is lost, as it does while a session is open
+- `init` sent a pairing secret given as bytes at any length. Applet 3.x reads the INIT data at fixed offsets, so it took a longer secret's bytes past the 32nd as the PIN and PUK retry limits and the Alternate PIN, took the retry limits and the Alternate PIN after a shorter secret as part of the secret, or refused the data with 6A80. `init` now raises `ValueError('Pairing secret must be 32 bytes')` before sending, as `pair` and `change_pairing_secret` do, where a secret too long for one APDU raised `ValueError('Data too long for single APDU')`
 
 ## [0.6.0] - 2026-12-06
 

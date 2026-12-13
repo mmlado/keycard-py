@@ -1,26 +1,6 @@
 import hashlib
 
-from ..crypto.generate_pairing_token import generate_pairing_token
 from ..exceptions import InvalidResponseError
-
-
-def secret(shared_secret: str | bytes) -> bytes:
-    '''
-    Returns the 32-byte pairing secret.
-
-    Args:
-        shared_secret: A 32-byte secret or a passphrase convertible to one.
-
-    Raises:
-        ValueError: If the shared secret is not 32 bytes.
-    '''
-    if isinstance(shared_secret, str):
-        shared_secret = generate_pairing_token(shared_secret)
-
-    if len(shared_secret) != 32:
-        raise ValueError('Shared secret must be 32 bytes')
-
-    return shared_secret
 
 
 def answer(secret: bytes, client_challenge: bytes, reply: bytes) -> bytes:
