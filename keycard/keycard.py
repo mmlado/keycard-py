@@ -460,14 +460,14 @@ class KeyCard:
     @requires(Need.SECURE_CHANNEL_V1, Need.INITIALIZED)
     def pair(
         self,
-        shared_secret: str | bytes,
+        pairing_secret: str | bytes,
         pairing_mode: PairingMode = PairingMode.ANY
     ) -> Pairing:
         '''
         Pairs with the card using the pairing secret.
 
         Args:
-            shared_secret (str | bytes): The pairing secret: 32 bytes, or a
+            pairing_secret (str | bytes): The pairing secret: 32 bytes, or a
                 passphrase converted to them.
             pairing_mode (PairingMode): The slot to pair into: PERSISTENT
                 needs a free persistent slot, EPHEMERAL takes the ephemeral
@@ -483,12 +483,12 @@ class KeyCard:
             InvalidStateError: If the card does not use Secure Channel V1, is
                 not initialized, or may hold a secure channel, open or lost;
                 select the applet again first.
-            ValueError: If the shared secret is bytes but not 32 of them.
+            ValueError: If the pairing secret is bytes but not 32 of them.
             APDUError: If the card returns a non-success status word.
             InvalidResponseError: If response lengths or values are
                 unexpected.
         '''
-        secret = credentials.pairing_secret(shared_secret)
+        secret = credentials.pairing_secret(pairing_secret)
 
         # The card refuses PAIR while it holds a channel.
         if (

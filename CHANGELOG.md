@@ -65,6 +65,7 @@ Each of these can break code written for 0.6.0.
 - `KeyCard.open_secure_channel` on a Secure Channel V2 card, and `SecureChannelV2.open`, raise `InvalidResponseError` when the card's public key in the OPEN SECURE CHANNEL reply is not a valid point, where `ValueError` escaped. The card's signature is still checked first
 - `ident` raises `InvalidStateError` without sending while the secure channel is lost, where it sent IDENTIFY CARD in plain and applet 3.x refused it once with 6982
 - `pair` and `change_pairing_secret` raise `ValueError('Pairing secret must be 32 bytes')` for a pairing secret given as bytes that is not 32 long, where the messages were 'Shared secret must be 32 bytes' and 'Pairing secret must be 32 bytes.'
+- `pair` takes the pairing secret as `pairing_secret`, as `init` does, where the parameter was `shared_secret`
 
 ### Fixed
 

@@ -29,7 +29,7 @@ from keycard.secure_channel import SecureChannelVersion
 PIN = '123456'
 # Without an Alternate PIN the card uses the PUK's first 6 digits as one.
 PUK = '987654321098'
-PAIRING_PASSWORD = 'KeycardTest'
+PAIRING_SECRET = 'KeycardTest'
 MNEMONIC = (
     'gravity machine north sort system female '
     'filter attitude volume fold club stay'
@@ -85,7 +85,7 @@ with card:
         # Opens the secure channel, checking the Identity Certificate.
         card.init(PIN, PUK)
     else:
-        card.init(PIN, PUK, PAIRING_PASSWORD)
+        card.init(PIN, PUK, PAIRING_SECRET)
         print(card.select())
 
         try:
@@ -95,7 +95,7 @@ with card:
             print(f'IDENT failed, no Identity Certificate: {e}')
 
         print('Pairing...')
-        pairing = card.pair(PAIRING_PASSWORD)
+        pairing = card.pair(PAIRING_SECRET)
         print(f'Paired. Slot: {pairing.slot}')
         card.open_secure_channel()
     print('Secure channel established.')
@@ -222,7 +222,7 @@ with card:
     print('PUK changed.')
 
     if not v4:
-        card.change_pairing_secret(PAIRING_PASSWORD)
+        card.change_pairing_secret(PAIRING_SECRET)
         print('Pairing secret changed.')
 
     print('Storing public data...')
