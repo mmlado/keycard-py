@@ -128,8 +128,10 @@ jobs:
           python-version: '3.13'
 
       - name: Install dependencies
+        # A runner's broken apt source can fail the update; only the install must succeed.
         run: |
-          sudo apt-get update && sudo apt-get install -y libpcsclite-dev
+          sudo apt-get update || true
+          sudo apt-get install -y libpcsclite-dev
           pip install -e ".[dev]" invoke
 
       - name: Build docs

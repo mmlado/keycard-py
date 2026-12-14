@@ -116,6 +116,30 @@ def test_after_a_bad_tag_commands_need_a_new_channel():
     assert card.channel is not None
 
 
+@pytest.mark.parametrize('delta', [1, -1], ids=['longer', 'shorter'])
+def test_an_inner_lc_not_matching_the_data_drops_the_channel_with_6982(
+    delta
+):
+    card, session = initialized()
+    h2c, _ = card.channel
+    nonce = card.counter.to_bytes(13, 'big')
+    pin = PIN.encode()
+    inner = bytes([0x80, VERIFY_PIN, 0, 0, len(pin) + delta]) + pin
+    data = h2c.encrypt(nonce, inner, None)
+    before = list(card.inner_apdus)
+
+    response = card.send_apdu(command(0x80, 0x18, 0, 0, data))
+
+    assert response == APDUResponse(b'', 0x6982)
+    assert card.channel is None
+    assert card.inner_apdus == before
+    apdu = session.wrap(GET_STATUS, 0, 0, b'')
+    assert card.send_apdu(apdu) == APDUResponse(b'', 0x6985)
+    session = open_channel(card)
+    assert pin_tries(card, session) == 3
+    assert card.channel is not None
+
+
 def refused(card, session, ins, data):
     with pytest.raises(APDUError) as error:
         secured(card, session, ins, data)
@@ -155,6 +179,33 @@ def test_the_right_pin_restores_the_tries():
 
     assert pin_tries(card, session) == 3
     assert refused(card, session, VERIFY_PIN, b'000000') == 0x63C2
+
+
+MALFORMED_PINS = [b'12345', b'1234567', b'12345a']
+MALFORMED_IDS = ['5 digits', '7 digits', 'letter']
+
+
+@pytest.mark.parametrize('pin', MALFORMED_PINS, ids=MALFORMED_IDS)
+def test_a_malformed_pin_is_refused_with_6a80_without_a_try(pin):
+    card, session = initialized()
+
+    assert refused(card, session, VERIFY_PIN, pin) == 0x6A80
+
+    assert pin_tries(card, session) == 3
+    info = ApplicationInfo.parse(card.send_apdu(SELECT).data)
+    assert info.pin_retries == 3
+    session = open_channel(card)
+    assert secured(card, session, VERIFY_PIN, PIN.encode()) == b''
+
+
+@pytest.mark.parametrize('pin', MALFORMED_PINS, ids=MALFORMED_IDS)
+def test_a_malformed_pin_is_refused_with_6a80_while_blocked(pin):
+    card, session = blocked()
+
+    assert refused(card, session, VERIFY_PIN, pin) == 0x6A80
+
+    assert pin_tries(card, session) == 0
+    assert refused(card, session, VERIFY_PIN, PIN.encode()) == 0x63C0
 
 
 @pytest.mark.parametrize('tries', [3, 2, 0])
