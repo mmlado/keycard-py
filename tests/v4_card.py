@@ -145,6 +145,8 @@ class V4Card:
         return b'', 0x6D00
 
     def _verify_pin(self, pin: bytes) -> tuple[bytes, int]:
+        if len(pin) != 6 or not pin.isdigit():
+            return b'', 0x6A80
         if self.pin_tries and pin == self.pin:
             self.pin_tries = PIN_TRIES
             return b'', 0x9000

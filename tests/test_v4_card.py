@@ -181,6 +181,33 @@ def test_the_right_pin_restores_the_tries():
     assert refused(card, session, VERIFY_PIN, b'000000') == 0x63C2
 
 
+MALFORMED_PINS = [b'12345', b'1234567', b'12345a']
+MALFORMED_IDS = ['5 digits', '7 digits', 'letter']
+
+
+@pytest.mark.parametrize('pin', MALFORMED_PINS, ids=MALFORMED_IDS)
+def test_a_malformed_pin_is_refused_with_6a80_without_a_try(pin):
+    card, session = initialized()
+
+    assert refused(card, session, VERIFY_PIN, pin) == 0x6A80
+
+    assert pin_tries(card, session) == 3
+    info = ApplicationInfo.parse(card.send_apdu(SELECT).data)
+    assert info.pin_retries == 3
+    session = open_channel(card)
+    assert secured(card, session, VERIFY_PIN, PIN.encode()) == b''
+
+
+@pytest.mark.parametrize('pin', MALFORMED_PINS, ids=MALFORMED_IDS)
+def test_a_malformed_pin_is_refused_with_6a80_while_blocked(pin):
+    card, session = blocked()
+
+    assert refused(card, session, VERIFY_PIN, pin) == 0x6A80
+
+    assert pin_tries(card, session) == 0
+    assert refused(card, session, VERIFY_PIN, PIN.encode()) == 0x63C0
+
+
 @pytest.mark.parametrize('tries', [3, 2, 0])
 def test_select_reports_the_tries_left(tries):
     card, session = initialized()
