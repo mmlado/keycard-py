@@ -104,7 +104,7 @@ class V4Card:
         if len(data) >= 5 + TAG_SIZE:
             with contextlib.suppress(InvalidTag):
                 inner = h2c.decrypt(nonce, data, None)
-        if inner is None:
+        if inner is None or inner[4] != len(inner) - 5:
             self.channel = None
             return APDUResponse(b'', 0x6982)
         self.inner_apdus.append(inner)
