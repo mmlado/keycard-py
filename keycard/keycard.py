@@ -213,7 +213,10 @@ class KeyCard:
     def session(self) -> Optional[SecureChannel]:
         '''
         The session of the last secure channel opened, which may have closed
-        since; ``is_secure_channel_open`` tells whether it is open.
+        since; ``is_secure_channel_open`` tells whether it is open. None
+        before one opens, while one is opening, after an open that failed,
+        after SELECT or FACTORY RESET, and after the card closed its channel
+        with a plain 6982.
 
         Returns:
             SecureChannel: The session, or None.
@@ -519,7 +522,9 @@ class KeyCard:
             pin (str): The user-entered PIN.
 
         A failed attempt also clears a previous verification, as it does on
-        the card. After a wrong PIN the number of tries left is in
+        the card, except a plain 6982: the card closed its channel without
+        looking at the PIN, so a previous verification stays. After a wrong
+        PIN the number of tries left is in
         ``pin_tries_left``, which is None until then and after a right PIN.
 
         Returns:
@@ -545,6 +550,10 @@ class KeyCard:
         except WrongPINError as error:
             self._state.pin_rejected(error.tries_left)
             return False
+        except APDUError as error:
+            if not self._card_closed_its_channel(error):
+                self._state.pin_unverified()
+            raise
         except BaseException:
             self._state.pin_unverified()
             raise
@@ -742,8 +751,9 @@ class KeyCard:
             self._state.puk_rejected(error.tries_left)
             raise
         except APDUError as error:
-            # The card answers this while the PIN is not blocked.
-            if error.sw != SW_PIN_NOT_BLOCKED:
+            # The card keeps its PIN state for both.
+            if (error.sw != SW_PIN_NOT_BLOCKED
+                    and not self._card_closed_its_channel(error)):
                 self._state.pin_unverified()
             raise
         self._state.pin_unblocked()
@@ -1465,6 +1475,32 @@ class KeyCard:
         p2: int = 0x00,
         data: bytes = b''
     ) -> bytes:
+        '''
+        Sends a command through the open secure channel.
+
+        A transport error, or a reply that does not verify, closes the
+        session while the card may still hold its channel:
+        ``state.is_secure_channel_lost`` is then true (see
+        ``open_secure_channel``). A plain 6982 answer comes from a card
+        that reset its channel first, as applets 3.2 and 4.x do for a
+        command whose MAC or tag does not verify: the session closes and
+        no channel is lost, so the commands that go plain without a
+        channel are sent plain.
+
+        Returns:
+            bytes: The response data.
+
+        Raises:
+            SecureChannelNotOpenError: If no secure channel is open;
+                nothing is sent.
+            ValueError: If the data is too long for the channel.
+            APDUError: If the card returns a failure status word, in the
+                channel or plain. A plain 6982 closes the session and leaves
+                no channel lost; another plain one on Secure Channel V2
+                closes the session and leaves the channel lost.
+            InvalidResponseError: If the reply does not verify; the session
+                is closed.
+        '''
         session = self._state.session
         if session is None or not session.is_open:
             raise SecureChannelNotOpenError(
@@ -1477,7 +1513,20 @@ class KeyCard:
             # The card may have run the command, so the session is out of step.
             session.close()
             raise
+        if response.status_word == constants.SW_SECURITY_STATUS_NOT_SATISFIED:
+            # The applets answer it plain only after resetting their channel.
+            session.close()
+            self._state.channel_reset()
+            raise APDUError(response.status_word)
         return session.unwrap(response)
+
+    def _card_closed_its_channel(self, error: APDUError) -> bool:
+        '''Whether send_secure_apdu raised this for a plain 6982.'''
+        return (
+            error.sw == constants.SW_SECURITY_STATUS_NOT_SATISFIED
+            and not self._state.is_secure_channel_open
+            and not self._state.is_secure_channel_lost
+        )
 
     def _send_secure_or_plain(
         self,

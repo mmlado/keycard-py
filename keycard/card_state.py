@@ -102,8 +102,9 @@ class CardState:
         '''
         Whether the card may hold a secure channel that has no open session
         here, as after a transport error: a channel opened, or an open
-        failed after sending, since the last SELECT, FACTORY RESET or open
-        the card refused, and no session is open now.
+        failed after sending, since the last SELECT, FACTORY RESET, open
+        the card refused or plain 6982 answer to a secured command, and no
+        session is open now.
         '''
         return self._card_may_hold_channel and not self.is_secure_channel_open
 
@@ -138,6 +139,11 @@ class CardState:
 
     def channel_open_refused(self) -> None:
         '''The card answered opening a secure channel with an error.'''
+        self._session = None
+        self._card_may_hold_channel = False
+
+    def channel_reset(self) -> None:
+        '''The card reset its secure channel and answered a command plain.'''
         self._session = None
         self._card_may_hold_channel = False
 

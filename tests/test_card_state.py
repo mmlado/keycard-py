@@ -99,6 +99,10 @@ EVENTS = [
         'session': None,
         'is_secure_channel_lost': False,
     }),
+    ('card_resets_the_channel', lambda s: s.channel_reset(), {
+        'session': None,
+        'is_secure_channel_lost': False,
+    }),
     ('right_pin', lambda s: s.pin_verified(), {
         'is_pin_verified': True,
         'pin_tries_left': None,

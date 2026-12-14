@@ -142,6 +142,10 @@ class Applet3:
     def refuse_unblock_pin(self, sw):
         self.fake.replies[constants.INS_UNBLOCK_PIN] = (b'', sw)
 
+    def refuse_inside(self, ins, sw):
+        self.fake.plain_6982 = False
+        self.fake.replies[ins] = (b'', sw)
+
 
 class Applet4:
     """Applet 4.0 on V4Card, behind a FailingOnce."""
@@ -167,6 +171,9 @@ class Applet4:
 
     def refuse_unblock_pin(self, sw):
         self.fake.wrong_puk_sw = sw
+
+    def refuse_inside(self, ins, sw):
+        self.fake.replies[ins] = (b'', sw)
 
 
 @pytest.fixture(params=[Applet3, Applet4], ids=['v3', 'v4'])
@@ -540,9 +547,12 @@ def test_bad_command_mac_is_answered_with_a_plain_6982():
 
     assert error.value.sw == 0x6982
     assert transport.responses[-1] == APDUResponse(b'', 0x6982)
-    with pytest.raises(APDUError) as error:
+    answered = len(transport.responses)
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
         keycard.verify_pin(PIN)
-    assert error.value.sw == 0x6985
+    assert len(transport.responses) == answered
 
 
 def test_keycard_has_no_mutually_authenticate():
@@ -751,6 +761,80 @@ def test_opening_the_channel_again_ends_a_lost_channel(call):
 
     assert not kc.state.is_secure_channel_lost
     assert len(card.inner_apdus) == before + 1
+
+
+@pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
+def test_a_command_with_a_bad_mac_closes_the_channel_on_both_sides(call):
+    card = plain_card()
+    transport = CorruptingOnce(card)
+    kc = verified_v3_keycard(transport)
+    session = kc.session
+    transport.corrupt = True
+
+    with pytest.raises(APDUError) as error:
+        kc.get_key_path
+
+    assert type(error.value) is APDUError
+    assert error.value.sw == 0x6982
+    assert not session.is_open
+    assert not kc.is_secure_channel_open
+    assert not kc.state.is_secure_channel_lost
+    assert kc.is_pin_verified
+    before = len(card.inner_apdus)
+    call(kc)
+    assert len(card.inner_apdus) == before
+    kc.open_secure_channel()
+    assert kc.get_key_path == 'm'
+
+
+def test_a_6982_inside_the_channel_keeps_it_open(card):
+    keycard = card.verified()
+    card.refuse_inside(constants.INS_GET_STATUS, 0x6982)
+
+    with pytest.raises(APDUError) as error:
+        keycard.status
+
+    assert error.value.sw == 0x6982
+    assert keycard.is_secure_channel_open
+    assert not keycard.state.is_secure_channel_lost
+    before = len(card.fake.inner_apdus)
+    assert keycard.verify_pin(PIN)
+    assert len(card.fake.inner_apdus) == before + 1
+
+
+def test_another_plain_status_word_is_handled_as_before(card):
+    keycard = card.verified()
+    KeyCard(card.fake).select()
+
+    with pytest.raises(APDUError) as error:
+        keycard.status
+
+    assert error.value.sw == 0x6985
+    if keycard.secure_channel_version == SecureChannelVersion.V1:
+        assert keycard.is_secure_channel_open
+        assert not keycard.state.is_secure_channel_lost
+    else:
+        assert not keycard.is_secure_channel_open
+        assert keycard.state.is_secure_channel_lost
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.verify_pin(PIN),
+    lambda kc: kc.unblock_pin(PUK, PIN),
+], ids=['verify_pin', 'unblock_pin'])
+def test_a_pin_command_with_a_bad_mac_keeps_the_pin_verified(call):
+    transport = CorruptingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    transport.corrupt = True
+
+    with pytest.raises(APDUError) as error:
+        call(kc)
+
+    assert type(error.value) is APDUError
+    assert error.value.sw == 0x6982
+    assert not kc.is_secure_channel_open
+    assert not kc.state.is_secure_channel_lost
+    assert kc.is_pin_verified
 
 
 @pytest.mark.parametrize('lose', [True, False], ids=['lost', 'tampered'])

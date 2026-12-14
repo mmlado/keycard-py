@@ -50,7 +50,7 @@ The secret, set at initialization and changeable later, that a client must know 
 _Avoid_: shared secret, pairing password
 
 **Lost Secure Channel**:
-A secure channel the card may still hold open while the client has no session for it, as after a transport error. It ends when the applet is selected again, a channel opens, the card refuses an open, the card loses power, or the card is factory reset.
+A secure channel the card may still hold open while the client has no session for it, as after a transport error. It ends when the applet is selected again, a channel opens, the card refuses an open, the card loses power, or the card is factory reset. A secured command the card answers with a plain 6982 leaves none: the card reset its channel before answering.
 _Avoid_: dropped channel, stale session
 
 ### Credentials
