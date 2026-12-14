@@ -683,6 +683,19 @@ def test_plain_command_refuses_a_lost_channel_without_sending(call, how):
     assert transport.sent == sent
 
 
+@pytest.mark.parametrize('how', ['failing', 'tampered'])
+def test_sign_pinless_refuses_a_lost_channel_before_its_digest(how):
+    transport = TamperingOnce(plain_card())
+    kc = verified_v3_keycard(transport)
+    close_the_channel(transport, kc, how)
+    sent = transport.sent
+
+    with pytest.raises(InvalidStateError, match=LOST):
+        kc.sign_pinless(DIGEST[:31])
+
+    assert transport.sent == sent
+
+
 @pytest.mark.parametrize('lose', [True, False], ids=['lost', 'tampered'])
 @pytest.mark.parametrize('call', PLAIN_CALLS, ids=PLAIN_IDS)
 def test_open_failing_after_the_card_opened_loses_the_channel(call, lose):
