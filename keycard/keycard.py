@@ -521,10 +521,11 @@ class KeyCard:
         Args:
             pin (str): The user-entered PIN.
 
-        A failed attempt also clears a previous verification, as it does on
-        the card, except a plain 6982: the card closed its channel without
-        looking at the PIN, so a previous verification stays. After a wrong
-        PIN the number of tries left is in
+        A failure after the command is sent also clears a previous
+        verification, as a wrong PIN does on the card, except a plain 6982:
+        the card closed its channel without looking at the PIN, so a
+        previous verification stays. A call refused before anything is sent
+        leaves it too. After a wrong PIN the number of tries left is in
         ``pin_tries_left``, which is None until then and after a right PIN.
 
         Returns:
@@ -539,9 +540,10 @@ class KeyCard:
             PINBlockedError: If the PIN has no tries left.
             APDUError: For other status word errors returned by the card.
         '''
+        check(self._state, Need.SECURE_CHANNEL)
+        data = credentials.pin(pin)
+
         try:
-            check(self._state, Need.SECURE_CHANNEL)
-            data = credentials.pin(pin)
             self._send_secret(
                 constants.INS_VERIFY_PIN, data, WrongPINError, PINBlockedError)
         except PINBlockedError:
