@@ -183,6 +183,21 @@ def test_a_6982_from_the_table_is_plain_and_keeps_the_channel():
     assert keycard.verify_pin(PIN)
 
 
+def test_a_6982_from_the_table_can_be_answered_in_the_channel():
+    card = V3Card()
+    card.plain_6982 = False
+    keycard = opened(card)
+    card.replies[0xF2] = (b'', 0x6982)
+
+    response = keycard.send_raw_apdu(keycard.session.wrap(0xF2, 0, 0, b''))
+
+    assert response.status_word == 0x9000 and response.data
+    with pytest.raises(APDUError) as error:
+        keycard.session.unwrap(response)
+    assert error.value.sw == 0x6982
+    assert keycard.verify_pin(PIN)
+
+
 def opened_by_hand(card):
     keycard = initialized(card)
     pairing = keycard.pair(PAIRING_SECRET)

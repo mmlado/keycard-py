@@ -131,3 +131,65 @@ def test_v1_open_the_card_refuses_leaves_plain_commands(verified_keycard):
     assert excinfo.value.sw == 0x6982
     assert not keycard.state.is_secure_channel_lost
     assert keycard.get_data() == b'kept'
+
+
+class TamperingOnce:
+    """Passes APDUs on, flipping a byte of the next one's MAC or tag."""
+
+    def __init__(self, transport):
+        self.transport = transport
+        self.tamper = False
+
+    def connect(self):
+        self.transport.connect()
+
+    def disconnect(self):
+        self.transport.disconnect()
+
+    def send_apdu(self, apdu):
+        if self.tamper:
+            self.tamper = False
+            # The MAC starts the data on 3.x; the tag ends it on 4.x.
+            at = len(apdu) - 1 if apdu[1] == constants.INS_SECURED_APDU else 5
+            apdu = apdu[:at] + bytes([apdu[at] ^ 1]) + apdu[at + 1:]
+        return self.transport.send_apdu(apdu)
+
+
+@pytest.mark.destructive
+def test_a_command_the_card_cannot_verify_closes_the_channel(
+        verified_keycard):
+    keycard = verified_keycard
+    transport = TamperingOnce(keycard.transport)
+    keycard.transport = transport
+    transport.tamper = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.status
+
+    assert type(excinfo.value) is APDUError
+    assert excinfo.value.sw == 0x6982
+    assert not keycard.is_secure_channel_open
+    assert not keycard.state.is_secure_channel_lost
+    keycard.open_secure_channel()
+    assert keycard.status.pin_retry_count == 3
+    keycard.store_data(b'kept')
+    assert keycard.get_data() == b'kept'
+
+
+@pytest.mark.destructive
+def test_verify_pin_the_card_cannot_verify_keeps_the_pin_verified(
+        verified_keycard):
+    keycard = verified_keycard
+    transport = TamperingOnce(keycard.transport)
+    keycard.transport = transport
+    transport.tamper = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.verify_pin('000000')
+
+    assert type(excinfo.value) is APDUError
+    assert excinfo.value.sw == 0x6982
+    assert keycard.is_pin_verified
+    keycard.open_secure_channel()
+    assert keycard.status.pin_retry_count == 3
+    keycard.change_pin(PIN)

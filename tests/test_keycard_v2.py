@@ -319,6 +319,7 @@ def test_a_command_with_a_bad_tag_closes_the_channel_on_both_sides():
     keycard = keycard_for(transport)
     keycard.init(PIN, PUK)
     assert keycard.verify_pin(PIN)
+    session = keycard.session
     transport.tamper = True
 
     with pytest.raises(APDUError) as excinfo:
@@ -326,12 +327,38 @@ def test_a_command_with_a_bad_tag_closes_the_channel_on_both_sides():
 
     assert type(excinfo.value) is APDUError
     assert excinfo.value.sw == 0x6982
+    assert not session.is_open
     assert card.channel is None
     assert not keycard.is_secure_channel_open
-    assert keycard.state.is_secure_channel_lost
+    assert not keycard.state.is_secure_channel_lost
     assert keycard.is_pin_verified
+    with pytest.raises(APDUError) as excinfo:
+        keycard.get_data()
+    assert excinfo.value.sw == 0x6985
+    assert transport.apdus[-1][:2] == bytes([0x80, constants.INS_GET_DATA])
     keycard.open_secure_channel()
     assert keycard.status.pin_retry_count == 3
+
+
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.verify_pin(PIN),
+    lambda kc: kc.unblock_pin(PUK, PIN),
+], ids=['verify_pin', 'unblock_pin'])
+def test_a_pin_command_with_a_bad_tag_keeps_the_pin_verified(call):
+    transport = TamperingOnce(V4Card())
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    assert keycard.verify_pin(PIN)
+    transport.tamper = True
+
+    with pytest.raises(APDUError) as excinfo:
+        call(keycard)
+
+    assert type(excinfo.value) is APDUError
+    assert excinfo.value.sw == 0x6982
+    assert not keycard.is_secure_channel_open
+    assert not keycard.state.is_secure_channel_lost
+    assert keycard.is_pin_verified
 
 
 def test_open_secure_channel_after_transport_error():
@@ -423,16 +450,35 @@ LOST = (
     'again first$')
 
 
-@pytest.mark.parametrize('how', ['transport', 'handshake'])
+class TamperingReplyOnce(FailingOnce):
+    """Flips a bit of the next response's data."""
+
+    tamper = False
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        response = super().send_apdu(apdu)
+        if not self.tamper:
+            return response
+        self.tamper = False
+        return APDUResponse(
+            bytes([response.data[0] ^ 1]) + response.data[1:],
+            response.status_word)
+
+
+@pytest.mark.parametrize('how', ['transport', 'tampered', 'handshake'])
 def test_get_data_refuses_a_lost_channel_without_sending(how):
     card = V4Card()
     card.data[constants.StorageSlot.PUBLIC] = b'data'
-    transport = FailingOnce(card)
+    transport = TamperingReplyOnce(card)
     keycard = keycard_for(transport)
     keycard.init(PIN, PUK)
     if how == 'transport':
         transport.error = ConnectionError('reader gone')
         with pytest.raises(ConnectionError):
+            keycard.status
+    elif how == 'tampered':
+        transport.tamper = True
+        with pytest.raises(InvalidResponseError):
             keycard.status
     else:
         card.sign_transcript = False

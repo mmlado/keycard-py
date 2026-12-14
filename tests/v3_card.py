@@ -59,6 +59,8 @@ class V3Card:
         self.replies: dict[int, tuple[bytes, int]] = {}
         self.version = (3, 2)
         self.inner_apdus: list[bytes] = []
+        # 3.2 answers any 6982 plain; False answers the table's in the channel.
+        self.plain_6982 = True
         self._wipe()
 
     def _wipe(self) -> None:
@@ -93,7 +95,7 @@ class V3Card:
                 return self._process_init(apdu)
             return self._process(apdu)
         except _Refused as refused:
-            if self.is_open and refused.sw != 0x6982:
+            if self.is_open and (refused.sw != 0x6982 or not self.plain_6982):
                 return self._respond(b'', refused.sw)
             return APDUResponse(b'', refused.sw)
 
