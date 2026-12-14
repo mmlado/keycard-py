@@ -198,6 +198,17 @@ def test_select_refuses_a_card_public_key_that_is_not_a_point():
     assert kc.card_public_key is None
 
 
+@pytest.mark.parametrize('answer', [b'', b'\x80'], ids=['empty', 'bare tag'])
+def test_select_refuses_a_reply_too_short_to_parse(answer):
+    transport = MagicMock()
+    transport.send_apdu.return_value = APDUResponse(answer, 0x9000)
+    kc = KeyCard(transport)
+
+    with pytest.raises(InvalidResponseError):
+        kc.select()
+    assert not kc.is_selected
+
+
 def test_select_sends_the_keycard_aid():
     transport = FailingOnce(V3Card())
 

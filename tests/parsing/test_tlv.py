@@ -4,60 +4,56 @@ from keycard.exceptions import InvalidResponseError
 from keycard.parsing import tlv
 
 
-def test_parse_tlv_unsupported_length():
+def test_template_refuses_an_unsupported_length():
     data = bytes([0x01, 0x85, 0, 0, 0, 0, 0])
     with pytest.raises(InvalidResponseError):
-        tlv.parse_tlv(data)
+        tlv.Template(data)
 
 
-def test_parse_tlv_length_exceeds_buffer():
+def test_template_refuses_a_length_past_the_end():
     data = bytes([0x01, 0x82, 0x01])
     with pytest.raises(InvalidResponseError):
-        tlv.parse_tlv(data)
+        tlv.Template(data)
 
 
-def test_parse_tlv_constructed_not_descended():
+def test_template_does_not_read_into_a_constructed_value():
     data = bytes([0xA1, 0x03, 0x80, 0x01, 0xAA])
-    result = tlv.parse_tlv(data)
-    assert result[0xA1][0] == b'\x80\x01\xAA'
+    template = tlv.Template(data)
+    assert template.require(0xA1) == b'\x80\x01\xAA'
+    assert template.get(0x80) is None
 
 
-def test_parse_tlv_single():
+def test_template_reads_a_single_tag():
     data = bytes([0x01, 0x03, ord('a'), ord('b'), ord('c')])
-    result = tlv.parse_tlv(data)
-    assert 0x01 in result
-    assert result[0x01][0] == b'abc'
+    assert tlv.Template(data).require(0x01) == b'abc'
 
 
-def test_parse_tlv_multiple_tags():
+def test_template_reads_several_tags():
     data = bytes([
         0x01, 0x02, ord('h'), ord('i'),
         0x02, 0x01, ord('x')])
-    result = tlv.parse_tlv(data)
-    assert result[0x01][0] == b'hi'
-    assert result[0x02][0] == b'x'
+    template = tlv.Template(data)
+    assert template.require(0x01) == b'hi'
+    assert template.require(0x02) == b'x'
 
 
-def test_parse_tlv_repeated_tag():
+def test_template_reads_a_repeated_tag():
     data = bytes([
         0x01, 0x01, ord('a'),
         0x01, 0x02, ord('b'), ord('c')
     ])
-    result = tlv.parse_tlv(data)
-    assert result[0x01][0] == b'a'
-    assert result[0x01][1] == b'bc'
+    assert tlv.Template(data).all(0x01) == [b'a', b'bc']
 
 
-def test_parse_tlv_long_length():
+def test_template_reads_a_long_length():
     data = bytes([0x10, 0x82, 0x01, 0x01]) + b'a' * 257
-    result = tlv.parse_tlv(data)
-    assert result[0x10][0] == b'a' * 257
+    assert tlv.Template(data).require(0x10) == b'a' * 257
 
 
-def test_parse_tlv_incomplete_value():
+def test_template_refuses_an_incomplete_value():
     data = bytes([0x01, 0x05, ord('a'), ord('b'), ord('c')])
     with pytest.raises(InvalidResponseError):
-        tlv.parse_tlv(data)
+        tlv.Template(data)
 
 
 REPLY = bytes.fromhex('A1 09 80 02 0102 80 01 03 81 00'.replace(' ', ''))

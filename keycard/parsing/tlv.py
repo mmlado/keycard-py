@@ -6,7 +6,7 @@ from ber_tlv.tlv import BadLength, BadTag, Tlv, UnexpectedEnd
 from keycard.exceptions import InvalidResponseError
 
 
-def parse_tlv(data: bytes) -> defaultdict[int, list[bytes]]:
+def _parse_tlv(data: bytes) -> defaultdict[int, list[bytes]]:
     """
     Parses one level of BER-TLV encoded data.
 
@@ -49,7 +49,7 @@ class Template:
             InvalidResponseError: If the data is not valid BER-TLV.
         """
         self._name = name
-        self._values = parse_tlv(data)
+        self._values = _parse_tlv(data)
 
     def template(self, tag: int) -> 'Template':
         """The template under a tag."""
