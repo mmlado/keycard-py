@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from keycard import constants
+from keycard.apdu import APDUResponse
 from keycard.constants import DerivationOption, LoadKeyType
 from keycard.exceptions import (
     APDUError,
@@ -186,7 +187,7 @@ def test_commands_after_init_use_the_channel():
 
     assert keycard.verify_pin(PIN) is True
     assert keycard.verify_pin('000000') is False
-    assert keycard.status.pin_retry_count == 3
+    assert keycard.status.pin_retry_count == 2
     assert card.counter == 4
 
 
@@ -201,7 +202,7 @@ def test_tries_left_after_a_wrong_pin_and_a_wrong_puk():
     assert keycard.verify_pin(PIN) is True
     assert keycard.pin_tries_left is None
 
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(APDUError):
         keycard.unblock_pin('000000000000', '654321')
     assert keycard.puk_tries_left == 4
@@ -213,7 +214,7 @@ def test_last_wrong_pin_raises_pin_blocked_with_no_tries_left():
     card = V4Card()
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
-    card.wrong_pin_sw = 0x63C0
+    card.pin_tries = 1
 
     with pytest.raises(PINBlockedError):
         keycard.verify_pin('000000')
@@ -247,7 +248,7 @@ def test_wrong_puk_raises_with_the_tries_left(sw, error, tries_left):
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     card.wrong_puk_sw = sw
 
     with pytest.raises(error) as excinfo:
@@ -262,7 +263,7 @@ def test_unblock_pin_forgets_both_tries_left():
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', '654321')
 
@@ -277,10 +278,10 @@ def test_unblock_pin_refused_while_not_blocked_keeps_the_tries_left():
     keycard = keycard_for(card)
     keycard.init(PIN, PUK)
     keycard.verify_pin('000000')
-    card.pin_blocked = True
+    card.pin_tries = 0
     with pytest.raises(WrongPUKError):
         keycard.unblock_pin('000000000000', '654321')
-    card.pin_blocked = False
+    card.pin_tries = 2
 
     with pytest.raises(APDUError):
         keycard.unblock_pin(PUK, '654321')
@@ -298,6 +299,39 @@ def test_card_error_comes_back_as_apdu_error():
 
     assert excinfo.value.sw == 0x6D00
     assert keycard.is_secure_channel_open
+
+
+class TamperingOnce(FailingOnce):
+    """Flips a bit of the next command's tag."""
+
+    tamper = False
+
+    def send_apdu(self, apdu: bytes) -> APDUResponse:
+        if self.tamper:
+            self.tamper = False
+            apdu = apdu[:-1] + bytes([apdu[-1] ^ 1])
+        return super().send_apdu(apdu)
+
+
+def test_a_command_with_a_bad_tag_closes_the_channel_on_both_sides():
+    card = V4Card()
+    transport = TamperingOnce(card)
+    keycard = keycard_for(transport)
+    keycard.init(PIN, PUK)
+    assert keycard.verify_pin(PIN)
+    transport.tamper = True
+
+    with pytest.raises(APDUError) as excinfo:
+        keycard.status
+
+    assert type(excinfo.value) is APDUError
+    assert excinfo.value.sw == 0x6982
+    assert card.channel is None
+    assert not keycard.is_secure_channel_open
+    assert keycard.state.is_secure_channel_lost
+    assert keycard.is_pin_verified
+    keycard.open_secure_channel()
+    assert keycard.status.pin_retry_count == 3
 
 
 def test_open_secure_channel_after_transport_error():

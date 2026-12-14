@@ -163,7 +163,7 @@ class Applet4:
         return keycard
 
     def block_pin(self):
-        self.fake.pin_blocked = True
+        self.fake.pin_tries = 0
 
     def refuse_unblock_pin(self, sw):
         self.fake.wrong_puk_sw = sw

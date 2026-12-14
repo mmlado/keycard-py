@@ -1,6 +1,8 @@
+import contextlib
 from hashlib import sha256
 from typing import Optional
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
@@ -17,6 +19,8 @@ from tests.fakes import tlv
 from tests.identity_helpers import CardIdentity, make_card_identity
 
 LABEL = b'sc_v2_ccm'
+TAG_SIZE = 8
+PIN_TRIES = 3
 MASTER_PUBLIC_KEY = b'\x04' + bytes(range(64))
 
 
@@ -29,9 +33,8 @@ class V4Card:
         self.counter = 0
         self.pin: Optional[bytes] = None
         self.puk: Optional[bytes] = None
-        self.pin_blocked = False
+        self.pin_tries = 0
         self.lee_mode = False
-        self.wrong_pin_sw = 0x63C2
         self.wrong_puk_sw = 0x63C4
         self.inner_apdus: list[bytes] = []
         self.replies: dict[int, tuple[bytes, int]] = {}
@@ -48,7 +51,7 @@ class V4Card:
     def select_response(self) -> bytes:
         status = 0x00
         if self.pin is not None:
-            status = 0x33 if self.lee_mode else 0x13
+            status = 0x10 | self.pin_tries | (0x20 if self.lee_mode else 0)
         inner = (
             tlv(0x02, b'\x04\x00') + tlv(0x8C, bytes([status]))
             + tlv(0x8E, b'') + tlv(0x8D, b'\x1f')
@@ -82,7 +85,8 @@ class V4Card:
         okm = HKDF(
             algorithm=hashes.SHA256(), length=32, salt=salt, info=LABEL
         ).derive(ephemeral.exchange(ec.ECDH(), peer))
-        self.channel = (AESCCM(okm[:16], 8), AESCCM(okm[16:], 8))
+        self.channel = (
+            AESCCM(okm[:16], TAG_SIZE), AESCCM(okm[16:], TAG_SIZE))
         self.counter = 0
 
         transcript = LABEL + salt + client_public_key + card_public_key
@@ -96,7 +100,13 @@ class V4Card:
         assert self.channel is not None
         h2c, c2h = self.channel
         nonce = self.counter.to_bytes(13, 'big')
-        inner = h2c.decrypt(nonce, data, None)
+        inner: Optional[bytes] = None
+        if len(data) >= 5 + TAG_SIZE:
+            with contextlib.suppress(InvalidTag):
+                inner = h2c.decrypt(nonce, data, None)
+        if inner is None:
+            self.channel = None
+            return APDUResponse(b'', 0x6982)
         self.inner_apdus.append(inner)
         payload, sw = self._handle(inner)
         response = c2h.encrypt(nonce, payload + sw.to_bytes(2, 'big'), None)
@@ -110,16 +120,17 @@ class V4Card:
             return self.replies[ins]
         if ins == 0xFE:
             self.pin, self.puk = data[:6], data[6:18]
+            self.pin_tries = PIN_TRIES
             return b'', 0x9000
         if ins == 0x22:
-            if not self.pin_blocked:
+            if self.pin_tries:
                 return b'', 0x6985
             if data[:12] != self.puk:
                 return b'', self.wrong_puk_sw
-            self.pin, self.pin_blocked = data[12:], False
+            self.pin, self.pin_tries = data[12:], PIN_TRIES
             return b'', 0x9000
         if ins == 0x20:
-            return b'', 0x9000 if data == self.pin else self.wrong_pin_sw
+            return self._verify_pin(data)
         if ins == 0x84:
             return bytes(inner[2]), 0x9000
         if ins == 0xCA:
@@ -128,7 +139,14 @@ class V4Card:
         if ins == 0xC2 and not data:
             return tlv(0xA1, tlv(0x80, MASTER_PUBLIC_KEY)), 0x9000
         if ins == 0xF2:
-            status = tlv(0x02, b'\x03') + tlv(0x02, b'\x05') + tlv(
-                0x01, b'\x00')
+            status = tlv(0x02, bytes([self.pin_tries])) + tlv(
+                0x02, b'\x05') + tlv(0x01, b'\x00')
             return tlv(0xA3, status), 0x9000
         return b'', 0x6D00
+
+    def _verify_pin(self, pin: bytes) -> tuple[bytes, int]:
+        if self.pin_tries and pin == self.pin:
+            self.pin_tries = PIN_TRIES
+            return b'', 0x9000
+        self.pin_tries = max(self.pin_tries - 1, 0)
+        return b'', 0x63C0 | self.pin_tries
