@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.serialization import (
 from ecdsa import SECP256k1
 
 from keycard.constants import DerivationOption, LoadKeyType
+from keycard.exceptions import APDUError
 from keycard.secure_channel import SecureChannelVersion
 
 pytestmark = [pytest.mark.card, pytest.mark.destructive]
@@ -18,8 +19,8 @@ SEED = bytes(range(64))
 HARDENED = 0x80000000
 
 
-def bip32_hardened(seed, *indexes):
-    """The public key and chain code at a path of hardened indexes."""
+def bip32_hardened_private(seed, *indexes):
+    """The private key and chain code at a path of hardened indexes."""
     key = hmac.new(b'Bitcoin seed', seed, sha512).digest()
     for index in indexes:
         child = hmac.new(
@@ -31,11 +32,17 @@ def bip32_hardened(seed, *indexes):
             int.from_bytes(child[:32], 'big') + int.from_bytes(key[:32], 'big')
         ) % SECP256k1.order
         key = private_key.to_bytes(32, 'big') + child[32:]
+    return key[:32], key[32:]
+
+
+def bip32_hardened(seed, *indexes):
+    """The public key and chain code at a path of hardened indexes."""
+    private_key, chain_code = bip32_hardened_private(seed, *indexes)
     public_key = ec.derive_private_key(
-        int.from_bytes(key[:32], 'big'), ec.SECP256K1()).public_key()
+        int.from_bytes(private_key, 'big'), ec.SECP256K1()).public_key()
     return (
         public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint),
-        key[32:],
+        chain_code,
     )
 
 
@@ -90,3 +97,29 @@ def test_export_extended_public_key(verified_keycard):
     assert exported.public_key == public_key
     assert exported.chain_code == chain_code
     assert exported.private_key is None
+
+
+def test_export_private_key_at_an_eip1581_path(verified_keycard):
+    keycard = verified_keycard
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+
+    exported = keycard.export_key(
+        DerivationOption.DERIVE, False, "m/43'/60'/1581'/0'/0'")
+
+    private_key, _ = bip32_hardened_private(SEED, 43, 60, 1581, 0, 0)
+    assert exported.private_key == private_key
+    assert exported.public_key is None
+    assert exported.chain_code is None
+
+
+def test_export_private_key_outside_eip1581_is_refused(verified_keycard):
+    keycard = verified_keycard
+    keycard.load_key(LoadKeyType.BIP39_SEED, bip39_seed=SEED)
+    path = "m/44'/60'/0'/0'/0'"
+
+    with pytest.raises(APDUError) as error:
+        keycard.export_key(DerivationOption.DERIVE, False, path)
+
+    assert error.value.sw == 0x6985
+    exported = keycard.export_key(DerivationOption.DERIVE, True, path)
+    assert exported.public_key == bip32_hardened(SEED, 44, 60, 0, 0, 0)[0]
