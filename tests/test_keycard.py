@@ -949,11 +949,24 @@ def test_verify_pin_refuses_a_malformed_pin_without_sending(
         keycard.verify_pin(pin)
 
     assert card.transport.sent == sent
-    assert not keycard.is_pin_verified
+    assert keycard.is_pin_verified
+
+
+def test_verify_pin_refuses_a_malformed_pin_leaving_the_tries_left():
+    transport = FailingOnce(V3Card())
+    kc = v3_keycard(transport)
+    kc.verify_pin('000000')
+    sent = transport.sent
+
+    with pytest.raises(ValueError, match='PIN must be 6 digits'):
+        kc.verify_pin('12345')
+
+    assert transport.sent == sent
+    assert kc.pin_tries_left == 2
 
 
 @pytest.mark.parametrize('how', ['failing', 'tampered'])
-def test_verify_pin_after_the_channel_closed_clears_verification(how):
+def test_verify_pin_after_the_channel_closed_keeps_verification(how):
     transport = TamperingOnce(V3Card())
     kc = verified_v3_keycard(transport)
     close_the_channel(transport, kc, how)
@@ -965,7 +978,28 @@ def test_verify_pin_after_the_channel_closed_clears_verification(how):
         kc.verify_pin(PIN)
 
     assert transport.sent == sent
-    assert not kc.is_pin_verified
+    assert kc.is_pin_verified
+
+
+def test_verify_pin_after_a_plain_6982_keeps_verification():
+    card = V3Card()
+    transport = CorruptingOnce(card)
+    kc = verified_v3_keycard(transport)
+    transport.corrupt = True
+    with pytest.raises(APDUError):
+        kc.get_key_path
+    answered = len(transport.responses)
+
+    with pytest.raises(
+            SecureChannelNotOpenError,
+            match='Secure Channel must be satisfied'):
+        kc.verify_pin(PIN)
+
+    assert len(transport.responses) == answered
+    assert kc.is_pin_verified
+    kc.open_secure_channel()
+    kc.remove_key()
+    assert card.inner_apdus[-1][1] == constants.INS_REMOVE_KEY
 
 
 def test_verify_pin_checks_the_channel_before_the_pin():
@@ -980,6 +1014,27 @@ def test_verify_pin_checks_the_channel_before_the_pin():
         kc.verify_pin(b'123456')
 
     assert transport.sent == sent
+    assert kc.is_pin_verified
+
+
+def test_verify_pin_failing_while_sending_clears_verification(card):
+    keycard = card.verified()
+    card.transport.error = ConnectionError('reader gone')
+
+    with pytest.raises(ConnectionError):
+        keycard.verify_pin(PIN)
+
+    assert not keycard.is_pin_verified
+
+
+def test_verify_pin_with_a_tampered_reply_clears_verification():
+    transport = TamperingOnce(V3Card())
+    kc = verified_v3_keycard(transport)
+    transport.tamper = True
+
+    with pytest.raises(InvalidResponseError):
+        kc.verify_pin(PIN)
+
     assert not kc.is_pin_verified
 
 
