@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `keycard.parsing.metadata.Metadata` reads and writes the card's name and wallet numbers, which clients keep in the PUBLIC data slot: `Metadata.parse(card.get_data())` and `card.store_data(metadata.to_bytes())`
+
 ### Fixed
 
 - `init` took 0 for `pin_retries` or `puk_retries` as the default; it now raises `ValueError`, as for any other value out of range

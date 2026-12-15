@@ -68,6 +68,14 @@ keycard.parsing.lee\_keys module
    :show-inheritance:
    :undoc-members:
 
+keycard.parsing.metadata module
+-------------------------------
+
+.. automodule:: keycard.parsing.metadata
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 keycard.parsing.signature\_result module
 ----------------------------------------
 

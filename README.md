@@ -197,6 +197,22 @@ result = card.sign_with_path(
 )
 ```
 
+### Card metadata
+
+Clients keep the card's name and the numbers of its wallets in the card's public data slot:
+
+```python
+from keycard.parsing.metadata import Metadata
+
+card.store_data(Metadata('My card', wallets={0, 1, 2}).to_bytes())
+
+metadata = Metadata.parse(card.get_data())
+metadata.name     # 'My card'
+metadata.wallets  # {0, 1, 2}
+```
+
+The name can have up to 20 bytes in UTF-8. `get_data()` returns `b''` for a card without metadata, for which `parse` raises `InvalidResponseError`.
+
 ### Applet 4.x features
 
 ```python
