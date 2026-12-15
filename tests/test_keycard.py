@@ -599,6 +599,116 @@ def test_unpair_refused_keeps_the_pairing():
     assert kc.pairing == pairing
 
 
+def paired_clients(card, count):
+    """Clients of one card, each with its own pairing."""
+    clients = [v3_keycard(card)]
+    for _ in range(count - 1):
+        client = KeyCard(card)
+        client.select()
+        client.pair(PAIRING_SECRET)
+        clients.append(client)
+    return clients
+
+
+def open_and_verify(keycard):
+    keycard.select()
+    keycard.open_secure_channel()
+    assert keycard.verify_pin(PIN)
+
+
+def unpaired_slots(card):
+    return [apdu[2] for apdu in card.inner_apdus if apdu[1] == 0x13]
+
+
+def test_unpair_others_keeps_only_the_own_pairing():
+    card = V3Card()
+    first, own, last = paired_clients(card, 3)
+    pairing = own.pairing
+    open_and_verify(own)
+
+    own.unpair_others()
+
+    assert list(card.pairings) == [pairing.slot]
+    assert own.pairing == pairing
+    assert own.verify_pin(PIN)
+    for other in (first, last):
+        other.select()
+        with pytest.raises(APDUError) as error:
+            other.open_secure_channel()
+        assert error.value.sw == 0x6A86
+    open_and_verify(own)
+
+
+@pytest.mark.parametrize('slots', [5, 10, 100])
+@pytest.mark.parametrize('own_slot', [0, 1, 4])
+def test_unpair_others_tries_every_slot_the_card_has(slots, own_slot):
+    card = V3Card()
+    card.pairing_slots = slots
+    keycard = paired_clients(card, own_slot + 1)[-1]
+    assert keycard.pairing.slot == own_slot
+    card.pairings[slots - 1] = card.pairings[own_slot]
+    open_and_verify(keycard)
+
+    keycard.unpair_others()
+
+    assert unpaired_slots(card) == [
+        slot for slot in range(slots + 1) if slot != own_slot]
+    assert list(card.pairings) == [own_slot]
+
+
+def test_unpair_others_without_an_own_pairing_frees_every_slot():
+    card = V3Card()
+    keycard = paired_clients(card, 2)[-1]
+    open_and_verify(keycard)
+    keycard.unpair(keycard.pairing.slot)
+    assert keycard.pairing is None
+
+    keycard.unpair_others()
+
+    assert card.pairings == {}
+
+
+def test_unpair_others_keeps_the_ephemeral_slot():
+    card = V3Card()
+    keycard = v3_keycard(card)
+    keycard.select()
+    keycard.pair(PAIRING_SECRET, constants.PairingMode.EPHEMERAL)
+    keycard.open_secure_channel()
+    assert keycard.verify_pin(PIN)
+
+    keycard.unpair_others()
+
+    assert list(card.pairings) == [0xFF]
+    assert 0xFF not in unpaired_slots(card)
+    assert keycard.pairing.slot == 0xFF
+
+
+@pytest.mark.parametrize('sw', [0x6985, 0x6F00])
+def test_unpair_others_raises_for_another_status_word(sw):
+    card = V3Card()
+    keycard = verified_v3_keycard(card)
+    pairing = keycard.pairing
+    card.replies[constants.INS_UNPAIR] = (b'', sw)
+
+    with pytest.raises(APDUError) as error:
+        keycard.unpair_others()
+
+    assert error.value.sw == sw
+    assert len(unpaired_slots(card)) == 1
+    assert keycard.pairing == pairing
+
+
+def test_unpair_others_needs_a_verified_pin_before_sending():
+    transport = FailingOnce(V3Card())
+    keycard = v3_keycard(transport)
+    sent = transport.sent
+
+    with pytest.raises(PINNotVerifiedError):
+        keycard.unpair_others()
+
+    assert transport.sent == sent
+
+
 def close_the_channel(transport, keycard, how):
     if how == 'select':
         keycard.select()
@@ -613,8 +723,12 @@ def close_the_channel(transport, keycard, how):
         keycard.status
 
 
+@pytest.mark.parametrize('call', [
+    lambda kc: kc.unpair(0),
+    lambda kc: kc.unpair_others(),
+], ids=['unpair', 'unpair_others'])
 @pytest.mark.parametrize('how', ['failing', 'tampered', 'select'])
-def test_unpair_needs_an_open_channel_before_sending(how):
+def test_unpairing_needs_an_open_channel_before_sending(how, call):
     transport = TamperingOnce(V3Card())
     kc = verified_v3_keycard(transport)
     pairing = kc.pairing
@@ -624,7 +738,7 @@ def test_unpair_needs_an_open_channel_before_sending(how):
     with pytest.raises(
             SecureChannelNotOpenError,
             match='Secure Channel must be satisfied'):
-        kc.unpair(pairing.slot)
+        call(kc)
 
     assert transport.sent == sent
     assert kc.pairing == pairing

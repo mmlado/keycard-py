@@ -14,7 +14,6 @@ from keycard.apdu import APDUResponse
 from tests.fakes import tlv
 
 BLOCK = 16
-PAIRING_SLOTS = 10
 EPHEMERAL_SLOT = 0xFF
 DEFAULT_REPLY = (b'', 0x9000)
 INITIALIZED_INS = frozenset({
@@ -58,6 +57,8 @@ class V3Card:
     def __init__(self) -> None:
         self.replies: dict[int, tuple[bytes, int]] = {}
         self.version = (3, 2)
+        # Applets 3.0 and 3.1.0 have 5; 3.1.1 and 3.1.2 have 100.
+        self.pairing_slots = 10
         self.inner_apdus: list[bytes] = []
         # 3.2 answers any 6982 plain; False answers the table's in the channel.
         self.plain_6982 = True
@@ -126,6 +127,9 @@ class V3Card:
             return self._respond(self._verify_pin(self._preprocess(apdu)))
         if ins == 0x22 and ins not in self.replies:
             return self._respond(self._unblock_pin(self._preprocess(apdu)))
+        if ins == 0x13 and ins not in self.replies:
+            self._preprocess(apdu)
+            return self._respond(self._unpair(p1))
         # Only some development 3.x builds answer GET CHALLENGE.
         challenge = ins == 0x84 and ins in self.replies
         # 3.2 masks off the derivation source bits of SIGN's P1.
@@ -159,7 +163,7 @@ class V3Card:
         self._reset_channel()
         self._card_challenge = bytes(32)
         self.pairings.pop(EPHEMERAL_SLOT, None)
-        free = sum(i not in self.pairings for i in range(PAIRING_SLOTS))
+        free = sum(i not in self.pairings for i in range(self.pairing_slots))
         info = (
             tlv(0x8F, self.uid) + tlv(0x80, self._public_key())
             + tlv(0x02, bytes(self.version)) + tlv(0x02, bytes([free]))
@@ -205,7 +209,7 @@ class V3Card:
         raise _Refused(0x6A86)
 
     def _pair_first_step(self, p2: int, challenge: bytes) -> APDUResponse:
-        free = [i for i in range(PAIRING_SLOTS) if i not in self.pairings]
+        free = [i for i in range(self.pairing_slots) if i not in self.pairings]
         slot = free[0] if free and p2 != 0x01 else None
         if slot is None and p2 == 0x02:
             raise _Refused(0x6A84)
@@ -222,6 +226,12 @@ class V3Card:
         salt = urandom(32)
         self.pairings[slot] = sha256(self.pairing_secret + salt).digest()
         return APDUResponse(bytes([slot]) + salt, 0x9000)
+
+    def _unpair(self, slot: int) -> bytes:
+        if slot != EPHEMERAL_SLOT and slot >= self.pairing_slots:
+            raise _Refused(0x6A86)
+        self.pairings.pop(slot, None)
+        return b''
 
     def _open(self, slot: int, data: bytes) -> APDUResponse:
         self._pair_slot = None

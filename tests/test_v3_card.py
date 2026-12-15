@@ -98,6 +98,30 @@ def test_pair_with_a_channel_open_is_refused_under_the_previous_iv():
     assert keycard.verify_pin(PIN)
 
 
+def test_unpair_frees_a_slot_of_the_card():
+    card = V3Card()
+    keycard = opened(card)
+
+    assert keycard.send_secure_apdu(ins=0x13, p1=0) == b''
+    assert card.pairings == {}
+    assert keycard.send_secure_apdu(ins=0x13, p1=0) == b''
+    assert keycard.send_secure_apdu(ins=0x13, p1=9) == b''
+    assert keycard.send_secure_apdu(ins=0x13, p1=0xFF) == b''
+    with pytest.raises(APDUError) as error:
+        keycard.send_secure_apdu(ins=0x13, p1=10)
+
+    assert error.value.sw == 0x6A86
+    assert keycard.is_secure_channel_open
+
+
+def test_select_reports_the_free_slots_of_the_card():
+    card = V3Card()
+    card.pairing_slots = 5
+    keycard = opened(card)
+
+    assert keycard.select().free_pairing_slots == 4
+
+
 def test_a_second_mutually_authenticate_is_refused():
     keycard = opened(V3Card())
     command = keycard.session.wrap(

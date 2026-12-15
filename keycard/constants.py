@@ -51,8 +51,12 @@ INS_REMOVE_KEY: int = 0xD3
 # Status words
 SW_SUCCESS: int = 0x9000
 SW_SECURITY_STATUS_NOT_SATISFIED: int = 0x6982
+SW_INCORRECT_P1P2: int = 0x6A86
 # A wrong PIN or PUK; the last digit is the number of tries left.
 SW_WRONG_SECRET: int = 0x63C0
+
+# Applet 3.2 clears this pairing slot when it is deselected.
+EPHEMERAL_PAIRING_SLOT: int = 0xFF
 
 
 class PinType(IntEnum):
