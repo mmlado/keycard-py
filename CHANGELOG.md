@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `KeyCard.unpair_others()` frees every persistent pairing slot of a 3.x card but the one of `KeyCard.pairing`, however many slots the applet has
+
 ### Fixed
 
 - `init` took 0 for `pin_retries` or `puk_retries` as the default; it now raises `ValueError`, as for any other value out of range

@@ -133,6 +133,30 @@ def test_v1_open_the_card_refuses_leaves_plain_commands(verified_keycard):
     assert keycard.get_data() == b'kept'
 
 
+@pytest.mark.destructive
+def test_unpair_others_leaves_only_the_own_pairing(verified_keycard):
+    keycard = verified_keycard
+    if keycard.secure_channel_version != SecureChannelVersion.V1:
+        pytest.skip('Secure Channel V1 only')
+    other = keycard.pairing
+    free_slots = keycard.select().free_pairing_slots
+    own = keycard.pair(PAIRING_SECRET, constants.PairingMode.PERSISTENT)
+    keycard.open_secure_channel()
+    assert keycard.verify_pin(PIN)
+
+    keycard.unpair_others()
+
+    assert keycard.pairing == own
+    assert keycard.status.pin_retry_count == 3
+    assert keycard.select().free_pairing_slots == free_slots
+    keycard.pairing = other
+    with pytest.raises(APDUError) as excinfo:
+        keycard.open_secure_channel()
+    assert excinfo.value.sw == 0x6A86
+    keycard.pairing = own
+    keycard.open_secure_channel()
+
+
 class TamperingOnce:
     """Passes APDUs on, flipping a byte of the next one's MAC or tag."""
 

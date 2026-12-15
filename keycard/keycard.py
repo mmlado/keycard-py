@@ -623,6 +623,35 @@ class KeyCard:
         self.send_secure_apdu(ins=constants.INS_UNPAIR, p1=index)
         self._state.unpaired(index)
 
+    @requires(Need.SECURE_CHANNEL_V1, Need.SECURE_CHANNEL, Need.PIN_VERIFIED)
+    def unpair_others(self) -> None:
+        '''
+        Removes the pairings of all other clients: it frees every persistent
+        pairing slot but the one of ``pairing``. When ``pairing`` is None or
+        in the ephemeral slot, it frees them all.
+
+        When this raises after sending, some slots may be freed already.
+
+        Raises:
+            InvalidStateError: If the card does not use Secure Channel V1, no
+                secure channel is open, the PIN is not verified, or the card
+                is not initialized.
+            APDUError: If the card returns a failure status word, other than
+                the 6A86 for the slot after its last one.
+            InvalidResponseError: If a reply does not verify.
+        '''
+        own_slot = self.pairing.slot if self.pairing is not None else None
+        for slot in range(constants.EPHEMERAL_PAIRING_SLOT):
+            if slot == own_slot:
+                continue
+            try:
+                self.unpair(slot)
+            except APDUError as error:
+                # Applets of the same version differ in their number of slots.
+                if error.sw == constants.SW_INCORRECT_P1P2:
+                    return
+                raise
+
     @requires(Need.SELECTED)
     def factory_reset(self) -> None:
         '''

@@ -128,7 +128,7 @@ card.pairing = Pairing(slot, key)
 card.open_secure_channel()
 ```
 
-The card has a limited number of pairing slots; `card.unpair(slot)` frees one. A factory reset drops every pairing on the card: `factory_reset()` sets `pairing` to `None`, so pair again after `init`.
+The card has a limited number of pairing slots; `card.unpair(slot)` frees one, and `card.unpair_others()` frees all but the one of `card.pairing`. A factory reset drops every pairing on the card: `factory_reset()` sets `pairing` to `None`, so pair again after `init`.
 
 ### Keys
 
@@ -239,7 +239,7 @@ keys = card.export_lee("m/0'")  # ask, nsk, vsk_d, vsk_z
 
 On a 3.x card, a Schnorr signature, `export_lee`, `export_bip85` and `ecdh` raise `UnsupportedByAppletError` before anything is sent. Loading a LEE seed and GET CHALLENGE still go to the card, which refuses them with `APDUError` and its status word.
 
-Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
+Calls that 4.x does not have raise `UnsupportedByAppletError` there, before anything is sent: `pair`, `unpair`, `unpair_others`, `ident`, `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `sign_with_path` with `make_current=True`, and `export_key` with `make_current=True` or `DERIVE_AND_MAKE_CURRENT`. `export_current_key` and `sign` without a path use the master key on 4.x.
 
 ### Errors
 
