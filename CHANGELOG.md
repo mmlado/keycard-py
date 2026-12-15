@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 ### Added
 
 - `keycard.parsing.metadata.Metadata` reads and writes the card's name and wallet numbers, which clients keep in the PUBLIC data slot: `Metadata.parse(card.get_data())` and `card.store_data(metadata.to_bytes())`
@@ -218,7 +220,8 @@ Each of these can break code written for 0.5.0.
 - FACTORY RESET command
 
 
-[unreleased]: https://github.com/mmlado/keycard-py/compare/v0.7.0...HEAD
+[unreleased]: https://github.com/mmlado/keycard-py/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/mmlado/keycard-py/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/mmlado/keycard-py/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/mmlado/keycard-py/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mmlado/keycard-py/compare/v0.4.0...v0.5.0
