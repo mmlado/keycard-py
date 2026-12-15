@@ -72,85 +72,87 @@ Each of these can break code written for 0.6.0.
 
 ### Added
 
-- `Transport(exclusive=True)` connects in exclusive mode, in which no other program can connect to the reader while the connection is open; a connect refused because another program holds the card raises `CardInUseError`, a `TransportError`
-- `keycard.ident_applet.IdentApplet` reads a card's Identity Certificate with `select()` and stores one with `store(certificate, private_key)`, after checking that the two belong together; `create_identity(ca_private_key)` makes both
-- `export_extended_public_key(keypath)` exports the public key at a path with its chain code; the path needs at least one component
+- `Transport(exclusive=True)` connects in exclusive mode, in which no other program can connect to the reader while the connection is open; shared mode stays the default. A connect that another program's hold on the card refuses raises `CardInUseError`, a `TransportError`
+- `keycard.ident_applet.IdentApplet` talks to the Ident applet, which gives a card its Identity Certificate: `select()` returns the certificate or `None`, and `store(certificate, private_key)` stores one with the private key of its Identity Key, after checking that the two belong together. `create_identity(ca_private_key)` makes both. `tools/load_test_identity.py` and the simulator tests use them
+- `export_extended_public_key(keypath)` exports the public key at a path with its chain code. It raises `ValueError` for a path without a component, since no applet gives a usable extended public key for the master key
 
 ### Changed
 
 Each of these can break code written for 0.5.0.
 
-- `status` gives whether a key is loaded as `has_master_key`, where it was `initialized`, which read as `is_initialized`
-- `export_key` starts a path string where the string says, as `sign` does, so a bare index such as `0/1` starts at the current key; it exported from the master key. It raises `ValueError` when `source` names another start than the string, and on applet 4.0 and later for a path that does not start at the master key
-- `set_pinless_path` raises `ValueError` for a path that does not start at the master key, where it dropped a leading `./` or `../`
-- `verify_pin` raises `PINBlockedError` for a blocked PIN, where it raised `RuntimeError`, and `unblock_pin` raises `PUKBlockedError` when the PUK has no tries left; both are an `APDUError`
-- `status`, `get_key_path` and `send_secure_apdu` raise `InvalidStateError` without an open secure channel, where they raised `RuntimeError`
-- On a Secure Channel V2 card, the commands applet 4.x does not have raise `InvalidStateError` without sending: `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, `ident`, and `sign_with_path` or `export_key` with `make_current=True`, where they were sent and raised `APDUError`, or from `export_key` returned a key that was not made current
+- `status` gave whether a key is loaded under the name `initialized`, which reads as `is_initialized`, whether the card has a PIN; the field is now `has_master_key`, and `initialized` is gone
+- `export_key` dropped the `./` or `../` of a path string and exported from the master key; it now sends where the string starts, as `sign` does, so a bare index such as `0/1` starts at the current key. It raises `ValueError` when `source` names another start than the string, and on applet 4.0 and later for a path that does not start at the master key
+- `set_pinless_path` dropped the `./` or `../` of a path too; it now raises `ValueError` for a path that does not start at the master key
+- A blocked PIN raised `RuntimeError`, which is not a `KeyCardError`; `verify_pin` now raises `PINBlockedError`, and `unblock_pin` raises `PUKBlockedError` when the PUK has no tries left. Both are an `APDUError`
+- `status`, `get_key_path` and `send_secure_apdu` raised `RuntimeError` without an open secure channel; they now raise `InvalidStateError`, as the commands do
+- `derive_key`, `set_pinless_path`, `change_pairing_secret`, `get_key_path`, `sign_pinless`, and `sign_with_path` or `export_key` with `make_current=True` were sent to a Secure Channel V2 card, whose applet has none of them, and came back as `APDUError`, or from `export_key` as a key that was not made current; they now raise `InvalidStateError` without sending, as `pair` does
+- `ident()` raises `InvalidStateError` on applet 4.0 and later, which has no such command, without sending
 - `CardInterface` has `pin_tries_left` and `puk_tries_left`, and a secure channel has `close()`, so a card or channel object of your own needs them
-- pyscard 2.0.8 or later is required
+- pyscard 2.0.8 or later is required: `Transport` names the disposition itself, a power-down as before
 
 ### Fixed
 
-- A path component is the ASCII digits of a number below 2^31, with or without `'`; anything else raises `ValueError`. `m/2147483648'` was sent as `m/0'`, `m/4294967296` raised `OverflowError`, and digits of other scripts counted
-- `init` raises `ValueError` for `pin_retries` above 6 on a Secure Channel V2 card, which applets 4.0 and 4.0.1 refuse with 6F00
-- `load_key` raises `ValueError` for an argument that does not fit the key type, a private key or chain code that is not 32 bytes, and a public key that is not the private key's, where it dropped them and the card could hold a key that cannot derive
-- On a Secure Channel V2 card before INIT, every command through the secure channel but `init` and `get_challenge` raises `InvalidStateError`, where the applet's empty success made `verify_pin` return `True`
-- A failed `open_secure_channel()` sets `session` to `None`, where the old session still counted as open; on Secure Channel V1 an OPEN SECURE CHANNEL answer that is not 48 bytes raises `InvalidResponseError`, where it raised `ValueError`
-- `sign` with `SCHNORR_BIP340` on an applet before 4.0 raises `InvalidStateError` without sending, where it could return an ECDSA signature by another key; a reply to a Schnorr request without a Schnorr signature raises `InvalidResponseError`
-- `is_pin_verified` is `True` after `unblock_pin`, as the card leaves the new PIN verified, where it was `False`
-- `ident()` goes through an open secure channel on applet 3.x, where it was sent in plain and broke the channel
-- `pin_tries_left` and `puk_tries_left` hold the tries left after a wrong PIN or PUK
-- `load_key` with `ECC` was refused about once in 256 calls, and about once in 65536 the card took the key for an extended one with a chain code nobody sent
-- A transport error during a secured command closes the session, and `open_secure_channel()` starts a new one
-- `sign()` raised `ValueError` for about one ECDSA signature in 512, whose S starts with a zero byte
-- The jCardSim test run failed at random on applet 3.2
+- A path string took any number as a component: `m/2147483648'` gave the bytes of `m/0'`, `m/4294967296` raised `OverflowError`, and digits of other scripts counted. A component is now the ASCII digits of a number below 2^31, with or without `'`, and anything else raises `ValueError`; `m/2147483648`, which the card derived as `m/0'`, is refused too
+- `init` took `pin_retries` of 7 to 10 on a Secure Channel V2 card, which applets 4.0 and 4.0.1 answer with 6F00; it now raises `ValueError` above 6 there
+- `load_key` dropped arguments that did not fit the key type, and the card then held a key that could not derive: a chain code with `ECC`, no chain code with `EXTENDED_ECC`, a seed with either, a key with `BIP39_SEED` or `LEE_SEED`. Each now raises `ValueError`, as do a private key or chain code that is not 32 bytes and a public key that is not the private key's
+- On a Secure Channel V2 card before INIT, `verify_pin` returned `True` and other commands an empty answer, because the applet answers there with an empty success; every command through the secure channel but `init` and `get_challenge` now raises `InvalidStateError`
+- When `open_secure_channel()` failed on a card that had a session, the old session still counted as open, although the card had dropped it; `session` is now `None` whenever it raises. On Secure Channel V1 an OPEN SECURE CHANNEL answer that is not 48 bytes raises `InvalidResponseError`, where it raised `ValueError` from the cipher
+- `sign` with `SCHNORR_BIP340` on an applet before 4.0 could return an ECDSA signature by another key, labelled Schnorr; it now raises `InvalidStateError` without sending, and an answer to a Schnorr request with no Schnorr signature raises `InvalidResponseError`
+- `is_pin_verified` was `False` after `unblock_pin`, although the card leaves the new PIN verified
+- `ident()` sent IDENTIFY CARD in clear while a secure channel was open, which broke the channel; it now goes through the channel on an applet before 4.0
+- The tries left after a wrong PIN or PUK were dropped; they are now in `pin_tries_left` and `puk_tries_left`, without another command
+- `load_key` with `ECC` was refused about once in 256 calls, with 6A80 or 6F00, and about once in 65536 the card took the key for an extended one with a chain code nobody sent: the applet looks for a chain code right after the private key, where it found a byte of the encrypted command. The command now ends with a byte of its own
+- A transport error during a secured command left the secure channel open with state the card no longer shared; the session now closes, and `open_secure_channel()` starts a new one
+- `sign()` raised `ValueError` for about one ECDSA signature in 512, where the card sends an S that starts with a zero byte
+- The jCardSim run failed at random on applet 3.2, where INIT generates the secure channel key again and jCardSim misread a key of a different length
 
 ## [0.5.0] - 2026-12-05
 
 ### Added
 
-- `ecdh` accepts a 33-byte compressed or 32-byte x-only peer key; `keycard.crypto.ecdh.uncompressed_public_key` converts it to the uncompressed point the card takes
+- Hardware test for master key export and signing in LEE mode, fixed in applet 4.0.1
+- `ecdh` accepts a 33-byte compressed or 32-byte x-only peer key, lifted to the uncompressed point the card takes; `keycard.crypto.ecdh.uncompressed_public_key` does the conversion
 - The hardware tests also run against the applet in jCardSim at 3.2, 4.0 and 4.0.1, with `python tools/simulator.py` and in CI; `KEYCARD_SIMULATOR=<host:port>` points them at a running simulator
-- A hardware test for master key export and signing in LEE mode, fixed in applet 4.0.1
 
 ### Fixed
 
-- `select()` failed on applet 4.0, whose SELECT answer declares the application info template one byte short
+- `select()` failed on the applet tagged 4.0, whose SELECT answer declares the application info template one byte short
 
 ## [0.4.0] - 2026-10-11
 
 ### Added
 
-- Python 3.10 and later are supported, tested up to 3.14
-- Applet 4.x: Secure Channel V2, with the Identity Certificate checked against trusted Keycard CAs (`KeyCard(ca_public_keys=..., trusted_identity_keys=...)`, the official CA by default)
-- The 4.x SELECT fields in `ApplicationInfo`: status, PIN retries, LEE mode and Identity Certificate
+- Python 3.10 and later are supported and tested, up to 3.14
+- Support Pairing Mode for Keycard version 3.2
+- Store NDEF data up to 512 bytes in chunks (applet 3.2+) and read it in segments (applet 4.0+)
 - `KeyCard.secure_channel_version`, chosen from the applet version
-- Pairing Mode on applet 3.2
-- NDEF data up to 512 bytes, stored in chunks (applet 3.2+) and read in segments (applet 4.0+)
-- `init` takes PIN and PUK retry limits and an Alternate PIN
-- `get_challenge(length)` returns random bytes from the card; applet 4.0 needs the secure channel, and earlier applets that have the command also answer without one
-- Schnorr (BIP-340) signing on applet 4.0: `sign(..., algorithm=SigningAlgorithm.SCHNORR_BIP340, tweak=...)`, with a 32-byte tweak of zeros by default
-- LEE on applet 4.0: `LoadKeyType.LEE_SEED` loads a seed in LEE mode, and `export_lee(path)` returns its ASK, NSK, VSK_D and VSK_Z keys
-- `export_bip85(path, length)` on applet 4.0 returns 1 to 64 bytes of BIP-85 entropy
-- `ecdh(public_key, path)` on applet 4.0 returns the raw shared secret with the key at a NIP-44 or EIP-1581 path
+- Applet 4.x support: Secure Channel V2 with Identity Certificate verification against trusted Keycard CAs (`KeyCard(ca_public_keys=..., trusted_identity_keys=...)`, official CA by default)
+- 4.x SELECT fields in `ApplicationInfo`: status, PIN retries, LEE mode and Identity Certificate
+- `init` accepts PIN/PUK retry limits and an Alternate PIN
 - Opt-in hardware tests (`KEYCARD_READER`, `KEYCARD_DESTRUCTIVE`) and `tools/load_test_identity.py`
-- A `py.typed` marker, so type checkers use the package's annotations
+- GET CHALLENGE: `get_challenge(length)` returns random bytes from the card; applet 4.0 requires the secure channel, earlier applets with the command also answer without one
+- Schnorr (BIP-340) signing on applet 4.0: `sign(..., algorithm=SigningAlgorithm.SCHNORR_BIP340, tweak=...)`; the 32-byte tweak defaults to zeros
+- LEE on applet 4.0: `LoadKeyType.LEE_SEED` loads a seed in LEE mode and `export_lee(path)` returns its ASK, NSK, VSK_D and VSK_Z keys
+- EXPORT BIP85 on applet 4.0: `export_bip85(path, length)` returns 1 to 64 bytes of BIP-85 entropy
+- ECDH on applet 4.0: `ecdh(public_key, path)` returns the raw shared secret with the key at a NIP-44 or EIP-1581 path
+- The package ships a `py.typed` marker, so type checkers use its annotations
 
 ### Changed
 
-- TLV parsing and encoding use the `ber-tlv` package (`~=0.0.6`)
+- TLV parsing and encoding use the `ber-tlv` package
 - AES, secp256k1 ECDH and ECDSA verification use the `cryptography` package; `pyaes` is no longer a dependency
 - The secure channel is behind an interface in `keycard.secure_channel`; `SecureChannel` is now `SecureChannelV1`
-- AES-CBC, CBC-MAC and the ISO 7816-4 padding moved into `keycard.secure_channel.v1`; `keycard.crypto.aes` and `keycard.crypto.padding` are removed
-- `open_secure_channel()` takes no arguments: 3.x cards use the stored `pairing` and always run MUTUALLY AUTHENTICATE, and 4.x cards check the trusted Keycard CAs
+- `pair`, `unpair` and `mutually_authenticate` raise `InvalidStateError` on cards that don't use Secure Channel V1
+- `open_secure_channel()` takes no arguments: 3.x cards use the stored `pairing` and always run MUTUALLY AUTHENTICATE; 4.x cards check the trusted Keycard CAs
 - `pair()` stores and returns a `Pairing(slot, key)` named tuple; `unpair()` clears it
-- `pair`, `unpair` and `mutually_authenticate` raise `InvalidStateError` on cards without Secure Channel V1
 - `init()` takes the pairing secret as optional: required on 3.x, rejected on 4.x
 - `commands.open_secure_channel` and `commands.init` handle both secure channel versions
+- AES-CBC, CBC-MAC and the ISO 7816-4 padding moved into `keycard.secure_channel.v1`; `keycard.crypto.aes` and `keycard.crypto.padding` are removed
 - `ident()` returns the CA public key in compressed form
 - `select()` and `factory_reset()` reset the secure channel and PIN state
 - `sign()` signs with the master key on 4.x, which has no current key
 - `load_key` accepts seeds of 16 to 64 bytes
+- The `ber-tlv` dependency accepts patch releases (`~=0.0.6`)
 
 ### Fixed
 
@@ -163,9 +165,9 @@ Each of these can break code written for 0.5.0.
 
 ### Changed
 
-- `open_secure_channel` also runs MUTUALLY AUTHENTICATE, unless told not to
-- The sign methods return a `SignatureResult`
-- IDENT returns the public key
+- Open Secure Channel also mutually authenticates unless specified otherwise.
+- SignatureResult object returned by sign methods
+- Identity returns public key.
 
 ## [0.2.0] - 2025-08-06
 
@@ -194,9 +196,10 @@ Each of these can break code written for 0.5.0.
 - GENERATE KEY command
 - SIGN command
 - EXPORT KEY command
-- GET DATA command
+- GET_DATA command
 - STORE DATA command
 - FACTORY RESET command
+
 
 [unreleased]: https://github.com/mmlado/keycard-py/compare/v0.7.0...HEAD
 [0.7.0]: https://github.com/mmlado/keycard-py/compare/v0.6.0...v0.7.0
