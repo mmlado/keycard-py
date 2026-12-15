@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `init` took 0 for `pin_retries` or `puk_retries` as the default; it now raises `ValueError`, as for any other value out of range
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

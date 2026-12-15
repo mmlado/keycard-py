@@ -86,8 +86,10 @@ def _credentials(
     if pin_retries is None and puk_retries is None and alt_pin is None:
         return data
 
-    pin_retries = pin_retries or DEFAULT_PIN_RETRIES
-    puk_retries = puk_retries or DEFAULT_PUK_RETRIES
+    if pin_retries is None:
+        pin_retries = DEFAULT_PIN_RETRIES
+    if puk_retries is None:
+        puk_retries = DEFAULT_PUK_RETRIES
     if pin_retries not in pin_retries_range:
         raise ValueError(
             f'pin_retries must be between {pin_retries_range.start} and '

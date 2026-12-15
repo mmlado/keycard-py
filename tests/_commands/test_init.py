@@ -141,7 +141,9 @@ def test_v2_data_rejects_more_than_six_pin_retries(pin_retries):
 @pytest.mark.parametrize('limits,message', [
     ({'pin_retries': 11}, '^pin_retries must be between 2 and'),
     ({'pin_retries': 1}, '^pin_retries must be between 2 and'),
+    ({'pin_retries': 0}, '^pin_retries must be between 2 and'),
     ({'puk_retries': 2}, '^puk_retries must be between 3 and 12$'),
+    ({'puk_retries': 0}, '^puk_retries must be between 3 and 12$'),
     ({'puk_retries': 13}, '^puk_retries must be between 3 and 12$'),
     ({'alt_pin': '12345'}, '^Alternate PIN must be 6 digits$'),
     ({'alt_pin': '12345a'}, '^Alternate PIN must be 6 digits$'),
