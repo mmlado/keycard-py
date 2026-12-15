@@ -82,6 +82,10 @@ EVENTS = [
         'is_initialized': True,
         'is_lee_mode': True,
     }),
+    ('selecting', lambda s: s.selecting(), {
+        'session': None,
+        'is_secure_channel_lost': True,
+    }),
     ('init', lambda s: s.initialized(), {'is_initialized': True}),
     ('channel_opening', lambda s: s.channel_opening(), {
         'session': None,
@@ -171,12 +175,31 @@ def test_select_takes_initialized_from_the_card(version, initialized):
     assert state.is_initialized is initialized
 
 
-def test_select_keeps_the_pairing():
-    state = card_state(pairing=PAIRING)
+@pytest.mark.parametrize('instance', [None, 1, 2])
+def test_first_select_keeps_the_pairing(instance):
+    state = CardState()
+    state.paired(PAIRING)
 
-    state.selected(application_info())
+    state.selected(application_info(), instance)
 
     assert state.pairing == PAIRING
+
+
+@pytest.mark.parametrize('before,after,kept', [
+    (None, None, True),
+    (2, 2, True),
+    (None, 1, False),
+    (1, None, False),
+    (1, 2, False),
+])
+def test_select_of_another_instance_clears_the_pairing(before, after, kept):
+    state = CardState()
+    state.selected(application_info(), before)
+    state.paired(PAIRING)
+
+    state.selected(application_info(), after)
+
+    assert state.pairing == (PAIRING if kept else None)
 
 
 def test_assigning_no_pairing_clears_it():

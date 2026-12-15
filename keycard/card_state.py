@@ -14,6 +14,7 @@ class CardState:
 
     def __init__(self) -> None:
         self._application_info: Optional[ApplicationInfo] = None
+        self._instance: Optional[int] = None
         self._session: Optional[SecureChannel] = None
         self._card_may_hold_channel = False
         self._pairing: Optional[Pairing] = None
@@ -108,9 +109,20 @@ class CardState:
         '''
         return self._card_may_hold_channel and not self.is_secure_channel_open
 
-    def selected(self, info: ApplicationInfo) -> None:
-        '''The card answered SELECT with this.'''
+    def selecting(self) -> None:
+        '''SELECT is to be sent, which ends the session.'''
+        self._session = None
+
+    def selected(
+        self,
+        info: ApplicationInfo,
+        instance: Optional[int] = None
+    ) -> None:
+        '''The card answered SELECT, of this instance, with this.'''
+        if self.is_selected and instance != self._instance:
+            self._pairing = None
         self._application_info = info
+        self._instance = instance
         self._session = None
         self._card_may_hold_channel = False
         self._is_pin_verified = False

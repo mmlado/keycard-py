@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `KeyCard.unpair_others()` frees every persistent pairing slot of a 3.x card but the one of `KeyCard.pairing`, however many slots the applet has
+- `KeyCard.select(instance=n)` selects the applet instance with that index, 1 to 255. Selecting another instance than the last `select` did sets `KeyCard.pairing` to `None`, since each instance has its own pairings
 
 ### Fixed
 
 - `init` took 0 for `pin_retries` or `puk_retries` as the default; it now raises `ValueError`, as for any other value out of range
+- After a `select` that failed, `KeyCard` kept its session as open although the card may have closed its channel or moved out of step with it. The session now ends, and `CardState.is_secure_channel_lost` says whether the card may still hold the channel
 
 ## [0.7.0] - 2026-12-15
 

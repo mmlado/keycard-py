@@ -272,29 +272,52 @@ class KeyCard:
         '''
         return self._state.is_lee_mode
 
-    def select(self) -> 'ApplicationInfo':
+    def select(self, instance: Optional[int] = None) -> 'ApplicationInfo':
         '''
         Selects the Keycard applet and retrieves application metadata.
 
         Selecting the applet closes any secure channel on the card, so the
-        session and PIN state are reset.
+        session and PIN state are reset. The session ends also when this
+        raises after sending; the card may still hold its channel then, and
+        ``state.is_secure_channel_lost`` says so.
+
+        Each instance of the applet has its own PIN, keys and pairings, so
+        selecting another ``instance`` than the last ``select()`` did sets
+        ``pairing`` to None. Not giving one counts as another than giving
+        any. The first ``select()`` keeps a ``pairing`` assigned before.
+
+        Args:
+            instance (int): The index of the applet's instance, 1 to 255:
+                the last byte of its AID. By default the card chooses the
+                instance.
 
         Returns:
             ApplicationInfo: The card's application information.
 
         Raises:
-            APDUError: If the card returns a failure status word.
+            ValueError: If the instance is not 1 to 255.
+            APDUError: If the card returns a failure status word, as when it
+                has no such instance.
             InvalidResponseError: If the reply is malformed, or its Secure
-                Channel V1 public key is not a valid point.
+                Channel V1 public key is not a valid point. A card that has
+                no such instance can also cause this while a secure channel
+                is open, by answering inside it.
         '''
+        aid = constants.KEYCARD_AID
+        if instance is not None:
+            if not 1 <= instance <= 255:
+                raise ValueError('Instance must be between 1 and 255')
+            aid += bytes([instance])
+
+        self._state.selecting()
         info = ApplicationInfo.parse(self.send_apdu(
             cla=constants.CLAISO7816,
             ins=constants.INS_SELECT,
             p1=0x04,
             p2=0x00,
-            data=constants.KEYCARD_AID
+            data=aid
         ))
-        self._state.selected(info)
+        self._state.selected(info, instance)
         return info
 
     @requires(Need.SELECTED)

@@ -58,6 +58,14 @@ card = KeyCard(transport)
 
 A `Transport` connects in shared mode, in which other programs can send APDUs to the card while the connection is open. `Transport(exclusive=True)` connects in exclusive mode: no other program can connect to the reader until it disconnects, and its own connect raises `CardInUseError` while another program has the card open. Disconnecting powers the card down in both modes.
 
+A card can have more than one instance of the applet. `select` takes the index of one, 1 to 255, which is the last byte of its AID; without it, the card chooses:
+
+```python
+card.select(instance=2)
+```
+
+Give the same `instance` to every later `select` of that instance, such as the one after `init` on a 3.x card. Each instance has its own PIN, PUK, keys, public data and pairings. All of them share the NDEF and Cash data and the Identity Certificate. Selecting another `instance` than the last `select` did sets `card.pairing` to `None`, so store a new pairing first, and assign the pairing of the other instance after selecting it.
+
 The examples below continue with a selected `card`.
 
 ### Open a secure channel: applet 4.x

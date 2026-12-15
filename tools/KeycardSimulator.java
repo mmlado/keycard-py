@@ -14,19 +14,19 @@ import java.net.Socket;
  * An APDU of no bytes swaps in a card that nothing was done to.
  */
 public class KeycardSimulator {
-  private static void install(CardSimulator card, int applet, String name) {
-    byte[] aid = {(byte) 0xA0, 0x00, 0x00, 0x08, 0x04, 0x00, 0x01, (byte) applet};
-    byte[] parameters = new byte[aid.length + 2];
-    parameters[0] = (byte) (aid.length + 1);
+  private static void install(CardSimulator card, int applet, int instance, String name) {
+    byte[] aid = {(byte) 0xA0, 0x00, 0x00, 0x08, 0x04, 0x00, 0x01, (byte) applet, (byte) instance};
+    byte[] parameters = new byte[aid.length + 1];
+    parameters[0] = (byte) aid.length;
     System.arraycopy(aid, 0, parameters, 1, aid.length);
-    parameters[aid.length + 1] = 0x01;
     card.installApplet(
         AIDUtil.create(aid), "im.status.keycard." + name, parameters, (short) 0, (byte) parameters.length);
   }
 
   private static void installApplets(CardSimulator card) {
-    install(card, 1, "KeycardApplet");
-    install(card, 4, "IdentApplet");
+    install(card, 1, 1, "KeycardApplet");
+    install(card, 1, 2, "KeycardApplet");
+    install(card, 4, 1, "IdentApplet");
   }
 
   public static void main(String[] args) throws Exception {
