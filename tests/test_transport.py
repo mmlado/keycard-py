@@ -11,7 +11,7 @@ from smartcard.scard import (
     SCARD_W_UNRESPONSIVE_CARD,
 )
 from keycard.keycard import KeyCard
-from keycard.transport import Transport
+from keycard.transport import Transport, reader_names
 from keycard.apdu import APDUResponse
 from keycard.exceptions import CardInUseError, TransportError
 
@@ -164,3 +164,126 @@ def test_other_connect_errors_stay_as_they_are(connection, error):
 
     assert raised.value is error
     assert transport.connection is None
+
+
+ACS = 'ACS ACR122U PICC Interface 00 00'
+ACS_SAM = 'ACS ACR122U PICC Interface 00 00 SAM'
+GEMALTO = 'Gemalto PC Twin Reader 01 00'
+NAMES = [GEMALTO, ACS_SAM, ACS]
+
+
+def named_reader(name):
+    reader = MagicMock()
+    reader.name = name
+    reader.createConnection.return_value = create_autospec(
+        CardConnectionDecorator, instance=True)
+    reader.createConnection.return_value.transmit.return_value = (
+        [], 0x90, 0x00)
+    return reader
+
+
+@pytest.fixture
+def connected():
+    """Lists the names of the readers connected to, in order."""
+    found = [named_reader(name) for name in NAMES]
+    names = []
+    for reader in found:
+        connection = reader.createConnection.return_value
+        connection.connect.side_effect = (
+            lambda name=reader.name, **_: names.append(name))
+    with patch('keycard.transport.readers', return_value=found):
+        yield names
+
+
+def test_reader_names(connected):
+    assert reader_names() == NAMES
+
+
+@patch('keycard.transport.readers', return_value=[])
+def test_reader_names_without_a_reader(mock_readers):
+    assert reader_names() == []
+
+
+READERS = pytest.mark.parametrize('reader,name', [
+    (0, GEMALTO),
+    (2, ACS),
+    (GEMALTO, GEMALTO),
+    ('Gemalto', GEMALTO),
+    (ACS, ACS),
+    (ACS_SAM, ACS_SAM),
+], ids=['first', 'index', 'name', 'start', 'name that starts another', 'long'])
+
+
+@READERS
+def test_connect_takes_an_index_or_a_name(connected, reader, name):
+    Transport().connect(reader)
+
+    assert connected == [name]
+
+
+@READERS
+def test_connect_uses_the_reader_of_the_transport(connected, reader, name):
+    Transport(reader=reader).connect()
+
+    assert connected == [name]
+
+
+def test_default_is_the_first_reader(connected):
+    Transport().connect()
+    with KeyCard():
+        pass
+
+    assert connected == [GEMALTO, GEMALTO]
+
+
+@pytest.mark.parametrize('reader', [0, 'Gemalto'])
+def test_reader_given_to_connect_goes_first(connected, reader):
+    transport = Transport(reader=ACS)
+
+    transport.connect(reader)
+    transport.disconnect()
+    transport.connect()
+
+    assert connected == [GEMALTO, ACS]
+
+
+def test_send_apdu_connects_to_the_reader_of_the_transport(connected):
+    Transport(reader=ACS).send_apdu(b'\x00')
+
+    assert connected == [ACS]
+
+
+def test_keycard_context_connects_to_the_reader_of_the_transport(connected):
+    with KeyCard(Transport(reader=ACS)):
+        assert connected == [ACS]
+
+
+@pytest.mark.parametrize('reader,count', [
+    ('ACS', 'More than one'),
+    ('', 'More than one'),
+    ('gemalto', 'No'),
+    ('Twin', 'No'),
+    (GEMALTO + ' 00', 'No'),
+])
+def test_name_that_not_one_reader_matches(connected, reader, count):
+    transport = Transport(reader=reader)
+
+    with pytest.raises(TransportError) as error:
+        transport.connect()
+
+    assert str(error.value) == (
+        f"{count} smart card reader matches '{reader}'. "
+        f"Found: '{GEMALTO}', '{ACS_SAM}', '{ACS}'")
+    assert connected == []
+    assert transport.connection is None
+
+
+@patch('keycard.transport.readers', return_value=[])
+def test_connect_by_name_without_a_reader(mock_readers):
+    with pytest.raises(TransportError, match='No smart card readers found'):
+        Transport(reader='ACS').connect()
+
+
+def test_connect_refuses_an_index_without_a_reader(connected):
+    with pytest.raises(IndexError):
+        Transport().connect(len(NAMES))
