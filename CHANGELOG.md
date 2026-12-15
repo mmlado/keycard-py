@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `keycard.parsing.metadata.Metadata` reads and writes the card's name and wallet numbers, which clients keep in the PUBLIC data slot: `Metadata.parse(card.get_data())` and `card.store_data(metadata.to_bytes())`
 - `KeyCard.unpair_others()` frees every persistent pairing slot of a 3.x card but the one of `KeyCard.pairing`, however many slots the applet has
 - `KeyCard.select(instance=n)` selects the applet instance with that index, 1 to 255. Selecting another instance than the last `select` did sets `KeyCard.pairing` to `None`, since each instance has its own pairings
 

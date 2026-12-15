@@ -4,6 +4,7 @@ import pytest
 
 from keycard.constants import StorageSlot
 from keycard.exceptions import APDUError
+from keycard.parsing.metadata import Metadata
 from keycard.secure_channel import SecureChannelVersion
 
 pytestmark = [pytest.mark.card, pytest.mark.destructive]
@@ -77,6 +78,15 @@ def test_store_and_get_ndef(verified_keycard, size):
         stored = read(keycard, StorageSlot.NDEF)
 
     assert stored == (file if is_v2(keycard) else file[:V1_NDEF_READ])
+
+
+def test_store_and_get_metadata(verified_keycard):
+    keycard = verified_keycard
+    metadata = Metadata('Test card', {0, 1, 2, 300})
+
+    keycard.store_data(metadata.to_bytes())
+
+    assert Metadata.parse(keycard.get_data()) == metadata
 
 
 def test_get_data_after_select(verified_keycard):
