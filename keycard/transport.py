@@ -35,8 +35,35 @@ class CardTransport(Protocol):
         ...
 
 
+def reader_names() -> list[str]:
+    '''Returns the names of the PC/SC readers, in PC/SC order.'''
+    return [reader.name for reader in readers()]
+
+
+def _find_reader(wanted: int | str) -> PCSCReader:
+    found = readers()
+    if not found:
+        raise TransportError('No smart card readers found')
+    if isinstance(wanted, int):
+        return found[wanted]
+
+    matches = (
+        [reader for reader in found if reader.name == wanted]
+        or [reader for reader in found if reader.name.startswith(wanted)])
+    if len(matches) != 1:
+        count = 'More than one' if matches else 'No'
+        names = ', '.join(repr(reader.name) for reader in found)
+        raise TransportError(
+            f'{count} smart card reader matches {wanted!r}. Found: {names}')
+    return matches[0]
+
+
 class Transport:
-    def __init__(self, exclusive: bool = False) -> None:
+    def __init__(
+        self,
+        exclusive: bool = False,
+        reader: int | str = 0
+    ) -> None:
         '''
         Args:
             exclusive: Connect in exclusive mode, in which no other program
@@ -44,9 +71,12 @@ class Transport:
                 and which fails while another has the card open. The
                 default is shared mode, in which other programs can send
                 APDUs to the card too.
+            reader: The PC/SC reader that connect() uses when it is given
+                none: an index or a name, as connect() takes.
         '''
         self.connection: PCSCReader = None
         self.exclusive = exclusive
+        self.reader = reader
 
     def __enter__(self) -> 'Transport':
         self.connect()
@@ -60,23 +90,26 @@ class Transport:
     ) -> None:
         self.disconnect()
 
-    def connect(self, index: int = 0) -> None:
+    def connect(self, reader: int | str | None = None) -> None:
         '''
         Connects to the card in a reader. Disconnecting powers the card
         down, which ends its secure channel and PIN verification.
 
         Args:
-            index: The index of the PC/SC reader.
+            reader: The index of the PC/SC reader, or its name: the whole
+                name, or a start of it that no other reader's name has.
+                The default is the reader given to Transport. It counts
+                for this connection only.
 
         Raises:
-            TransportError: If there is no reader.
+            TransportError: If there is no reader, or not exactly one
+                matches the name.
+            IndexError: If no reader has the index.
             CardInUseError: If another program holds the card: in
                 exclusive mode, or in any mode for an exclusive connect.
         '''
-        r = readers()
-        if not r:
-            raise TransportError('No smart card readers found')
-        connection = r[index].createConnection()
+        connection = _find_reader(
+            self.reader if reader is None else reader).createConnection()
         try:
             connection.connect(
                 mode=(

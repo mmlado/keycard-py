@@ -43,16 +43,21 @@ with KeyCard() as card:
 
 `card.state` is a `CardState` with what is known of the card from SELECT and the later commands; properties such as `version`, `is_initialized` and `pin_tries_left` read it.
 
-`KeyCard()` uses the first PC/SC reader. For another reader, connect a `Transport` yourself:
+`KeyCard()` uses the first PC/SC reader. For another reader, give a `Transport` its name or its index:
 
 ```python
 from keycard import KeyCard
-from keycard.transport import Transport
+from keycard.transport import Transport, reader_names
 
-transport = Transport()
-transport.connect(1)
-card = KeyCard(transport)
+print(reader_names())  # e.g. ['ACS ACR122U PICC Interface 00 00']
+
+with KeyCard(Transport(reader='ACS ACR122U')) as card:
+    card.select()
 ```
+
+The start of a name is enough when only one reader has it; otherwise connecting raises `TransportError` with the names of the readers. The index of a reader can change when readers are plugged in or removed. So can the first of the two numbers that pcsc-lite puts at the end of a name, so leave the numbers out where you can.
+
+`Transport.connect` takes a name or an index too, for that connection only.
 
 `KeyCard` and `IdentApplet` take any object with `connect`, `disconnect` and `send_apdu` (`keycard.transport.CardTransport`), so a transport of your own, such as one for a card simulator, works too.
 

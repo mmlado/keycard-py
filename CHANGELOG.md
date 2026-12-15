@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keycard.parsing.metadata.Metadata` reads and writes the card's name and wallet numbers, which clients keep in the PUBLIC data slot: `Metadata.parse(card.get_data())` and `card.store_data(metadata.to_bytes())`
 - `KeyCard.unpair_others()` frees every persistent pairing slot of a 3.x card but the one of `KeyCard.pairing`, however many slots the applet has
 - `KeyCard.select(instance=n)` selects the applet instance with that index, 1 to 255. Selecting another instance than the last `select` did sets `KeyCard.pairing` to `None`, since each instance has its own pairings
+- `Transport(reader=...)` takes the index or the name of the PC/SC reader to connect to, also for `with KeyCard(transport)`. The start of a name is enough when only one reader has it
+- `keycard.transport.reader_names()` returns the names of the PC/SC readers
+
+### Changed
+
+- `Transport.connect` takes the name of a reader as well as its index, so its argument is now called `reader`, where it was `index`: `connect(index=1)` becomes `connect(1)`
 
 ### Fixed
 
