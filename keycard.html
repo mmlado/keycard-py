@@ -167,6 +167,18 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.metadata">keycard.parsing.metadata module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.metadata.Metadata"><code class="docutils literal notranslate"><span class="pre">Metadata</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.metadata.Metadata.name"><code class="docutils literal notranslate"><span class="pre">Metadata.name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.metadata.Metadata.wallets"><code class="docutils literal notranslate"><span class="pre">Metadata.wallets</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id20"><code class="docutils literal notranslate"><span class="pre">Metadata.name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.metadata.Metadata.parse"><code class="docutils literal notranslate"><span class="pre">Metadata.parse()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.metadata.Metadata.to_bytes"><code class="docutils literal notranslate"><span class="pre">Metadata.to_bytes()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id21"><code class="docutils literal notranslate"><span class="pre">Metadata.wallets</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.signature_result">keycard.parsing.signature_result module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult"><code class="docutils literal notranslate"><span class="pre">SignatureResult</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.algo"><code class="docutils literal notranslate"><span class="pre">SignatureResult.algo</span></code></a></li>
@@ -174,12 +186,12 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.s"><code class="docutils literal notranslate"><span class="pre">SignatureResult.s</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.public_key"><code class="docutils literal notranslate"><span class="pre">SignatureResult.public_key</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.recovery_id"><code class="docutils literal notranslate"><span class="pre">SignatureResult.recovery_id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id20"><code class="docutils literal notranslate"><span class="pre">SignatureResult.algo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id22"><code class="docutils literal notranslate"><span class="pre">SignatureResult.algo</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.parse"><code class="docutils literal notranslate"><span class="pre">SignatureResult.parse()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id21"><code class="docutils literal notranslate"><span class="pre">SignatureResult.public_key</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id22"><code class="docutils literal notranslate"><span class="pre">SignatureResult.r</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id23"><code class="docutils literal notranslate"><span class="pre">SignatureResult.recovery_id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id24"><code class="docutils literal notranslate"><span class="pre">SignatureResult.s</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id23"><code class="docutils literal notranslate"><span class="pre">SignatureResult.public_key</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id24"><code class="docutils literal notranslate"><span class="pre">SignatureResult.r</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id25"><code class="docutils literal notranslate"><span class="pre">SignatureResult.recovery_id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#id26"><code class="docutils literal notranslate"><span class="pre">SignatureResult.s</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.signature"><code class="docutils literal notranslate"><span class="pre">SignatureResult.signature</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.signature_result.SignatureResult.signature_der"><code class="docutils literal notranslate"><span class="pre">SignatureResult.signature_der</span></code></a></li>
 </ul>
@@ -648,8 +660,19 @@ session is open now.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.card_state.CardState.selected">
-<span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">info</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.card_state.CardState.selected" title="Link to this definition">¶</a></dt>
-<dd><p>The card answered SELECT with this.</p>
+<span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">info</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.card_state.CardState.selected" title="Link to this definition">¶</a></dt>
+<dd><p>The card answered SELECT, of this instance, with this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.card_state.CardState.selecting">
+<span class="sig-name descname"><span class="pre">selecting</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.card_state.CardState.selecting" title="Link to this definition">¶</a></dt>
+<dd><p>SELECT is to be sent, which ends the session.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
@@ -1943,22 +1966,37 @@ after unblock_pin(), select() or factory_reset().</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.select">
-<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.select" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.select" title="Link to this definition">¶</a></dt>
 <dd><p>Selects the Keycard applet and retrieves application metadata.</p>
 <p>Selecting the applet closes any secure channel on the card, so the
-session and PIN state are reset.</p>
+session and PIN state are reset. The session ends also when this
+raises after sending; the card may still hold its channel then, and
+<code class="docutils literal notranslate"><span class="pre">state.is_secure_channel_lost</span></code> says so.</p>
+<p>Each instance of the applet has its own PIN, keys and pairings, so
+selecting another <code class="docutils literal notranslate"><span class="pre">instance</span></code> than the last <code class="docutils literal notranslate"><span class="pre">select()</span></code> did sets
+<code class="docutils literal notranslate"><span class="pre">pairing</span></code> to None. Not giving one counts as another than giving
+any. The first <code class="docutils literal notranslate"><span class="pre">select()</span></code> keeps a <code class="docutils literal notranslate"><span class="pre">pairing</span></code> assigned before.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The card’s application information.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>instance</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – The index of the applet’s instance, 1 to 255:
+the last byte of its AID. By default the card chooses the
+instance.</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The card’s application information.</p>
 </dd>
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the instance is not 1 to 255.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, as when it
+    has no such instance.</p></li>
 <li><p><a class="reference internal" href="#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the reply is malformed, or its Secure
-    Channel V1 public key is not a valid point.</p></li>
+    Channel V1 public key is not a valid point. A card that has
+    no such instance can also cause this while a secure channel
+    is open, by answering inside it.</p></li>
 </ul>
 </dd>
 </dl>
@@ -2324,6 +2362,30 @@ of tries left is in <code class="docutils literal notranslate"><span class="pre"
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="keycard.keycard.KeyCard.unpair_others">
+<span class="sig-name descname"><span class="pre">unpair_others</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.unpair_others" title="Link to this definition">¶</a></dt>
+<dd><p>Removes the pairings of all other clients: it frees every persistent
+pairing slot but the one of <code class="docutils literal notranslate"><span class="pre">pairing</span></code>. When <code class="docutils literal notranslate"><span class="pre">pairing</span></code> is None or
+in the ephemeral slot, it frees them all.</p>
+<p>When this raises after sending, some slots may be freed already.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1, no
+    secure channel is open, the PIN is not verified, or the card
+    is not initialized.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, other than
+    the 6A86 for the slot after its last one.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If a reply does not verify.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="keycard.keycard.KeyCard.verify_pin">
 <span class="sig-name descname"><span class="pre">verify_pin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pin</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.keycard.KeyCard.verify_pin" title="Link to this definition">¶</a></dt>
 <dd><p>Verifies the user PIN with the card.</p>
@@ -2451,20 +2513,25 @@ may not have run the command.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="keycard.transport.Transport">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.transport.</span></span><span class="sig-name descname"><span class="pre">Transport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">exclusive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.transport.</span></span><span class="sig-name descname"><span class="pre">Transport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">exclusive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reader</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.transport.Transport.connect">
-<span class="sig-name descname"><span class="pre">connect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport.connect" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">connect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reader</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.Transport.connect" title="Link to this definition">¶</a></dt>
 <dd><p>Connects to the card in a reader. Disconnecting powers the card
 down, which ends its secure channel and PIN verification.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>index</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The index of the PC/SC reader.</p>
+<dd class="field-odd"><p><strong>reader</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code> | <code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span>) – The index of the PC/SC reader, or its name: the whole
+name, or a start of it that no other reader’s name has.
+The default is the reader given to Transport. It counts
+for this connection only.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><a class="reference internal" href="#keycard.exceptions.TransportError" title="keycard.exceptions.TransportError"><strong>TransportError</strong></a> – If there is no reader.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.TransportError" title="keycard.exceptions.TransportError"><strong>TransportError</strong></a> – If there is no reader, or not exactly one
+    matches the name.</p></li>
+<li><p><strong>IndexError</strong> – If no reader has the index.</p></li>
 <li><p><a class="reference internal" href="#keycard.exceptions.CardInUseError" title="keycard.exceptions.CardInUseError"><strong>CardInUseError</strong></a> – If another program holds the card: in
     exclusive mode, or in any mode for an exclusive connect.</p></li>
 </ul>
@@ -2495,6 +2562,17 @@ down, which ends its secure channel and PIN verification.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="keycard.transport.reader_names">
+<span class="sig-prename descclassname"><span class="pre">keycard.transport.</span></span><span class="sig-name descname"><span class="pre">reader_names</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.transport.reader_names" title="Link to this definition">¶</a></dt>
+<dd><p>Returns the names of the PC/SC readers, in PC/SC order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </section>
@@ -2762,8 +2840,19 @@ session is open now.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.CardState.selected">
-<span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">info</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.CardState.selected" title="Link to this definition">¶</a></dt>
-<dd><p>The card answered SELECT with this.</p>
+<span class="sig-name descname"><span class="pre">selected</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">info</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.CardState.selected" title="Link to this definition">¶</a></dt>
+<dd><p>The card answered SELECT, of this instance, with this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.CardState.selecting">
+<span class="sig-name descname"><span class="pre">selecting</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.CardState.selecting" title="Link to this definition">¶</a></dt>
+<dd><p>SELECT is to be sent, which ends the session.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
@@ -3657,22 +3746,37 @@ after unblock_pin(), select() or factory_reset().</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.KeyCard.select">
-<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.select" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.select" title="Link to this definition">¶</a></dt>
 <dd><p>Selects the Keycard applet and retrieves application metadata.</p>
 <p>Selecting the applet closes any secure channel on the card, so the
-session and PIN state are reset.</p>
+session and PIN state are reset. The session ends also when this
+raises after sending; the card may still hold its channel then, and
+<code class="docutils literal notranslate"><span class="pre">state.is_secure_channel_lost</span></code> says so.</p>
+<p>Each instance of the applet has its own PIN, keys and pairings, so
+selecting another <code class="docutils literal notranslate"><span class="pre">instance</span></code> than the last <code class="docutils literal notranslate"><span class="pre">select()</span></code> did sets
+<code class="docutils literal notranslate"><span class="pre">pairing</span></code> to None. Not giving one counts as another than giving
+any. The first <code class="docutils literal notranslate"><span class="pre">select()</span></code> keeps a <code class="docutils literal notranslate"><span class="pre">pairing</span></code> assigned before.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The card’s application information.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>instance</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – The index of the applet’s instance, 1 to 255:
+the last byte of its AID. By default the card chooses the
+instance.</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The card’s application information.</p>
 </dd>
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the instance is not 1 to 255.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, as when it
+    has no such instance.</p></li>
 <li><p><a class="reference internal" href="#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the reply is malformed, or its Secure
-    Channel V1 public key is not a valid point.</p></li>
+    Channel V1 public key is not a valid point. A card that has
+    no such instance can also cause this while a secure channel
+    is open, by answering inside it.</p></li>
 </ul>
 </dd>
 </dl>
@@ -4033,6 +4137,30 @@ of tries left is in <code class="docutils literal notranslate"><span class="pre"
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.KeyCard.unpair_others">
+<span class="sig-name descname"><span class="pre">unpair_others</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.KeyCard.unpair_others" title="Link to this definition">¶</a></dt>
+<dd><p>Removes the pairings of all other clients: it frees every persistent
+pairing slot but the one of <code class="docutils literal notranslate"><span class="pre">pairing</span></code>. When <code class="docutils literal notranslate"><span class="pre">pairing</span></code> is None or
+in the ephemeral slot, it frees them all.</p>
+<p>When this raises after sending, some slots may be freed already.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1, no
+    secure channel is open, the PIN is not verified, or the card
+    is not initialized.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, other than
+    the 6A86 for the slot after its last one.</p></li>
+<li><p><a class="reference internal" href="#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If a reply does not verify.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>

@@ -907,22 +907,37 @@ after unblock_pin(), select() or factory_reset().</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
+<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Selects the Keycard applet and retrieves application metadata.</p>
 <p>Selecting the applet closes any secure channel on the card, so the
-session and PIN state are reset.</p>
+session and PIN state are reset. The session ends also when this
+raises after sending; the card may still hold its channel then, and
+<code class="docutils literal notranslate"><span class="pre">state.is_secure_channel_lost</span></code> says so.</p>
+<p>Each instance of the applet has its own PIN, keys and pairings, so
+selecting another <code class="docutils literal notranslate"><span class="pre">instance</span></code> than the last <code class="docutils literal notranslate"><span class="pre">select()</span></code> did sets
+<code class="docutils literal notranslate"><span class="pre">pairing</span></code> to None. Not giving one counts as another than giving
+any. The first <code class="docutils literal notranslate"><span class="pre">select()</span></code> keeps a <code class="docutils literal notranslate"><span class="pre">pairing</span></code> assigned before.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The card’s application information.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>instance</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – The index of the applet’s instance, 1 to 255:
+the last byte of its AID. By default the card chooses the
+instance.</p>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The card’s application information.</p>
 </dd>
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.parsing.html#keycard.parsing.application_info.ApplicationInfo" title="keycard.parsing.application_info.ApplicationInfo"><code class="xref py py-class docutils literal notranslate"><span class="pre">ApplicationInfo</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the instance is not 1 to 255.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, as when it
+    has no such instance.</p></li>
 <li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the reply is malformed, or its Secure
-    Channel V1 public key is not a valid point.</p></li>
+    Channel V1 public key is not a valid point. A card that has
+    no such instance can also cause this while a secure channel
+    is open, by answering inside it.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1273,6 +1288,30 @@ of tries left is in <code class="docutils literal notranslate"><span class="pre"
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">unpair_others</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
+<dd><p>Removes the pairings of all other clients: it frees every persistent
+pairing slot but the one of <code class="docutils literal notranslate"><span class="pre">pairing</span></code>. When <code class="docutils literal notranslate"><span class="pre">pairing</span></code> is None or
+in the ephemeral slot, it frees them all.</p>
+<p>When this raises after sending, some slots may be freed already.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the card does not use Secure Channel V1, no
+    secure channel is open, the PIN is not verified, or the card
+    is not initialized.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word, other than
+    the 6A86 for the slot after its last one.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If a reply does not verify.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></span></span></p>
 </dd>
 </dl>
 </dd></dl>

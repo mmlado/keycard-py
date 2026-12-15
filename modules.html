@@ -57,6 +57,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.identity">keycard.parsing.identity module</a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.keypath">keycard.parsing.keypath module</a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.lee_keys">keycard.parsing.lee_keys module</a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.metadata">keycard.parsing.metadata module</a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.signature_result">keycard.parsing.signature_result module</a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing.tlv">keycard.parsing.tlv module</a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.parsing.html#module-keycard.parsing">Module contents</a></li>
@@ -116,6 +117,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.puk_rejected"><code class="docutils literal notranslate"><span class="pre">CardState.puk_rejected()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.puk_tries_left"><code class="docutils literal notranslate"><span class="pre">CardState.puk_tries_left</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.selected"><code class="docutils literal notranslate"><span class="pre">CardState.selected()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.selecting"><code class="docutils literal notranslate"><span class="pre">CardState.selecting()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.session"><code class="docutils literal notranslate"><span class="pre">CardState.session</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.unpaired"><code class="docutils literal notranslate"><span class="pre">CardState.unpaired()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.card_state.CardState.version"><code class="docutils literal notranslate"><span class="pre">CardState.version</span></code></a></li>
@@ -260,6 +262,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.store_data"><code class="docutils literal notranslate"><span class="pre">KeyCard.store_data()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.unblock_pin"><code class="docutils literal notranslate"><span class="pre">KeyCard.unblock_pin()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.unpair"><code class="docutils literal notranslate"><span class="pre">KeyCard.unpair()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.unpair_others"><code class="docutils literal notranslate"><span class="pre">KeyCard.unpair_others()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.verify_pin"><code class="docutils literal notranslate"><span class="pre">KeyCard.verify_pin()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.keycard.KeyCard.version"><code class="docutils literal notranslate"><span class="pre">KeyCard.version</span></code></a></li>
 </ul>
@@ -287,6 +290,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.transport.Transport.send_apdu"><code class="docutils literal notranslate"><span class="pre">Transport.send_apdu()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="keycard.html#keycard.transport.reader_names"><code class="docutils literal notranslate"><span class="pre">reader_names()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="keycard.html#module-keycard">Module contents</a><ul>
@@ -320,6 +324,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.puk_rejected"><code class="docutils literal notranslate"><span class="pre">CardState.puk_rejected()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.puk_tries_left"><code class="docutils literal notranslate"><span class="pre">CardState.puk_tries_left</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.selected"><code class="docutils literal notranslate"><span class="pre">CardState.selected()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.selecting"><code class="docutils literal notranslate"><span class="pre">CardState.selecting()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.session"><code class="docutils literal notranslate"><span class="pre">CardState.session</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.unpaired"><code class="docutils literal notranslate"><span class="pre">CardState.unpaired()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.CardState.version"><code class="docutils literal notranslate"><span class="pre">CardState.version</span></code></a></li>
@@ -373,6 +378,7 @@
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.store_data"><code class="docutils literal notranslate"><span class="pre">KeyCard.store_data()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.unblock_pin"><code class="docutils literal notranslate"><span class="pre">KeyCard.unblock_pin()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.unpair"><code class="docutils literal notranslate"><span class="pre">KeyCard.unpair()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.unpair_others"><code class="docutils literal notranslate"><span class="pre">KeyCard.unpair_others()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.verify_pin"><code class="docutils literal notranslate"><span class="pre">KeyCard.verify_pin()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="keycard.html#keycard.KeyCard.version"><code class="docutils literal notranslate"><span class="pre">KeyCard.version</span></code></a></li>
 </ul>
