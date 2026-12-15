@@ -221,8 +221,67 @@ def test_select_sends_the_keycard_aid():
 
     KeyCard(transport).select()
 
-    aid = constants.KEYCARD_AID
-    assert transport.apdus == [bytes([0x00, 0xA4, 0x04, 0x00, len(aid)]) + aid]
+    assert transport.apdus == [
+        bytes.fromhex('00 A4 04 00 08 A0 00 00 08 04 00 01 01')]
+
+
+@pytest.mark.parametrize('instance', [1, 2, 255])
+def test_select_sends_the_aid_of_the_instance(instance):
+    transport = FailingOnce(V3Card())
+
+    KeyCard(transport).select(instance=instance)
+
+    assert transport.apdus == [
+        bytes.fromhex('00 A4 04 00 09 A0 00 00 08 04 00 01 01')
+        + bytes([instance])]
+
+
+@pytest.mark.parametrize('instance', [-1, 0, 256])
+def test_select_refuses_an_instance_out_of_range(card, instance):
+    keycard = card.open_channel()
+    sent = card.transport.sent
+
+    with pytest.raises(ValueError, match='between 1 and 255'):
+        keycard.select(instance=instance)
+
+    assert card.transport.sent == sent
+    assert keycard.is_secure_channel_open
+
+
+def test_select_of_another_instance_needs_its_pairing():
+    keycard = v3_keycard(V3Card())
+    pairing = keycard.pairing
+
+    keycard.select()
+    assert keycard.pairing == pairing
+    keycard.select(instance=2)
+
+    assert keycard.pairing is None
+    with pytest.raises(InvalidStateError, match='needs a pairing'):
+        keycard.open_secure_channel()
+
+
+# A card without the instance can answer inside the channel that is open.
+@pytest.mark.parametrize('answer,error', [
+    ({'return_value': APDUResponse(bytes.fromhex('5E') * 32, 0x9000)},
+     InvalidResponseError),
+    ({'return_value': APDUResponse(b'', 0x6A82)}, APDUError),
+    ({'side_effect': ConnectionError}, ConnectionError),
+], ids=['secured', 'refused', 'failing'])
+def test_select_that_fails_loses_the_channel(card, answer, error):
+    keycard = card.verified()
+    pairing = keycard.pairing
+    keycard.transport = MagicMock(spec=Transport)
+    keycard.transport.send_apdu.configure_mock(**answer)
+
+    with pytest.raises(error):
+        keycard.select(instance=2)
+
+    assert keycard.state.is_secure_channel_lost
+    keycard.transport = card.transport
+    assert keycard.pairing == pairing
+    keycard.open_secure_channel()
+    assert keycard.verify_pin(PIN)
 
 
 def test_select_refused_leaves_the_card_unselected():
