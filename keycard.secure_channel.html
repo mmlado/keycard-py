@@ -137,71 +137,10 @@
 <span id="keycard-secure-channel-v1-module"></span><h2>keycard.secure_channel.v1 module<a class="headerlink" href="#module-keycard.secure_channel.v1" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.secure_channel.v1.</span></span><span class="sig-name descname"><span class="pre">SecureChannelV1</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enc_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mac_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iv</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">authenticated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">previous_iv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.secure_channel.v1.</span></span><span class="sig-name descname"><span class="pre">SecureChannelV1</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enc_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mac_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iv</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Secure Channel V1 (applet 3.x): AES-CBC encryption with AES-CBC-MAC,
 keyed from a pairing.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.enc_key">
-<span class="sig-name descname"><span class="pre">enc_key</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.enc_key" title="Link to this definition">¶</a></dt>
-<dd><p>The AES encryption key for the session.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.mac_key">
-<span class="sig-name descname"><span class="pre">mac_key</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.mac_key" title="Link to this definition">¶</a></dt>
-<dd><p>The AES MAC key for message authentication.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.iv">
-<span class="sig-name descname"><span class="pre">iv</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.iv" title="Link to this definition">¶</a></dt>
-<dd><p>The initialization vector for AES operations.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.authenticated">
-<span class="sig-name descname"><span class="pre">authenticated</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.authenticated" title="Link to this definition">¶</a></dt>
-<dd><p>Indicates if the session is authenticated.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bool</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.previous_iv">
-<span class="sig-name descname"><span class="pre">previous_iv</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.previous_iv" title="Link to this definition">¶</a></dt>
-<dd><p>The IV the last command was
-encrypted with.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Optional[bytes]</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id0">
-<span class="sig-name descname"><span class="pre">authenticated</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#id0" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.close">
 <span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.close" title="Link to this definition">¶</a></dt>
@@ -211,11 +150,6 @@ encrypted with.</p>
 </dd>
 </dl>
 </dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id1">
-<span class="sig-name descname"><span class="pre">enc_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id1" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.from_handshake">
@@ -232,11 +166,7 @@ session.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>A channel initialized with derived encryption</dt><dd><p>and MAC keys, and the provided IV.</p>
-</dd>
-</dl>
-</p>
+<dd class="field-even"><p>An open channel.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v1.SecureChannelV1" title="keycard.secure_channel.v1.SecureChannelV1"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV1</span></code></a></span></p>
@@ -249,20 +179,36 @@ session.</p></li>
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_open</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.is_open" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id2">
-<span class="sig-name descname"><span class="pre">iv</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id2" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id3">
-<span class="sig-name descname"><span class="pre">mac_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id3" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id4">
-<span class="sig-name descname"><span class="pre">previous_iv</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">bytes</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#id4" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.open">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transport</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pairing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">card_public_key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.open" title="Link to this definition">¶</a></dt>
+<dd><p>Runs the handshake: OPEN SECURE CHANNEL, then MUTUALLY AUTHENTICATE
+through the new channel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.transport.CardTransport" title="keycard.transport.CardTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CardTransport</span></code></a></span>) – The link to the selected card.</p></li>
+<li><p><strong>pairing</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.pairing.Pairing" title="keycard.pairing.Pairing"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pairing</span></code></a></span>) – The card’s pairing slot and key.</p></li>
+<li><p><strong>card_public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The public key the card reported on
+SELECT.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An open channel.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v1.SecureChannelV1" title="keycard.secure_channel.v1.SecureChannelV1"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV1</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If a reply has the wrong length or does
+    not verify.</p></li>
+<li><p><strong>ValueError</strong> – If the card public key is not a valid point.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.unwrap">
@@ -276,36 +222,13 @@ session.</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returned a failure status word.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.unwrap_response">
-<span class="sig-name descname"><span class="pre">unwrap_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">response</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.unwrap_response" title="Link to this definition">¶</a></dt>
-<dd><p>Unwraps and verifies a secure channel response.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>response</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.apdu.APDUResponse" title="keycard.apdu.APDUResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">APDUResponse</span></code></a></span>) – The encrypted response bytes to unwrap.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>A tuple containing the decrypted plaintext</dt><dd><p>(excluding the status word) and the status word as an integer.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>ValueError</strong> – If the secure channel is not authenticated.</p></li>
-<li><p><strong>ValueError</strong> – If the response length is invalid.</p></li>
-<li><p><strong>ValueError</strong> – If the MAC verification fails.</p></li>
-<li><p><strong>ValueError</strong> – If the decrypted plaintext is too short to contain a
-    status word.</p></li>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returned a failure status word.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the channel is closed.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the response is too short or not a
+    whole number of blocks, its MAC does not verify, its data
+    has no valid padding or it has no status word; the channel
+    is closed.</p></li>
 </ul>
 </dd>
 </dl>
@@ -327,37 +250,12 @@ session.</p></li>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
 </dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="keycard.secure_channel.v1.SecureChannelV1.wrap_apdu">
-<span class="sig-name descname"><span class="pre">wrap_apdu</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cla</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v1.SecureChannelV1.wrap_apdu" title="Link to this definition">¶</a></dt>
-<dd><p>Wraps an APDU command with secure channel encryption and MAC.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cla</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU class byte.</p></li>
-<li><p><strong>ins</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU instruction byte.</p></li>
-<li><p><strong>p1</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU parameter 1 byte.</p></li>
-<li><p><strong>p2</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU parameter 2 byte.</p></li>
-<li><p><strong>data</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The APDU data field to be encrypted.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the channel is closed.</p></li>
+<li><p><strong>ValueError</strong> – If the data is longer than 223 bytes; the channel
+    stays as it was.</p></li>
 </ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>The wrapped APDU as a tuple</dt><dd><p>containing the class, instruction, parameter 1, parameter 2,
-and the concatenated MAC and encrypted data.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>ValueError</strong> – If the secure channel is not authenticated and the
-    instruction is not 0x11.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -467,6 +365,42 @@ handshake authenticated by the card’s Identity Key.</p>
 <dt class="sig sig-object py" id="keycard.secure_channel.v2.SecureChannelV2.is_open">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_open</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#keycard.secure_channel.v2.SecureChannelV2.is_open" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.secure_channel.v2.SecureChannelV2.open">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transport</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity_certificate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ca_public_keys</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trusted_identity_keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.v2.SecureChannelV2.open" title="Link to this definition">¶</a></dt>
+<dd><p>Checks the card’s Identity Certificate, then runs the handshake:
+OPEN SECURE CHANNEL, verified by the card’s signature over the
+transcript.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.transport.CardTransport" title="keycard.transport.CardTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CardTransport</span></code></a></span>) – The link to the selected card.</p></li>
+<li><p><strong>identity_certificate</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The Identity Certificate the card
+reported on SELECT.</p></li>
+<li><p><strong>ca_public_keys</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Keycard CA public keys trusted to
+sign Identity Certificates.</p></li>
+<li><p><strong>trusted_identity_keys</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Card Identity Keys trusted
+even without a certificate from a trusted CA.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An open channel.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v2.SecureChannelV2" title="keycard.secure_channel.v2.SecureChannelV2"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV2</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the certificate is malformed, the reply
+    is too short, the card’s signature does not verify or the
+    card’s public key is not a valid point.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.UntrustedCardError" title="keycard.exceptions.UntrustedCardError"><strong>UntrustedCardError</strong></a> – If the card is not trusted; nothing is sent.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.v2.SecureChannelV2.unwrap">
@@ -595,71 +529,10 @@ handshake authenticated by the card’s Identity Key.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.secure_channel.</span></span><span class="sig-name descname"><span class="pre">SecureChannelV1</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enc_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mac_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iv</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">authenticated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">previous_iv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">keycard.secure_channel.</span></span><span class="sig-name descname"><span class="pre">SecureChannelV1</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enc_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mac_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iv</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Secure Channel V1 (applet 3.x): AES-CBC encryption with AES-CBC-MAC,
 keyed from a pairing.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.enc_key">
-<span class="sig-name descname"><span class="pre">enc_key</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.enc_key" title="Link to this definition">¶</a></dt>
-<dd><p>The AES encryption key for the session.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.mac_key">
-<span class="sig-name descname"><span class="pre">mac_key</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.mac_key" title="Link to this definition">¶</a></dt>
-<dd><p>The AES MAC key for message authentication.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.iv">
-<span class="sig-name descname"><span class="pre">iv</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.iv" title="Link to this definition">¶</a></dt>
-<dd><p>The initialization vector for AES operations.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bytes</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.authenticated">
-<span class="sig-name descname"><span class="pre">authenticated</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.authenticated" title="Link to this definition">¶</a></dt>
-<dd><p>Indicates if the session is authenticated.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bool</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.previous_iv">
-<span class="sig-name descname"><span class="pre">previous_iv</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.previous_iv" title="Link to this definition">¶</a></dt>
-<dd><p>The IV the last command was
-encrypted with.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Optional[bytes]</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id5">
-<span class="sig-name descname"><span class="pre">authenticated</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#id5" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.close">
 <span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.close" title="Link to this definition">¶</a></dt>
@@ -669,11 +542,6 @@ encrypted with.</p>
 </dd>
 </dl>
 </dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id6">
-<span class="sig-name descname"><span class="pre">enc_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id6" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.from_handshake">
@@ -690,11 +558,7 @@ session.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>A channel initialized with derived encryption</dt><dd><p>and MAC keys, and the provided IV.</p>
-</dd>
-</dl>
-</p>
+<dd class="field-even"><p>An open channel.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v1.SecureChannelV1" title="keycard.secure_channel.v1.SecureChannelV1"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV1</span></code></a></span></p>
@@ -707,20 +571,36 @@ session.</p></li>
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_open</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.is_open" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id7">
-<span class="sig-name descname"><span class="pre">iv</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id7" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id8">
-<span class="sig-name descname"><span class="pre">mac_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bytes</span></span><a class="headerlink" href="#id8" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="id9">
-<span class="sig-name descname"><span class="pre">previous_iv</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">bytes</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#id9" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.open">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transport</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pairing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">card_public_key</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.open" title="Link to this definition">¶</a></dt>
+<dd><p>Runs the handshake: OPEN SECURE CHANNEL, then MUTUALLY AUTHENTICATE
+through the new channel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.transport.CardTransport" title="keycard.transport.CardTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CardTransport</span></code></a></span>) – The link to the selected card.</p></li>
+<li><p><strong>pairing</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.pairing.Pairing" title="keycard.pairing.Pairing"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pairing</span></code></a></span>) – The card’s pairing slot and key.</p></li>
+<li><p><strong>card_public_key</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The public key the card reported on
+SELECT.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An open channel.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v1.SecureChannelV1" title="keycard.secure_channel.v1.SecureChannelV1"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV1</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If a reply has the wrong length or does
+    not verify.</p></li>
+<li><p><strong>ValueError</strong> – If the card public key is not a valid point.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.unwrap">
@@ -734,36 +614,13 @@ session.</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returned a failure status word.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.unwrap_response">
-<span class="sig-name descname"><span class="pre">unwrap_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">response</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.unwrap_response" title="Link to this definition">¶</a></dt>
-<dd><p>Unwraps and verifies a secure channel response.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>response</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.apdu.APDUResponse" title="keycard.apdu.APDUResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">APDUResponse</span></code></a></span>) – The encrypted response bytes to unwrap.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>A tuple containing the decrypted plaintext</dt><dd><p>(excluding the status word) and the status word as an integer.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>ValueError</strong> – If the secure channel is not authenticated.</p></li>
-<li><p><strong>ValueError</strong> – If the response length is invalid.</p></li>
-<li><p><strong>ValueError</strong> – If the MAC verification fails.</p></li>
-<li><p><strong>ValueError</strong> – If the decrypted plaintext is too short to contain a
-    status word.</p></li>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returned a failure status word.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the channel is closed.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the response is too short or not a
+    whole number of blocks, its MAC does not verify, its data
+    has no valid padding or it has no status word; the channel
+    is closed.</p></li>
 </ul>
 </dd>
 </dl>
@@ -785,37 +642,12 @@ session.</p></li>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
 </dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV1.wrap_apdu">
-<span class="sig-name descname"><span class="pre">wrap_apdu</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cla</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV1.wrap_apdu" title="Link to this definition">¶</a></dt>
-<dd><p>Wraps an APDU command with secure channel encryption and MAC.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cla</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU class byte.</p></li>
-<li><p><strong>ins</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU instruction byte.</p></li>
-<li><p><strong>p1</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU parameter 1 byte.</p></li>
-<li><p><strong>p2</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The APDU parameter 2 byte.</p></li>
-<li><p><strong>data</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The APDU data field to be encrypted.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidStateError" title="keycard.exceptions.InvalidStateError"><strong>InvalidStateError</strong></a> – If the channel is closed.</p></li>
+<li><p><strong>ValueError</strong> – If the data is longer than 223 bytes; the channel
+    stays as it was.</p></li>
 </ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>The wrapped APDU as a tuple</dt><dd><p>containing the class, instruction, parameter 1, parameter 2,
-and the concatenated MAC and encrypted data.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>ValueError</strong> – If the secure channel is not authenticated and the
-    instruction is not 0x11.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -862,6 +694,42 @@ handshake authenticated by the card’s Identity Key.</p>
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV2.is_open">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_open</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV2.is_open" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV2.open">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transport</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity_certificate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ca_public_keys</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trusted_identity_keys</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#keycard.secure_channel.SecureChannelV2.open" title="Link to this definition">¶</a></dt>
+<dd><p>Checks the card’s Identity Certificate, then runs the handshake:
+OPEN SECURE CHANNEL, verified by the card’s signature over the
+transcript.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="keycard.html#keycard.transport.CardTransport" title="keycard.transport.CardTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CardTransport</span></code></a></span>) – The link to the selected card.</p></li>
+<li><p><strong>identity_certificate</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></span>) – The Identity Certificate the card
+reported on SELECT.</p></li>
+<li><p><strong>ca_public_keys</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Keycard CA public keys trusted to
+sign Identity Certificates.</p></li>
+<li><p><strong>trusted_identity_keys</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code>]</span>) – Card Identity Keys trusted
+even without a certificate from a trusted CA.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An open channel.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#keycard.secure_channel.v2.SecureChannelV2" title="keycard.secure_channel.v2.SecureChannelV2"><code class="xref py py-class docutils literal notranslate"><span class="pre">SecureChannelV2</span></code></a></span></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.InvalidResponseError" title="keycard.exceptions.InvalidResponseError"><strong>InvalidResponseError</strong></a> – If the certificate is malformed, the reply
+    is too short, the card’s signature does not verify or the
+    card’s public key is not a valid point.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.UntrustedCardError" title="keycard.exceptions.UntrustedCardError"><strong>UntrustedCardError</strong></a> – If the card is not trusted; nothing is sent.</p></li>
+<li><p><a class="reference internal" href="keycard.html#keycard.exceptions.APDUError" title="keycard.exceptions.APDUError"><strong>APDUError</strong></a> – If the card returns a failure status word.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="keycard.secure_channel.SecureChannelV2.unwrap">

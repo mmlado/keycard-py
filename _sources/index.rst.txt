@@ -19,3 +19,4 @@ documentation for details.
 
 .. automodule:: keycard.keycard
    :members:
+   :no-index:

@@ -7,7 +7,6 @@ Subpackages
 .. toctree::
    :maxdepth: 4
 
-   keycard.commands
    keycard.crypto
    keycard.parsing
    keycard.secure_channel
@@ -23,10 +22,10 @@ keycard.apdu module
    :show-inheritance:
    :undoc-members:
 
-keycard.card\_interface module
-------------------------------
+keycard.card\_state module
+--------------------------
 
-.. automodule:: keycard.card_interface
+.. automodule:: keycard.card_state
    :members:
    :show-inheritance:
    :undoc-members:
@@ -67,14 +66,6 @@ keycard.pairing module
 ----------------------
 
 .. automodule:: keycard.pairing
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-keycard.preconditions module
-----------------------------
-
-.. automodule:: keycard.preconditions
    :members:
    :show-inheritance:
    :undoc-members:
